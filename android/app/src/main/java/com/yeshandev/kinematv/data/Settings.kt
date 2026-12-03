@@ -22,7 +22,7 @@ data class Prefs(
     /** ISO 639-1 codes, most wanted first; never empty. Used for subtitles and their search. */
     val subtitleLanguages: List<String> = listOf("en"),
     /** Turn on subtitles in the first available listed language when playback starts. */
-    val autoSubtitles: Boolean = false,
+    val autoSubtitles: Boolean = true,
     /** ISO 639-1 code of the preferred audio, or null for the file's own default. */
     val audioLanguage: String? = null,
     val subtitleStyle: SubtitleStyle = SubtitleStyle.Shadow,
@@ -48,7 +48,7 @@ class Settings(context: Context) {
             externalPlayer = prefs.getBoolean("external_player", defaults.externalPlayer),
             subtitleLanguages = prefs.getString("subtitle_languages", null)
                 ?.split(',')?.filter { it.isNotBlank() }?.ifEmpty { null } ?: defaults.subtitleLanguages,
-            autoSubtitles = prefs.getBoolean("auto_subtitles", defaults.autoSubtitles),
+            autoSubtitles = prefs.getBoolean("subtitles_on", defaults.autoSubtitles),
             audioLanguage = prefs.getString("audio_language", null),
             subtitleStyle = SubtitleStyle.entries.find { it.name == prefs.getString("subtitle_style", null) } ?: defaults.subtitleStyle,
             subtitleSize = SubtitleSize.entries.find { it.name == prefs.getString("subtitle_size", null) } ?: defaults.subtitleSize,
@@ -63,7 +63,7 @@ class Settings(context: Context) {
             .putString("debrid", next.debrid.name)
             .putBoolean("external_player", next.externalPlayer)
             .putString("subtitle_languages", next.subtitleLanguages.joinToString(","))
-            .putBoolean("auto_subtitles", next.autoSubtitles)
+            .putBoolean("subtitles_on", next.autoSubtitles)
             .putString("audio_language", next.audioLanguage)
             .putString("subtitle_style", next.subtitleStyle.name)
             .putString("subtitle_size", next.subtitleSize.name)

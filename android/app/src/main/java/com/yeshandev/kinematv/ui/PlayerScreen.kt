@@ -356,6 +356,13 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 if (size.width > 0 && size.height > 0) aspect = size.width * size.pixelWidthHeightRatio / size.height
             }
 
+            // Some TVs leave a new video layer black until the app's own picture
+            // changes (pausing fixed it, because the controls appear). Showing the
+            // controls with the first frame redraws the screen and shows what is playing.
+            override fun onRenderedFirstFrame() {
+                if (overlay == Overlay.None) showControls()
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
             }
