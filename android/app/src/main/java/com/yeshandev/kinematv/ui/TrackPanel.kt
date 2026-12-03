@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -93,7 +94,9 @@ fun TracksPanel(
                 Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Subtitles", style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(start = 16.dp))
                     val focusAt = subtitles.indexOfFirst { it.selected }.coerceAtLeast(0)
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                    // Start scrolled to the chosen row, so it is composed and can take focus.
+                    val list = rememberLazyListState(initialFirstVisibleItemIndex = focusAt)
+                    LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                         itemsIndexed(subtitles) { i, row ->
                             Choice(row, if (i == focusAt) Modifier.focusRequester(firstFocus) else Modifier) { onSubtitle(row.key) }
                         }

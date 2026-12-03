@@ -365,15 +365,20 @@ private fun SubtitlesGroup(app: KinemaApp) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // State, so the sign-in card appears and goes with the key.
+            var hasKey by remember { mutableStateOf(app.secrets.has(Secret.OpenSubtitlesKey)) }
             Label("OpenSubtitles (optional)")
             AccountCard(
                 app,
                 Secret.OpenSubtitlesKey,
                 check = { app.openSubtitles.checkKey() },
-                onChanged = { app.openSubtitles.reset() },
+                onChanged = {
+                    app.openSubtitles.reset()
+                    hasKey = app.secrets.has(Secret.OpenSubtitlesKey)
+                },
                 help = "Finds subtitles from the player when a video has none in your language. Uses your own free API key, from API consumers in your opensubtitles.com profile.",
             )
-            if (app.secrets.has(Secret.OpenSubtitlesKey)) LoginCard(app)
+            if (hasKey) LoginCard(app)
         }
     }
 }
@@ -460,7 +465,7 @@ private fun LoginCard(app: KinemaApp) {
         }
         result = Check.Checking
         result = try {
-            val a = app.openSubtitles.checkLogin()
+            val a = app.openSubtitles.checkLogin(fresh = attempt > 0)
             allowance = when {
                 a.remaining != null && a.allowed != null -> "${a.remaining} of ${a.allowed} downloads left today."
                 a.remaining != null -> "${a.remaining} downloads left today."

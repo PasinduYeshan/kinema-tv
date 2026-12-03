@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -155,6 +156,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     // episode, or kept across adding a subtitle file (which reloads the tracks).
     var restore by remember { mutableStateOf(Handoff.carriedTracks?.takeIf { it.first == target.title.id }?.second) }
     var pendingAdded by remember { mutableStateOf<String?>(null) }
+    var firstFrameShown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { Handoff.carriedTracks = null }
 
     val rootFocus = remember { FocusRequester() }
@@ -178,7 +180,12 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 val prefs = app.settings.state.value
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setPreferredAudioLanguage(prefs.audioLanguage)
-                    .apply { if (prefs.autoSubtitles) setPreferredTextLanguages(*prefs.subtitleLanguages.toTypedArray()) }
+                    .apply {
+                        // Off: a track the file marks as default (most MKV subtitles) stays
+                        // off too; forced subtitles for foreign dialogue still show.
+                        if (prefs.autoSubtitles) setPreferredTextLanguages(*prefs.subtitleLanguages.toTypedArray())
+                        else setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    }
                     .build()
                 setMediaItem(
                     MediaItem.Builder()
@@ -360,6 +367,9 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             // changes (pausing fixed it, because the controls appear). Showing the
             // controls with the first frame redraws the screen and shows what is playing.
             override fun onRenderedFirstFrame() {
+                // Once: reloading to add a subtitle renders a first frame again.
+                if (firstFrameShown) return
+                firstFrameShown = true
                 if (overlay == Overlay.None) showControls()
             }
 
@@ -378,7 +388,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                     if (pendingAdded == null) plan.subtitle?.let { selectSubtitle(it) }
                 }
                 pendingAdded?.let { id ->
-                    val added = list.firstOrNull { p -> p.track.external && p.group.getTrackFormat(p.index).id?.contains(id) == true }
+                    val added = list.firstOrNull { p -> p.track.external && p.group.getTrackFormat(p.index).id?.endsWith(id) == true }
                     if (added != null) {
                         pendingAdded = null
                         selectSubtitle(added.track.id)
@@ -455,7 +465,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 finished -> actionFocus.requestFocus()
                 overlay == Overlay.Controls -> seekFocus.requestFocus()
                 overlay == Overlay.Info -> infoFocus.requestFocus()
-                overlay == Overlay.Tracks -> tracksFocus.requestFocus()
+                overlay == Overlay.Tracks -> tracksFocus.requestWhenComposed()
                 overlay == Overlay.Search -> Unit
                 else -> rootFocus.requestFocus()
             }
@@ -465,7 +475,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     // Focus moves to the results when they arrive, not while one downloads.
     val searchKey: Any = (search as? SubtitleSearch.Found)?.results ?: search
     LaunchedEffect(overlay, searchKey) {
-        if (overlay == Overlay.Search && search != SubtitleSearch.Searching) runCatching { searchFocus.requestFocus() }
+        if (overlay == Overlay.Search && search != SubtitleSearch.Searching) searchFocus.requestWhenComposed()
     }
 
     fun back() {
@@ -687,6 +697,17 @@ private fun styleSubtitles(view: SubtitleView, style: SubtitleStyle, size: Subti
 }
 
 /** "S1:E3 · Episode title" for an episode, null for a movie. */
+/**
+ * Focus for a row in a lazy list, which is composed only once the list is
+ * measured: try again on the next few frames instead of giving up.
+ */
+private suspend fun FocusRequester.requestWhenComposed() {
+    repeat(10) {
+        if (runCatching { requestFocus() }.isSuccess) return
+        withFrameNanos { }
+    }
+}
+
 private fun episodeLine(target: PlayTarget, detail: TitleDetail?): String? {
     val s = target.season ?: return null
     val e = target.episode ?: return null

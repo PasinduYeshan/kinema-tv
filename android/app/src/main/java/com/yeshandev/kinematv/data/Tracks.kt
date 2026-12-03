@@ -15,6 +15,7 @@ import uniffi.kinema_tv_core.Track
 import uniffi.kinema_tv_core.movieHash
 import uniffi.kinema_tv_core.movieHashChunk
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Format IDs of subtitle files Kinema adds start with this. */
 const val ADDED_SUBTITLE = "kinema-added:"
@@ -99,10 +100,12 @@ fun subtitleMime(extension: String?): String? = when (extension?.lowercase()) {
  * doesn't serve ranges or anything fails: the search works without it.
  */
 suspend fun streamHash(url: String): ULong? = withTimeoutOrNull(10_000) {
+    // The blocking calls ignore coroutine cancellation, so each has its own limit too.
+    val client = Http.media.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
     withContext(Dispatchers.IO) {
         val chunk = movieHashChunk().toLong()
         fun range(from: Long): Pair<ByteArray, Long?>? = try {
-            Http.media.newCall(Request.Builder().url(url).header("Range", "bytes=$from-${from + chunk - 1}").build()).execute().use { r ->
+            client.newCall(Request.Builder().url(url).header("Range", "bytes=$from-${from + chunk - 1}").build()).execute().use { r ->
                 if (r.code != 206) return null
                 val total = r.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                 val source = r.body.source()

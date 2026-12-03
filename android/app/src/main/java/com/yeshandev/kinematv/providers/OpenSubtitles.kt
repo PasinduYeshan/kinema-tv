@@ -77,9 +77,13 @@ class OpenSubtitles(
         search(SubtitleQuery(imdb = 133093u, languages = listOf("en")), useLogin = false)
     }
 
-    /** Signs in and returns the download allowance. */
-    suspend fun checkLogin(): Allowance {
-        synchronized(this) { session = null }
+    /**
+     * Signs in and returns the download allowance. A session from the same
+     * login is reused (the service asks clients not to log in again while a
+     * token is valid); `fresh` signs in again, for an explicit retry.
+     */
+    suspend fun checkLogin(fresh: Boolean = false): Allowance {
+        if (fresh) synchronized(this) { session = null }
         return session(required = true)!!.allowance
     }
 
