@@ -53,8 +53,10 @@ account with us, no ads, no tracking.
   Kodi.
 - **Subtitles and audio.** Pick any built-in subtitle or audio track, with
   readable names like *English · SDH* or *Japanese · 5.1*. Set your preferred
-  languages once, and your choice carries over to the next episode. No
-  subtitles in your language? Search OpenSubtitles from the player.
+  languages once: subtitles in them come on by themselves, and your choice
+  carries over to the next episode. Pick a soft shadow or a black box behind
+  the text, in three sizes. No subtitles in your language? Search
+  OpenSubtitles from the player.
 - **Continue watching.** Resume points, watched state and the next episode,
   kept in a local library on the TV.
 - **Fast on cheap TVs.** Rows and searches are cached in memory, and the
@@ -65,8 +67,10 @@ account with us, no ads, no tracking.
 | Home | Title page |
 | --- | --- |
 | ![Home tab with Continue watching and the library](docs/screenshots/home.jpg) | ![A series page with seasons and episodes](docs/screenshots/detail.jpg) |
-| **Player controls** | **Title panel (Back while playing)** |
-| ![Player controls with the seek bar and Next episode](docs/screenshots/controls.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
+| **Player controls, subtitles lifted above them** | **Title panel (Back while playing)** |
+| ![Player controls with the seek bar, the captions button and Next episode, and a subtitle shown above them](docs/screenshots/controls.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
+| **Subtitles and audio while playing** | **Subtitles and audio settings** |
+| ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) | ![Settings for subtitles on or off, preferred languages, audio language and subtitle style](docs/screenshots/subtitle-settings.jpg) |
 | **Search** | **Settings** |
 | ![Search results for movies and shows](docs/screenshots/search.jpg) | ![Settings with the debrid account connected](docs/screenshots/settings.jpg) |
 
@@ -145,11 +149,12 @@ episode. Pick another source.
 decoders. If your TV cannot decode DTS or TrueHD audio, choose another source
 or turn on *External player* in Settings and use VLC or Kodi.
 
-**How do I turn on subtitles?** While playing, press OK, then choose the
-captions button. Subtitles in the video are listed first; *Find subtitles
-online* searches OpenSubtitles for the episode or movie. To have them on every
-time, turn on *Turn on subtitles automatically* in Settings → Subtitles and
-audio.
+**How do I turn subtitles on or off?** They are on by default, in your
+preferred languages (English unless you change it), when the video has them.
+While playing, press OK, then choose the captions button to pick another track
+or *Off*. Subtitles in the video are listed first; *Find more online* searches
+OpenSubtitles for the episode or movie. To keep them off, choose *Off* under
+Subtitles in Settings → Subtitles and audio.
 
 **Is it the same as Stremio?** No. It uses some of the same public addons
 (Cinemeta, Torrentio) but is a separate app with its own library and player.
@@ -225,7 +230,7 @@ blank Home. Indexer rows and debrid file data are still strict.
 ## Roadmap
 
 - DTS and TrueHD audio in the built-in player.
-- Subtitle timing and size settings.
+- Subtitle timing settings.
 
 Ideas and bug reports are welcome in
 [Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
