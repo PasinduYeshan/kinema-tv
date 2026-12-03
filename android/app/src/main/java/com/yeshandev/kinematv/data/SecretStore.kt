@@ -15,6 +15,9 @@ enum class Secret(val key: String, val label: String) {
     Tmdb("tmdb", "TMDB API Read Access Token"),
     RealDebrid("real_debrid", "Real-Debrid API token"),
     AllDebrid("all_debrid", "AllDebrid API key"),
+    OpenSubtitlesKey("opensubtitles_key", "OpenSubtitles API key"),
+    OpenSubtitlesUser("opensubtitles_user", "OpenSubtitles username"),
+    OpenSubtitlesPassword("opensubtitles_password", "OpenSubtitles password"),
 }
 
 /**

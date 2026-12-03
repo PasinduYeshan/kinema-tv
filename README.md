@@ -8,7 +8,8 @@
 
 **A free, open-source Android TV and Google TV app for movies and series that
 plays through your own Real-Debrid or AllDebrid account.** Browse a catalog,
-pick a source, and watch in a built-in player made for the TV remote. No
+pick a source, and watch in a built-in player made for the TV remote, with
+subtitles from the video or OpenSubtitles. No
 account with us, no ads, no tracking.
 
 > Based on **[Kinema](https://github.com/ThilinaTLM/kinema)** by
@@ -50,6 +51,10 @@ account with us, no ads, no tracking.
   Back opens a title panel with *Resume*, *Play from beginning* and
   *Next episode*. Or hand the stream to an external player such as VLC or
   Kodi.
+- **Subtitles and audio.** Pick any built-in subtitle or audio track, with
+  readable names like *English · SDH* or *Japanese · 5.1*. Set your preferred
+  languages once, and your choice carries over to the next episode. No
+  subtitles in your language? Search OpenSubtitles from the player.
 - **Continue watching.** Resume points, watched state and the next episode,
   kept in a local library on the TV.
 - **Fast on cheap TVs.** Rows and searches are cached in memory, and the
@@ -80,7 +85,7 @@ It runs on Android TV and Google TV 7.0 (API 24) or later, on ARM (32 and
 
    ```sh
    adb connect <tv-ip>:5555
-   adb install -r kinema-tv-0.1.0.apk
+   adb install -r kinema-tv-0.2.0.apk
    ```
 
 **Without a computer:** install the free *Downloader* app on the TV, allow
@@ -99,7 +104,12 @@ are kept.
 2. Optional: in **Settings → Catalog**, switch to TMDB and add a TMDB API Read
    Access Token from
    [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api).
-3. Pick a title, choose a source, and play.
+3. Optional: in **Settings → Subtitles and audio**, choose your subtitle and
+   audio languages. To search for subtitles online, add a free
+   [OpenSubtitles](https://www.opensubtitles.com) API key (create one under
+   *API consumers* in your OpenSubtitles profile), and sign in if you
+   download more than a few files a day.
+4. Pick a title, choose a source, and play.
 
 Typing a long token with a remote is slow. A keyboard app on your phone (such
 as the Google TV app) can type into the TV's text field.
@@ -113,6 +123,7 @@ as the Google TV app) can type into the TV's text field.
 | Player, playing | OK | Pauses and shows the controls |
 | Player, playing | Left / Right | Seeks 10 seconds |
 | Player, controls shown | Up or Back | Hides the controls |
+| Player controls | Captions button | Subtitles and audio tracks, and online search |
 | Player, playing | Back | Pauses and opens the title panel |
 | Title panel | Back | Leaves the player (your place is saved) |
 
@@ -133,6 +144,12 @@ episode. Pick another source.
 **Some files play without sound.** The built-in player uses the TV's own
 decoders. If your TV cannot decode DTS or TrueHD audio, choose another source
 or turn on *External player* in Settings and use VLC or Kodi.
+
+**How do I turn on subtitles?** While playing, press OK, then choose the
+captions button. Subtitles in the video are listed first; *Find subtitles
+online* searches OpenSubtitles for the episode or movie. To have them on every
+time, turn on *Turn on subtitles automatically* in Settings → Subtitles and
+audio.
 
 **Is it the same as Stremio?** No. It uses some of the same public addons
 (Cinemeta, Torrentio) but is a separate app with its own library and player.
@@ -186,7 +203,7 @@ bridge:
 | UI | `android/app/.../ui` | Kotlin, Compose for TV: tabs, title page, sources, player, settings |
 | Providers | `android/app/.../providers` | Kotlin ports of Kinema's adapters (see [docs/provider-protocols.md](docs/provider-protocols.md)) |
 | Data | `android/app/.../data` | Catalog (primary + enrichment), playback resolver, library (JSON file), settings, Keystore-encrypted tokens |
-| Rules | `core/` | Rust crate wrapping `kinema-core` (pinned commit) with UniFFI: file choice, release ranking, next and continue episode, watched threshold |
+| Rules | `core/` | Rust crate wrapping `kinema-core` (pinned commit) with UniFFI: file choice, release ranking, next and continue episode, watched threshold, track labels and carry-over, subtitle ranking and file hash |
 
 Behaviour carried over from Kinema:
 
@@ -207,9 +224,8 @@ blank Home. Indexer rows and debrid file data are still strict.
 
 ## Roadmap
 
-- Subtitles: audio and subtitle track picker, preferred languages, and
-  OpenSubtitles search (next release).
 - DTS and TrueHD audio in the built-in player.
+- Subtitle timing and size settings.
 
 Ideas and bug reports are welcome in
 [Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
@@ -232,6 +248,8 @@ go upstream.
   [Compose for TV](https://developer.android.com/training/tv/playback/compose).
 - Catalog data from Cinemeta and [TMDB](https://www.themoviedb.org). This
   product uses the TMDB API but is not endorsed or certified by TMDB.
+- Subtitle search by [OpenSubtitles.com](https://www.opensubtitles.com),
+  with your own API key.
 
 Apache License 2.0, the same as Kinema. See [LICENSE](LICENSE) and
 [NOTICE](NOTICE).

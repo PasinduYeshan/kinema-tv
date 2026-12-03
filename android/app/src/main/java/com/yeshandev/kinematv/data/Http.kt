@@ -94,6 +94,33 @@ object Http {
             }
         }
 
+    class Bytes(val code: Int, val body: ByteArray)
+
+    /** Like [execute], for a binary or not-yet-decoded body. */
+    suspend fun executeBytes(
+        request: Request,
+        service: String,
+        maxBytes: Long,
+        using: OkHttpClient = client,
+    ): Bytes =
+        withContext(Dispatchers.IO) {
+            val response = try {
+                using.newCall(request).await()
+            } catch (e: IOException) {
+                throw ProviderException.Network()
+            }
+            response.use {
+                val source = it.body.source()
+                val tooLarge = try {
+                    source.request(maxBytes + 1)
+                } catch (e: IOException) {
+                    throw ProviderException.Network()
+                }
+                if (tooLarge) throw ProviderException.TooLarge(service)
+                Bytes(it.code, source.buffer.readByteArray())
+            }
+        }
+
     suspend fun getJson(
         request: Request,
         service: String,

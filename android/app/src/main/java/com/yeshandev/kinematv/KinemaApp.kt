@@ -11,7 +11,9 @@ import com.yeshandev.kinematv.data.Http
 import com.yeshandev.kinematv.data.Library
 import com.yeshandev.kinematv.data.Playback
 import com.yeshandev.kinematv.data.SecretStore
+import com.yeshandev.kinematv.data.Secret
 import com.yeshandev.kinematv.data.Settings
+import com.yeshandev.kinematv.providers.OpenSubtitles
 
 /** Holds the app's single instances; there is no DI framework. */
 class KinemaApp : Application(), SingletonImageLoader.Factory {
@@ -20,6 +22,7 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
     lateinit var library: Library
     lateinit var catalog: Catalog
     lateinit var playback: Playback
+    lateinit var openSubtitles: OpenSubtitles
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +31,14 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
         library = Library(filesDir)
         catalog = Catalog(settings, secrets)
         playback = Playback(settings, secrets)
+        openSubtitles = OpenSubtitles(
+            apiKey = { secrets.get(Secret.OpenSubtitlesKey) },
+            login = {
+                val user = secrets.get(Secret.OpenSubtitlesUser)?.takeIf { it.isNotBlank() }
+                val password = secrets.get(Secret.OpenSubtitlesPassword)?.takeIf { it.isNotBlank() }
+                if (user != null && password != null) user to password else null
+            },
+        )
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

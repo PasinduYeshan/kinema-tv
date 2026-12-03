@@ -1,0 +1,210 @@
+package com.yeshandev.kinematv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.DenseListItem
+import androidx.tv.material3.Icon
+import androidx.tv.material3.ListItemDefaults
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
+import androidx.tv.material3.Text
+import com.yeshandev.kinematv.R
+import uniffi.kinema_tv_core.Subtitle
+import uniffi.kinema_tv_core.languageName
+
+/** A row in the track panel. `key` is the player track's ID, or null for "Off". */
+class TrackRow(val key: Long?, val primary: String, val detail: String?, val selected: Boolean)
+
+/** Shade from the right so the panel reads over any picture. */
+@Composable
+private fun RightShade(content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.horizontalGradient(
+                    0.3f to Color.Transparent,
+                    0.55f to Color.Black.copy(alpha = 0.85f),
+                    1f to Color.Black.copy(alpha = 0.94f),
+                ),
+            ),
+        contentAlignment = Alignment.CenterEnd,
+    ) { content() }
+}
+
+/**
+ * Subtitles and audio, side by side on the right. OK picks a track and the
+ * panel stays open, so both can be set; Back closes it.
+ */
+@Composable
+fun TracksPanel(
+    subtitles: List<TrackRow>,
+    audio: List<TrackRow>,
+    firstFocus: FocusRequester,
+    onSubtitle: (Long?) -> Unit,
+    onAudio: (Long) -> Unit,
+    onSearch: () -> Unit,
+) {
+    RightShade {
+        Row(
+            Modifier.fillMaxHeight().fillMaxWidth(0.62f).padding(top = 40.dp, bottom = 32.dp, end = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            val focusAt = subtitles.indexOfFirst { it.selected }.coerceAtLeast(0)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Subtitles", style = MaterialTheme.typography.titleMedium, color = Palette.text)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                    itemsIndexed(subtitles) { i, row ->
+                        Choice(row, if (i == focusAt) Modifier.focusRequester(firstFocus) else Modifier) { onSubtitle(row.key) }
+                    }
+                    item {
+                        Spacer(Modifier.size(6.dp))
+                        PanelRow(R.drawable.ic_search, "Find subtitles online", "OpenSubtitles", Modifier, onSearch)
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Audio", style = MaterialTheme.typography.titleMedium, color = Palette.text)
+                if (audio.isEmpty()) {
+                    Text("No audio tracks this TV can play.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                    itemsIndexed(audio) { _, row -> Choice(row, Modifier) { row.key?.let(onAudio) } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Choice(row: TrackRow, modifier: Modifier, onClick: () -> Unit) {
+    PanelRow(if (row.selected) R.drawable.ic_check else null, row.primary, row.detail, modifier, onClick)
+}
+
+@Composable
+private fun PanelRow(icon: Int?, primary: String, detail: String?, modifier: Modifier, onClick: () -> Unit) {
+    DenseListItem(
+        selected = false,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        leadingContent = {
+            Box(Modifier.size(20.dp)) {
+                if (icon != null) Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+        },
+        headlineContent = { Text(primary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = detail?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        shape = ListItemDefaults.shape(RoundedCornerShape(8.dp)),
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = Palette.text,
+            focusedContainerColor = Palette.text,
+            focusedContentColor = Palette.background,
+        ),
+        scale = ListItemDefaults.scale(focusedScale = 1f),
+    )
+}
+
+sealed interface SubtitleSearch {
+    data object Searching : SubtitleSearch
+    data class Failed(val message: String, val settings: Boolean = false) : SubtitleSearch
+    data class Found(val results: List<Subtitle>, val downloading: ULong? = null, val error: String? = null) : SubtitleSearch
+}
+
+/** OpenSubtitles results for what is playing, best first. OK downloads and shows one. */
+@Composable
+fun SubtitleSearchPanel(
+    what: String,
+    languages: String,
+    state: SubtitleSearch,
+    firstFocus: FocusRequester,
+    onPick: (Subtitle) -> Unit,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    RightShade {
+        Column(
+            Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(top = 40.dp, bottom = 32.dp, end = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Subtitles for $what", style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("From OpenSubtitles in $languages", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            when (state) {
+                SubtitleSearch.Searching -> Text("Searching…", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
+                is SubtitleSearch.Failed -> {
+                    Text(state.message, style = MaterialTheme.typography.bodyMedium, color = Palette.error)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!state.settings) {
+                            OutlinedButton(onClick = onRetry, modifier = Modifier.focusRequester(firstFocus)) { Text("Try again") }
+                            OutlinedButton(onClick = onBack) { Text("Back") }
+                        } else {
+                            OutlinedButton(onClick = onBack, modifier = Modifier.focusRequester(firstFocus)) { Text("Back") }
+                        }
+                    }
+                }
+                is SubtitleSearch.Found -> {
+                    state.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.error) }
+                    if (state.results.isEmpty()) {
+                        Text("No subtitles found in these languages. Add languages in Settings › Subtitles and audio.", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
+                        OutlinedButton(onClick = onBack, modifier = Modifier.focusRequester(firstFocus)) { Text("Back") }
+                    }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        itemsIndexed(state.results, key = { _, s -> s.fileId.toLong() }) { i, s ->
+                            val busy = state.downloading == s.fileId
+                            PanelRow(
+                                icon = null,
+                                primary = resultTitle(s),
+                                detail = if (busy) "Downloading…" else resultDetail(s),
+                                modifier = if (i == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                            ) { if (state.downloading == null) onPick(s) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun resultTitle(s: Subtitle): String {
+    val parts = mutableListOf(languageName(s.language) ?: s.language.uppercase())
+    if (s.hearingImpaired) parts += "SDH"
+    if (s.foreignPartsOnly) parts += "Foreign parts only"
+    if (s.moviehashMatch) parts += "Matches this file"
+    return parts.joinToString(" · ")
+}
+
+private fun resultDetail(s: Subtitle): String {
+    val parts = mutableListOf<String>()
+    s.release.trim().ifEmpty { s.fileName }?.let { parts += it }
+    if (s.aiTranslated) parts += "AI translated"
+    parts += when {
+        s.downloadCount >= 1_000_000u -> "${s.downloadCount / 1_000_000u}M downloads"
+        s.downloadCount >= 1_000u -> "${s.downloadCount / 1_000u}k downloads"
+        else -> "${s.downloadCount} downloads"
+    }
+    return parts.joinToString(" · ")
+}

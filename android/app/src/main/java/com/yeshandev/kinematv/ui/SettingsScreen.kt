@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.Icon
+import androidx.tv.material3.IconButton
+import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
@@ -60,12 +64,15 @@ import com.yeshandev.kinematv.data.DebridService
 import com.yeshandev.kinematv.data.Indexer
 import com.yeshandev.kinematv.data.MetadataProvider
 import com.yeshandev.kinematv.data.Secret
+import uniffi.kinema_tv_core.commonLanguages
+import uniffi.kinema_tv_core.languageName
 
 private enum class Group(val label: String, val icon: Int) {
     Debrid("Debrid account", R.drawable.ic_key),
     Sources("Sources", R.drawable.ic_sources),
     Catalog("Catalog", R.drawable.ic_catalog),
     Playback("Playback", R.drawable.ic_play),
+    Subtitles("Subtitles and audio", R.drawable.ic_captions),
     About("About", R.drawable.ic_info),
 }
 
@@ -119,6 +126,7 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
                 Group.Sources -> item { SourcesGroup(app) }
                 Group.Catalog -> item { CatalogGroup(app) }
                 Group.Playback -> item { PlaybackGroup(app) }
+                Group.Subtitles -> item { SubtitlesGroup(app) }
                 Group.About -> item { AboutGroup() }
             }
         }
@@ -219,6 +227,286 @@ private fun PlaybackGroup(app: KinemaApp) {
             Switch(checked = prefs.externalPlayer, onCheckedChange = { on -> app.settings.update { it.copy(externalPlayer = on) } })
         }
     }
+}
+
+@Composable
+private fun SubtitlesGroup(app: KinemaApp) {
+    val prefs by app.settings.state.collectAsState()
+    val all = remember { commonLanguages() }
+    val addFocus = remember { FocusRequester() }
+    fun name(code: String) = all.firstOrNull { it.code == code }?.name ?: languageName(code) ?: code.uppercase()
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Header("Subtitles and audio", "While watching, choose tracks with the captions button in the player controls.")
+        SwitchRow(
+            "Turn on subtitles automatically",
+            "Shows subtitles in the first language below that the video has. Forced subtitles for foreign dialogue always show.",
+            prefs.autoSubtitles,
+        ) { on -> app.settings.update { it.copy(autoSubtitles = on) } }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label("Subtitle languages, most wanted first")
+            val codes = prefs.subtitleLanguages
+            codes.forEachIndexed { index, code ->
+                Row(
+                    Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("${index + 1}", style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.width(20.dp))
+                    Text(name(code), style = MaterialTheme.typography.titleSmall, color = Palette.text, modifier = Modifier.weight(1f))
+                    fun move(by: Int) = app.settings.update { p ->
+                        val list = p.subtitleLanguages.toMutableList()
+                        val to = (index + by).coerceIn(0, list.lastIndex)
+                        list.add(to, list.removeAt(index))
+                        p.copy(subtitleLanguages = list)
+                    }
+                    if (index > 0) SmallIcon(R.drawable.ic_chevron_up, "Move ${name(code)} up") { move(-1) }
+                    if (index < codes.lastIndex) SmallIcon(R.drawable.ic_chevron_down, "Move ${name(code)} down") { move(1) }
+                    // At least one language stays: search needs one.
+                    if (codes.size > 1) {
+                        SmallIcon(R.drawable.ic_close, "Remove ${name(code)}") {
+                            // The focused row goes away; keep focus in the list instead of the top bar.
+                            runCatching { addFocus.requestFocus() }
+                            app.settings.update { p -> p.copy(subtitleLanguages = p.subtitleLanguages - code) }
+                        }
+                    }
+                }
+            }
+            LanguagePicker(
+                button = "Add language",
+                opener = addFocus,
+                options = all.filter { it.code !in codes }.map { it.code to it.name },
+            ) { code -> app.settings.update { p -> p.copy(subtitleLanguages = (p.subtitleLanguages + code).distinct()) } }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label("Audio language")
+            Text(
+                prefs.audioLanguage?.let { "${name(it)} when the video has it, otherwise the video's default." } ?: "The video's default audio.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.text,
+            )
+            LanguagePicker(
+                button = "Change audio language",
+                options = listOf("" to "Video's default") + all.map { it.code to it.name },
+                selected = prefs.audioLanguage ?: "",
+            ) { code -> app.settings.update { it.copy(audioLanguage = code.ifEmpty { null }) } }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label("OpenSubtitles (optional)")
+            Text(
+                "Search opensubtitles.com from the player when a video has no subtitles in your language. It uses your own free account.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+            )
+            AccountCard(
+                app,
+                Secret.OpenSubtitlesKey,
+                check = { app.openSubtitles.checkKey() },
+                onChanged = { app.openSubtitles.reset() },
+                help = "Sign in at opensubtitles.com, open API consumers in your profile, create one, and paste its API key here.",
+            )
+            if (app.secrets.has(Secret.OpenSubtitlesKey)) LoginCard(app)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun SmallIcon(icon: Int, label: String, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(36.dp),
+        colors = IconButtonDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = Palette.text,
+            focusedContainerColor = Palette.text,
+            focusedContentColor = Palette.background,
+        ),
+    ) {
+        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** A button that opens a set of language chips; choosing one closes it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguagePicker(
+    button: String,
+    options: List<Pair<String, String>>,
+    selected: String? = null,
+    opener: FocusRequester = remember { FocusRequester() },
+    onPick: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    var returnFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(open, returnFocus) {
+        if (open) runCatching { first.requestFocus() }
+        if (!open && returnFocus) {
+            runCatching { opener.requestFocus() }
+            returnFocus = false
+        }
+    }
+    if (!open) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.focusRequester(opener), enabled = options.isNotEmpty()) { Text(button) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val start = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+            options.forEachIndexed { index, (code, label) ->
+                FilterChip(
+                    selected = code == selected,
+                    onClick = {
+                        onPick(code)
+                        open = false
+                        returnFocus = true
+                    },
+                    colors = chipColors(),
+                    modifier = if (index == start) Modifier.focusRequester(first) else Modifier,
+                ) { Text(label) }
+            }
+        }
+        OutlinedButton(onClick = { open = false; returnFocus = true }) { Text("Cancel") }
+    }
+}
+
+/** OpenSubtitles sign-in: optional, but downloads need it once the anonymous allowance runs out. */
+@Composable
+private fun LoginCard(app: KinemaApp) {
+    var saved by remember { mutableStateOf(app.secrets.has(Secret.OpenSubtitlesUser) && app.secrets.has(Secret.OpenSubtitlesPassword)) }
+    var result by remember { mutableStateOf<Check?>(null) }
+    var allowance by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(saved, attempt) {
+        if (!saved) {
+            result = null
+            return@LaunchedEffect
+        }
+        result = Check.Checking
+        result = try {
+            val a = app.openSubtitles.checkLogin()
+            allowance = when {
+                a.remaining != null && a.allowed != null -> "${a.remaining} of ${a.allowed} downloads left today."
+                a.remaining != null -> "${a.remaining} downloads left today."
+                else -> null
+            }
+            Check.Ok
+        } catch (e: Exception) {
+            Check.Failed(e.message ?: "OpenSubtitles didn't accept it.")
+        }
+    }
+    val r = result
+    val (dot, title, detail) = when {
+        !saved -> Triple(Palette.muted, "Not signed in", "Optional. Signing in raises the daily download allowance.")
+        r == Check.Checking -> Triple(Palette.accent, "Signing in…", "Login saved on this TV.")
+        r == Check.Ok -> Triple(Palette.ok, "Signed in", allowance ?: "Login saved on this TV.")
+        r is Check.Failed -> Triple(Palette.error, "Sign-in failed", r.message)
+        else -> Triple(Palette.accent, "Login saved", "Saved on this TV.")
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(10.dp).background(dot, CircleShape))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 2)
+            }
+            if (!editing) {
+                OutlinedButton(onClick = { editing = true }) { Text(if (saved) "Change login" else "Sign in") }
+                if (r is Check.Failed) OutlinedButton(onClick = { attempt++ }) { Text("Try again") }
+                if (saved) {
+                    OutlinedButton(
+                        onClick = {
+                            app.secrets.set(Secret.OpenSubtitlesUser, null)
+                            app.secrets.set(Secret.OpenSubtitlesPassword, null)
+                            app.openSubtitles.reset()
+                            saved = false
+                        },
+                        colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Palette.error),
+                    ) { Text("Sign out") }
+                }
+            }
+        }
+        if (editing) {
+            LoginEntry(
+                onSave = { user, password ->
+                    app.secrets.set(Secret.OpenSubtitlesUser, user)
+                    app.secrets.set(Secret.OpenSubtitlesPassword, password)
+                    app.openSubtitles.reset()
+                    editing = false
+                    if (saved) attempt++ else saved = true
+                },
+                onCancel = { editing = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoginEntry(onSave: (String, String) -> Unit, onCancel: () -> Unit) {
+    var user by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label("OpenSubtitles username")
+        EntryField(user, { user = it.trim().take(256); error = null }, "Username", masked = false, modifier = Modifier.focusRequester(first))
+        Label("OpenSubtitles password")
+        EntryField(password, { password = it.take(256); error = null }, "Password", masked = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                if (user.isBlank() || password.isBlank()) error = "Type both the username and the password." else onSave(user, password)
+            }) { Text("Sign in") }
+            OutlinedButton(onClick = onCancel) { Text("Cancel") }
+        }
+        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.error) }
+    }
+}
+
+@Composable
+private fun EntryField(value: String, onChange: (String) -> Unit, placeholder: String, masked: Boolean, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.text),
+        cursorBrush = SolidColor(Palette.accent),
+        visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = if (masked) KeyboardType.Password else KeyboardType.Text),
+        modifier = modifier
+            .fillMaxWidth()
+            .dpadExit()
+            .onFocusChanged { focused = it.isFocused }
+            .border(2.dp, if (focused) Palette.accent else Palette.outline, RoundedCornerShape(8.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        decorationBox = { inner ->
+            if (value.isEmpty()) Text(placeholder, color = Palette.muted)
+            inner()
+        },
+    )
 }
 
 @Composable

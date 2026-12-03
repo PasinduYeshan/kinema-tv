@@ -12,6 +12,8 @@ use kinema_core::{
 
 uniffi::setup_scaffolding!();
 
+mod media;
+
 #[derive(Debug, uniffi::Error)]
 pub enum CoreError {
     InvalidImdbId,

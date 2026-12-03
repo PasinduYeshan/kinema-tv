@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.ui
 
+import android.net.Uri
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -24,11 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
@@ -72,20 +78,43 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
+import com.yeshandev.kinematv.data.ADDED_SUBTITLE
 import com.yeshandev.kinematv.data.Http
+import com.yeshandev.kinematv.data.PlayerTrack
+import com.yeshandev.kinematv.data.Secret
+import com.yeshandev.kinematv.data.playerTracks
+import com.yeshandev.kinematv.data.streamHash
+import com.yeshandev.kinematv.data.subtitleMime
+import com.yeshandev.kinematv.providers.SubtitleQuery
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleDetail
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import uniffi.kinema_tv_core.Role
+import uniffi.kinema_tv_core.Subtitle
+import uniffi.kinema_tv_core.Target
+import uniffi.kinema_tv_core.carryTracks
+import uniffi.kinema_tv_core.languageName
+import uniffi.kinema_tv_core.rankSubtitles
+import uniffi.kinema_tv_core.subtitleRejection
+import uniffi.kinema_tv_core.subtitleTarget
+import uniffi.kinema_tv_core.trackLabels
 import uniffi.kinema_tv_core.Episode
 import uniffi.kinema_tv_core.SeasonCount
 import uniffi.kinema_tv_core.neighbours
 import uniffi.kinema_tv_core.qualifiesWatched
 
 /** What is drawn over the video. */
-private enum class Overlay { None, Controls, Info }
+private enum class Overlay { None, Controls, Info, Tracks, Search }
 
 private const val SEEK_STEP_MS = 10_000L
 private const val CONTROLS_TIMEOUT_MS = 5_000L
+/** Downloaded subtitle files, under the app cache; cleared when the player closes. */
+private const val SUBTITLE_DIR = "subtitles"
 
 /**
  * Player: watch, with resume and next episode.
@@ -111,14 +140,29 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     // Bumped on every key press, so the controls stay up while you use them.
     var interaction by remember { mutableIntStateOf(0) }
     var subtitles by remember { mutableStateOf<SubtitleView?>(null) }
+    val prefs by app.settings.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    // Audio and subtitle tracks the player can play, refreshed whenever they change.
+    var tracks by remember { mutableStateOf<List<PlayerTrack>>(emptyList()) }
+    var search by remember { mutableStateOf<SubtitleSearch>(SubtitleSearch.Searching) }
+    var hash by remember { mutableStateOf<ULong?>(null) }
+    var hashTried by remember { mutableStateOf(false) }
+    // Choices to restore once the tracks are known: carried from the previous
+    // episode, or kept across adding a subtitle file (which reloads the tracks).
+    var restore by remember { mutableStateOf(Handoff.carriedTracks?.takeIf { it.first == target.title.id }?.second) }
+    var pendingAdded by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { Handoff.carriedTracks = null }
 
     val rootFocus = remember { FocusRequester() }
     val seekFocus = remember { FocusRequester() }
     val infoFocus = remember { FocusRequester() }
     val actionFocus = remember { FocusRequester() }
+    val tracksFocus = remember { FocusRequester() }
+    val searchFocus = remember { FocusRequester() }
 
     val player = remember {
-        val dataSource = OkHttpDataSource.Factory(Http.media)
+        // Network through OkHttp; added subtitle files are read from app storage.
+        val dataSource = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(Http.media))
         // Prefer the TV's hardware decoders; fall back to software ones Media3 bundles.
         val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
         ExoPlayer.Builder(context, renderers)
@@ -127,6 +171,11 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()
             .apply {
+                val prefs = app.settings.state.value
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setPreferredAudioLanguage(prefs.audioLanguage)
+                    .apply { if (prefs.autoSubtitles) setPreferredTextLanguages(*prefs.subtitleLanguages.toTypedArray()) }
+                    .build()
                 setMediaItem(
                     MediaItem.Builder()
                         .setUri(request.url)
@@ -168,6 +217,100 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         player.seekTo((player.currentPosition + ms).coerceIn(0, end))
         refreshTime()
         interaction++
+    }
+
+    fun selectSubtitle(key: Long?) {
+        val t = tracks.firstOrNull { it.track.id == key && it.track.role == Role.SUBTITLE }
+        val b = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        if (t == null) {
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(TrackSelectionOverride(t.group.mediaTrackGroup, t.index))
+        }
+        player.trackSelectionParameters = b.build()
+    }
+
+    fun selectAudio(key: Long) {
+        val t = tracks.firstOrNull { it.track.id == key && it.track.role == Role.AUDIO } ?: return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(t.group.mediaTrackGroup, t.index))
+            .build()
+    }
+
+    fun goNext(n: PlayTarget) {
+        save()
+        Handoff.carriedTracks = target.title.id to tracks.map { it.track }
+        onNext(n)
+    }
+
+    fun runSearch() {
+        search = SubtitleSearch.Searching
+        scope.launch {
+            search = try {
+                if (!app.secrets.has(Secret.OpenSubtitlesKey)) {
+                    SubtitleSearch.Failed("Add your OpenSubtitles API key in Settings › Subtitles and audio to search for subtitles.", settings = true)
+                } else {
+                    val languages = app.settings.state.value.subtitleLanguages
+                    val at = target.title.imdbId?.let {
+                        runCatching { subtitleTarget(Target(it, target.season?.toUInt(), target.episode?.toUInt())) }.getOrNull()
+                    }
+                    if (!hashTried) {
+                        hash = streamHash(request.url)
+                        hashTried = true
+                    }
+                    val query = SubtitleQuery(
+                        imdb = at?.imdb,
+                        season = at?.season,
+                        episode = at?.episode,
+                        text = if (at == null) target.title.name else null,
+                        languages = languages,
+                        movieHash = hash,
+                    )
+                    SubtitleSearch.Found(rankSubtitles(app.openSubtitles.search(query), languages).take(60))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SubtitleSearch.Failed(e.message ?: "The search failed. Try again.")
+            }
+        }
+    }
+
+    fun addSubtitle(sub: Subtitle) {
+        val found = search as? SubtitleSearch.Found ?: return
+        search = found.copy(downloading = sub.fileId, error = null)
+        scope.launch {
+            try {
+                val file = app.openSubtitles.download(sub.fileId)
+                val ext = file.fileName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) } ?: sub.format
+                subtitleRejection(ext, file.bytes.size.toULong())?.let { throw IllegalStateException(it) }
+                val mime = subtitleMime(ext)
+                    ?: throw IllegalStateException("The player can't show ${ext?.uppercase() ?: "these"} subtitles. Pick another.")
+                val saved = withContext(Dispatchers.IO) {
+                    File(context.cacheDir, SUBTITLE_DIR).apply { mkdirs() }.resolve("${sub.fileId}.$ext").apply { writeBytes(file.bytes) }
+                }
+                val id = ADDED_SUBTITLE + sub.fileId
+                val config = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(saved))
+                    .setMimeType(mime)
+                    .setLanguage(sub.language)
+                    .setLabel(file.fileName ?: sub.release.ifBlank { null })
+                    .setId(id)
+                    .build()
+                val item = player.currentMediaItem ?: return@launch
+                val configs = item.localConfiguration?.subtitleConfigurations.orEmpty().filter { it.id != id } + config
+                restore = tracks.map { it.track }
+                pendingAdded = id
+                // Reloading the item with the file keeps the position; the tracks come back with it.
+                player.setMediaItem(item.buildUpon().setSubtitleConfigurations(configs).build(), false)
+                player.prepare()
+                overlay = Overlay.None
+                player.play()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                search = found.copy(downloading = null, error = e.message ?: "The download failed. Try another.")
+            }
+        }
     }
 
     fun openInfo() {
@@ -213,6 +356,25 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 playing = isPlaying
             }
 
+            override fun onTracksChanged(t: Tracks) {
+                val list = playerTracks(t)
+                tracks = list
+                if (list.isEmpty()) return
+                restore?.let { previous ->
+                    restore = null
+                    val plan = carryTracks(previous, list.map { it.track })
+                    plan.audio?.let(::selectAudio)
+                    if (pendingAdded == null) plan.subtitle?.let { selectSubtitle(it) }
+                }
+                pendingAdded?.let { id ->
+                    val added = list.firstOrNull { p -> p.track.external && p.group.getTrackFormat(p.index).id?.contains(id) == true }
+                    if (added != null) {
+                        pendingAdded = null
+                        selectSubtitle(added.track.id)
+                    }
+                }
+            }
+
             override fun onCues(cueGroup: CueGroup) {
                 subtitles?.setCues(cueGroup.cues)
             }
@@ -247,6 +409,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             save()
             player.removeListener(listener)
             player.release()
+            File(context.cacheDir, SUBTITLE_DIR).listFiles()?.forEach { it.delete() }
         }
     }
 
@@ -281,15 +444,25 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 finished -> actionFocus.requestFocus()
                 overlay == Overlay.Controls -> seekFocus.requestFocus()
                 overlay == Overlay.Info -> infoFocus.requestFocus()
+                overlay == Overlay.Tracks -> tracksFocus.requestFocus()
+                overlay == Overlay.Search -> Unit
                 else -> rootFocus.requestFocus()
             }
         }
+    }
+
+    // Focus moves to the results when they arrive, not while one downloads.
+    val searchKey: Any = (search as? SubtitleSearch.Found)?.results ?: search
+    LaunchedEffect(overlay, searchKey) {
+        if (overlay == Overlay.Search && search != SubtitleSearch.Searching) runCatching { searchFocus.requestFocus() }
     }
 
     fun back() {
         when {
             finished -> onExit()
             overlay == Overlay.Controls -> overlay = Overlay.None
+            overlay == Overlay.Tracks -> overlay = Overlay.None
+            overlay == Overlay.Search -> overlay = Overlay.Tracks
             overlay == Overlay.None -> openInfo()
             else -> onExit()
         }
@@ -321,7 +494,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                         interaction++
                         false
                     }
-                    Overlay.Info -> false
+                    Overlay.Info, Overlay.Tracks, Overlay.Search -> false
                     Overlay.None -> {
                         when (event.key) {
                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -373,7 +546,37 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 onSeek = ::seekBy,
                 onToggle = ::togglePause,
                 onHide = { overlay = Overlay.None },
-                onNext = { n -> save(); onNext(n) },
+                onTracks = { overlay = Overlay.Tracks },
+                onNext = ::goNext,
+            )
+            Overlay.Tracks -> {
+                val episodeName = detail?.episodes?.firstOrNull { it.season == target.season && it.episode == target.episode }?.title
+                fun rows(role: Role): List<TrackRow> {
+                    val of = tracks.filter { it.track.role == role }
+                    val labels = trackLabels(role, of.map { it.track }, target.title.name, episodeName)
+                    return of.mapIndexed { i, p -> TrackRow(p.track.id, labels[i].primary, labels[i].detail, p.track.selected) }
+                }
+                val subs = rows(Role.SUBTITLE)
+                TracksPanel(
+                    subtitles = listOf(TrackRow(null, "Off", null, subs.none { it.selected })) + subs,
+                    audio = rows(Role.AUDIO),
+                    firstFocus = tracksFocus,
+                    onSubtitle = ::selectSubtitle,
+                    onAudio = ::selectAudio,
+                    onSearch = {
+                        overlay = Overlay.Search
+                        if (search !is SubtitleSearch.Found) runSearch()
+                    },
+                )
+            }
+            Overlay.Search -> SubtitleSearchPanel(
+                what = episodeLine(target, detail)?.let { "${target.title.name}  ·  ${it.substringBefore("  ·  ")}" } ?: target.title.name,
+                languages = prefs.subtitleLanguages.joinToString(", ") { languageName(it) ?: it },
+                state = search,
+                firstFocus = searchFocus,
+                onPick = ::addSubtitle,
+                onRetry = ::runSearch,
+                onBack = { overlay = Overlay.Tracks },
             )
             Overlay.Info -> InfoPanel(
                 target = target,
@@ -391,7 +594,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                     overlay = Overlay.None
                     player.play()
                 },
-                onNext = { n -> onNext(n) },
+                onNext = ::goNext,
                 onExit = onExit,
             )
             Overlay.None -> Unit
@@ -417,7 +620,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val n = next
                     if (message == null && n != null) {
-                        Button(onClick = { onNext(n) }, modifier = Modifier.focusRequester(actionFocus)) { Text("Next: ${n.label}") }
+                        Button(onClick = { goNext(n) }, modifier = Modifier.focusRequester(actionFocus)) { Text("Next: ${n.label}") }
                         OutlinedButton(onClick = onExit) { Text("Back") }
                     } else {
                         Button(onClick = onExit, modifier = Modifier.focusRequester(actionFocus)) { Text("Back") }
@@ -457,6 +660,7 @@ private fun Controls(
     onSeek: (Long) -> Unit,
     onToggle: () -> Unit,
     onHide: () -> Unit,
+    onTracks: () -> Unit,
     onNext: (PlayTarget) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -480,6 +684,7 @@ private fun Controls(
                 ControlButton(if (playing) R.drawable.ic_pause else R.drawable.ic_play, if (playing) "Pause" else "Play", onToggle)
                 ControlButton(R.drawable.ic_rewind, "Back 10 seconds") { onSeek(-SEEK_STEP_MS) }
                 ControlButton(R.drawable.ic_forward, "Forward 10 seconds") { onSeek(SEEK_STEP_MS) }
+                ControlButton(R.drawable.ic_captions, "Subtitles and audio", onTracks)
                 if (next != null) {
                     OutlinedButton(onClick = { onNext(next) }) {
                         Icon(painterResource(R.drawable.ic_skip_next), contentDescription = null, modifier = Modifier.size(18.dp))
