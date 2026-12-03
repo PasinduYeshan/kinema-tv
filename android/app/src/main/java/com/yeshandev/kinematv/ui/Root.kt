@@ -177,17 +177,19 @@ fun KinemaRoot(app: KinemaApp) {
         }
         composable(Routes.PLAYER) { entry ->
             val key = entry.arguments?.getString("key")
-            val request = key?.let(Handoff::play)
+            // Held for this screen's life: the link is dropped on exit, and the screen must
+            // not redraw as "expired" while it closes.
+            val request = remember(key) { key?.let(Handoff::play) }
             if (request == null) Message("This video link has expired.", action = "Back", onAction = { nav.popBackStack() })
             else PlayerScreen(
                 app,
                 request,
                 onExit = {
-                    Handoff.dropPlay(key)
+                    key?.let(Handoff::dropPlay)
                     nav.popBackStack()
                 },
                 onNext = { next ->
-                    Handoff.dropPlay(key)
+                    key?.let(Handoff::dropPlay)
                     nav.popBackStack()
                     openSources(next)
                 },
