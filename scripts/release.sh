@@ -33,6 +33,8 @@ apk="$root/android/app/build/outputs/apk/release/app-release.apk"
 out="$root/dist/kinema-tv-$version.apk"
 mkdir -p "$root/dist"
 cp "$apk" "$out"
+# A fixed name too, so releases/latest/download/kinema-tv.apk always works.
+cp "$apk" "$root/dist/kinema-tv.apk"
 
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 apksigner="$(ls -d "$sdk"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"

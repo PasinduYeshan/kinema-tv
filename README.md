@@ -85,15 +85,16 @@ It runs on Android TV and Google TV 7.0 (API 24) or later, on ARM (32 and
 
 1. On the TV, turn on *Developer options* and *USB debugging* (or *Network
    debugging*), and note the TV's IP address.
-2. Download `kinema-tv-<version>.apk` from the latest release, then run:
+2. Download `kinema-tv.apk` from the latest release, then run:
 
    ```sh
    adb connect <tv-ip>:5555
-   adb install -r kinema-tv-0.2.0.apk
+   adb install -r kinema-tv.apk
    ```
 
 **Without a computer:** install the free *Downloader* app on the TV, allow
-it to install unknown apps, and open the APK link from the release page in it.
+it to install unknown apps, and enter this address in it:
+`github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk`
 
 To update, install the newer APK over the old one. Your library and tokens
 are kept.
