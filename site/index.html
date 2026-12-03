@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinema for Android TV: movies and series through Real-Debrid or AllDebrid</title>
+<meta name="description" content="Free, open-source Android TV and Google TV app for movies and series. Ranked sources from Torrentio and Peerflix, played through your own Real-Debrid or AllDebrid account, with subtitles in your language. No account, no ads, no tracking.">
+<link rel="canonical" href="https://kinematv.yeshandev.com/">
+<meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f13" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kinema for Android TV">
+<meta property="og:title" content="Kinema for Android TV: movies and series through your own debrid">
+<meta property="og:description" content="Browse, pick the best source and watch on Android TV and Google TV through Real-Debrid or AllDebrid. Free and open source.">
+<meta property="og:url" content="https://kinematv.yeshandev.com/">
+<meta property="og:image" content="https://kinematv.yeshandev.com/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta property="og:image:alt" content="Kinema on a TV: the Shows tab with popular series and genre rows">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>
+  /* Apply a saved theme before the page paints, so there is no flash. */
+  try {
+    var saved = localStorage.getItem("theme");
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Flex:opsz,wght@8..144,800&family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Kinema for Android TV",
+  "description": "Android TV and Google TV app for movies and series that plays ranked sources through your own Real-Debrid or AllDebrid account, with subtitles and audio tracks in your language.",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Android TV 7.0 or newer",
+  "softwareVersion": "0.2.0",
+  "downloadUrl": "https://github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk",
+  "url": "https://kinematv.yeshandev.com/",
+  "image": "https://kinematv.yeshandev.com/img/og.jpg",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Yeshan", "url": "https://yeshandev.com" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap site-head">
+  <a class="brand" href="#top" aria-label="Kinema for Android TV, back to top">Kinema <small>for Android TV</small></a>
+  <nav class="nav" aria-label="Main">
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="#faq">FAQ</a>
+    <a class="pill" href="https://github.com/PasinduYeshan/kinema-tv">GitHub</a>
+    <button class="theme-btn" type="button" id="theme-btn" aria-label="Switch to dark theme">
+      <svg class="sun" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.5 1.5M14.5 14.5L16 16M4 16l1.5-1.5M14.5 5.5L16 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="moon" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.3A7 7 0 0 1 7.7 3.5a7 7 0 1 0 8.8 8.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main id="main">
+  <section id="top" class="wrap hero">
+    <p class="eyebrow">Free · open source · Android TV &amp; Google TV</p>
+    <h1>Movies and series on your TV, through your own debrid.</h1>
+    <p class="lede">Browse a catalog, pick a source and watch in a player made for the remote, with subtitles in your language. Plays through your Real-Debrid or AllDebrid account. No account with us, no ads, no tracking.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download the APK
+      </a>
+      <a class="btn ghost" href="https://github.com/PasinduYeshan/kinema-tv">View the source</a>
+    </div>
+    <p class="meta">About 5 MB · Android TV 7.0 or newer · <a href="https://github.com/PasinduYeshan/kinema-tv/releases">Release notes</a></p>
+  </section>
+
+  <section class="wrap tv" aria-label="The Shows tab">
+    <div class="tv-screen">
+      <img src="img/shows.webp" width="1280" height="720" fetchpriority="high" alt="Kinema on a TV: the Shows tab with popular series and genre rows">
+    </div>
+    <div class="tv-stand" aria-hidden="true"></div>
+  </section>
+
+  <section id="features" class="wrap features">
+    <div class="row">
+      <div class="copy">
+        <p class="eyebrow">Real-Debrid and AllDebrid</p>
+        <h2>The best source, played through your debrid.</h2>
+        <p>Sources from Torrentio and Peerflix are ranked by Kinema&rsquo;s rules, with size, seeders, codec and language at a glance. The release like the one you last played comes first, so the next episode just plays. Your token stays on the TV, encrypted.</p>
+      </div>
+      <div class="shot">
+        <img src="img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources for an episode: 2160p releases with size and seeders, the one like the last episode you played listed first">
+      </div>
+    </div>
+
+    <div class="row flip">
+      <div class="shot">
+        <img src="img/tracks.webp" width="1600" height="900" loading="lazy" alt="The subtitles and audio panel over a paused episode, with English subtitles selected">
+      </div>
+      <div class="copy">
+        <p class="eyebrow">Subtitles and audio</p>
+        <h2>Your language, set once.</h2>
+        <p>Subtitles in your languages come on by themselves, and your choice carries over to the next episode. Pick any track with readable names like English&nbsp;&middot;&nbsp;SDH, choose a soft shadow or a black box, or search OpenSubtitles when a video has none.</p>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <h3>Catalog from Cinemeta or TMDB</h3>
+        <p>Popular and genre rows, seasons, episodes, ratings. TMDB is optional and uses your own token.</p>
+      </div>
+      <div class="card">
+        <h3>Continue watching</h3>
+        <p>Resume points, watched state and the next episode, in a library on the TV. Or hand the stream to VLC or Kodi.</p>
+      </div>
+      <div class="card">
+        <h3>Search movies and shows</h3>
+        <p>Find any title by name from the remote, then open its page for seasons, episodes and sources.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="copy">
+        <h2 id="privacy-h">Your accounts stay on your TV.</h2>
+        <p>Debrid tokens are encrypted with an Android Keystore key. Nothing goes to us: there is no us to send it to.</p>
+      </div>
+      <ul class="checks">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No account with us</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No ads</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No tracking</li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Apache 2.0</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install" class="wrap install">
+    <h2>Install in a few minutes.</h2>
+    <p class="muted">Not on Google Play. Install the APK one of two ways, then add your debrid token in Settings.</p>
+    <div class="ways">
+      <div class="way">
+        <p class="eyebrow ok">Easiest</p>
+        <h3>On the TV, with Downloader</h3>
+        <ol>
+          <li>Install <strong>Downloader</strong> from Google Play.</li>
+          <li>Allow it to install unknown apps when it asks.</li>
+          <li>Enter this address, then select Install:</li>
+        </ol>
+        <div class="cmd"><code class="code">github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk</code><button class="copy" type="button" data-copy>Copy</button></div>
+      </div>
+      <div class="way">
+        <p class="eyebrow plain">From a computer</p>
+        <h3>With adb</h3>
+        <p>Turn on network debugging on the TV, then:</p>
+        <div class="cmd"><code class="code">adb connect &lt;tv-ip&gt;:5555
+adb install -r kinema-tv.apk</code><button class="copy" type="button" data-copy>Copy</button></div>
+        <p style="margin-top: 16px"><a href="https://github.com/PasinduYeshan/kinema-tv#install">Full steps in the README</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="wrap faq">
+    <h2>Questions</h2>
+    <details open>
+      <summary>Do I need a debrid account?</summary>
+      <p>Yes. Kinema plays through Real-Debrid or AllDebrid; it has no streams of its own.</p>
+    </details>
+    <details>
+      <summary>How do subtitles work?</summary>
+      <p>They come on in your languages when the video has them. The captions button in the player picks another track, turns them off, or searches OpenSubtitles with your own free API key.</p>
+    </details>
+    <details>
+      <summary>Which TVs does it run on?</summary>
+      <p>Android TV and Google TV 7.0 or newer, on ARM (32 and 64-bit) and x86_64. Tested on a TCL Google TV.</p>
+    </details>
+    <details>
+      <summary>Is it the same as Kinema?</summary>
+      <p>It is an unofficial Android TV client that reuses the rules of <a href="https://github.com/ThilinaTLM/kinema">Kinema</a>, the desktop app by ThilinaTLM. Report issues for the TV app on <a href="https://github.com/PasinduYeshan/kinema-tv/issues">its own repository</a>.</p>
+    </details>
+    <details>
+      <summary>Is it really free?</summary>
+      <p>Yes. Apache 2.0, no ads, no paid tier. Your debrid subscription is the only cost.</p>
+    </details>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>Kinema for Android TV · Apache 2.0 · Based on <a href="https://github.com/ThilinaTLM/kinema">Kinema</a></span>
+    <span>Made by <a href="https://yeshandev.com">Yeshan</a></span>
+  </div>
+</footer>
+
+<script>
+  /* Theme button: flips between light and dark and remembers the choice. */
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById("theme-btn");
+    var media = window.matchMedia("(prefers-color-scheme: dark)");
+    function current() { return root.dataset.theme || (media.matches ? "dark" : "light"); }
+    function label() {
+      btn.setAttribute("aria-label", current() === "dark" ? "Switch to light theme" : "Switch to dark theme");
+    }
+    btn.addEventListener("click", function () {
+      var next = current() === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      label();
+    });
+    media.addEventListener("change", label);
+    label();
+  })();
+  /* Copy buttons: copy the command next to them. */
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var code = btn.parentNode.querySelector("code");
+      function done(label) {
+        btn.textContent = label;
+        setTimeout(function () { btn.textContent = "Copy"; }, 1600);
+      }
+      function fallback() {
+        // Select the text, so it can be copied by hand if the browser refuses.
+        var range = document.createRange();
+        range.selectNodeContents(code);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) {}
+        done(ok ? "Copied" : "Selected");
+      }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(code.textContent).then(function () { done("Copied"); }, fallback);
+      } else {
+        fallback();
+      }
+    });
+  });
+</script>
+</body>
+</html>

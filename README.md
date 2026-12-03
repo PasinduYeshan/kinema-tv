@@ -6,6 +6,8 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20for%20TV-7F52FF?logo=kotlin&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-kinema--core-000000?logo=rust)
 
+Website: [kinematv.yeshandev.com](https://kinematv.yeshandev.com)
+
 **A free, open-source Android TV and Google TV app for movies and series that
 plays through your own Real-Debrid or AllDebrid account.** Browse a catalog,
 pick a source, and watch in a built-in player made for the TV remote, with
