@@ -1,6 +1,17 @@
 package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.background
+import com.yeshandev.kinematv.data.SubtitleStyle
+import com.yeshandev.kinematv.data.SubtitleSize
+import androidx.tv.material3.Surface
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Border
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -229,83 +240,138 @@ private fun PlaybackGroup(app: KinemaApp) {
     }
 }
 
+private enum class Picking { Subtitle, Audio }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubtitlesGroup(app: KinemaApp) {
     val prefs by app.settings.state.collectAsState()
     val all = remember { commonLanguages() }
-    val addFocus = remember { FocusRequester() }
     fun name(code: String) = all.firstOrNull { it.code == code }?.name ?: languageName(code) ?: code.uppercase()
+    val codes = prefs.subtitleLanguages
+    // The language whose Move earlier / Remove buttons are showing.
+    var editing by remember { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf<Picking?>(null) }
+    val addFocus = remember { FocusRequester() }
+    val otherFocus = remember { FocusRequester() }
+    val chipFocus = remember { mutableMapOf<String, FocusRequester>() }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Header("Subtitles and audio", "While watching, choose tracks with the captions button in the player controls.")
-        SwitchRow(
-            "Turn on subtitles automatically",
-            "Shows subtitles in the first language below that the video has. Forced subtitles for foreign dialogue always show.",
-            prefs.autoSubtitles,
-        ) { on -> app.settings.update { it.copy(autoSubtitles = on) } }
+        Header("Subtitles and audio", "While watching, change tracks with the captions button in the player controls.")
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label("Subtitles")
+            Choice(listOf(false, true), prefs.autoSubtitles, { if (it) "On when available" else "Off" }) { on ->
+                app.settings.update { it.copy(autoSubtitles = on) }
+            }
+            Hint("Forced subtitles for foreign dialogue always show.")
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Subtitle languages, most wanted first")
-            val codes = prefs.subtitleLanguages
-            codes.forEachIndexed { index, code ->
-                Row(
-                    Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("${index + 1}", style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.width(20.dp))
-                    Text(name(code), style = MaterialTheme.typography.titleSmall, color = Palette.text, modifier = Modifier.weight(1f))
-                    fun move(by: Int) = app.settings.update { p ->
-                        val list = p.subtitleLanguages.toMutableList()
-                        val to = (index + by).coerceIn(0, list.lastIndex)
-                        list.add(to, list.removeAt(index))
-                        p.copy(subtitleLanguages = list)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                codes.forEachIndexed { i, code ->
+                    FilterChip(
+                        selected = editing == code,
+                        onClick = { editing = if (editing == code) null else code; picking = null },
+                        colors = chipColors(),
+                        modifier = Modifier.focusRequester(chipFocus.getOrPut(code) { FocusRequester() }),
+                    ) { Text("${i + 1} · ${name(code)}") }
+                }
+                FilterChip(
+                    selected = false,
+                    onClick = { picking = if (picking == Picking.Subtitle) null else Picking.Subtitle; editing = null },
+                    colors = chipColors(),
+                    modifier = Modifier.focusRequester(addFocus),
+                ) { Text("Add language") }
+            }
+            val e = editing?.takeIf { it in codes }
+            if (e != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val i = codes.indexOf(e)
+                    if (i > 0) {
+                        OutlinedButton(onClick = {
+                            app.settings.update { p -> p.copy(subtitleLanguages = p.subtitleLanguages.toMutableList().apply { add(i - 1, removeAt(i)) }) }
+                        }) { Text("Move earlier") }
                     }
-                    if (index > 0) SmallIcon(R.drawable.ic_chevron_up, "Move ${name(code)} up") { move(-1) }
-                    if (index < codes.lastIndex) SmallIcon(R.drawable.ic_chevron_down, "Move ${name(code)} down") { move(1) }
                     // At least one language stays: search needs one.
                     if (codes.size > 1) {
-                        SmallIcon(R.drawable.ic_close, "Remove ${name(code)}") {
-                            // The focused row goes away; keep focus in the list instead of the top bar.
-                            runCatching { addFocus.requestFocus() }
-                            app.settings.update { p -> p.copy(subtitleLanguages = p.subtitleLanguages - code) }
-                        }
+                        OutlinedButton(
+                            onClick = {
+                                runCatching { addFocus.requestFocus() }
+                                editing = null
+                                app.settings.update { p -> p.copy(subtitleLanguages = p.subtitleLanguages - e) }
+                            },
+                            colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Palette.error),
+                        ) { Text("Remove") }
                     }
+                    OutlinedButton(onClick = {
+                        runCatching { chipFocus[e]?.requestFocus() }
+                        editing = null
+                    }) { Text("Done") }
+                }
+            } else {
+                Hint("OK on a language to move it earlier or remove it.")
+            }
+            if (picking == Picking.Subtitle) {
+                LanguageGrid(all.filter { it.code !in codes }.map { it.code to it.name }, onPick = { code ->
+                    app.settings.update { p -> p.copy(subtitleLanguages = (p.subtitleLanguages + code).distinct()) }
+                    runCatching { addFocus.requestFocus() }
+                    picking = null
+                }) {
+                    runCatching { addFocus.requestFocus() }
+                    picking = null
                 }
             }
-            LanguagePicker(
-                button = "Add language",
-                opener = addFocus,
-                options = all.filter { it.code !in codes }.map { it.code to it.name },
-            ) { code -> app.settings.update { p -> p.copy(subtitleLanguages = (p.subtitleLanguages + code).distinct()) } }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Audio language")
-            Text(
-                prefs.audioLanguage?.let { "${name(it)} when the video has it, otherwise the video's default." } ?: "The video's default audio.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.text,
-            )
-            LanguagePicker(
-                button = "Change audio language",
-                options = listOf("" to "Video's default") + all.map { it.code to it.name },
-                selected = prefs.audioLanguage ?: "",
-            ) { code -> app.settings.update { it.copy(audioLanguage = code.ifEmpty { null }) } }
+            val shown = listOf<String?>(null) + (codes + listOfNotNull(prefs.audioLanguage)).distinct()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                shown.forEach { code ->
+                    FilterChip(
+                        selected = prefs.audioLanguage == code,
+                        onClick = { app.settings.update { it.copy(audioLanguage = code) } },
+                        colors = chipColors(),
+                    ) { Text(code?.let(::name) ?: "Video's default") }
+                }
+                FilterChip(
+                    selected = false,
+                    onClick = { picking = if (picking == Picking.Audio) null else Picking.Audio; editing = null },
+                    colors = chipColors(),
+                    modifier = Modifier.focusRequester(otherFocus),
+                ) { Text("Other") }
+            }
+            if (picking == Picking.Audio) {
+                LanguageGrid(all.filter { it.code !in shown }.map { it.code to it.name }, onPick = { code ->
+                    app.settings.update { it.copy(audioLanguage = code) }
+                    runCatching { otherFocus.requestFocus() }
+                    picking = null
+                }) {
+                    runCatching { otherFocus.requestFocus() }
+                    picking = null
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label("Subtitle style")
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SubtitleStyle.entries.forEach { style ->
+                    StyleTile(style, selected = prefs.subtitleStyle == style) { app.settings.update { it.copy(subtitleStyle = style) } }
+                }
+            }
+            Choice(SubtitleSize.entries, prefs.subtitleSize, { it.label }) { size -> app.settings.update { it.copy(subtitleSize = size) } }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("OpenSubtitles (optional)")
-            Text(
-                "Search opensubtitles.com from the player when a video has no subtitles in your language. It uses your own free account.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.muted,
-            )
             AccountCard(
                 app,
                 Secret.OpenSubtitlesKey,
                 check = { app.openSubtitles.checkKey() },
                 onChanged = { app.openSubtitles.reset() },
-                help = "Sign in at opensubtitles.com, open API consumers in your profile, create one, and paste its API key here.",
+                help = "Finds subtitles from the player when a video has none in your language. Uses your own free API key, from API consumers in your opensubtitles.com profile.",
             )
             if (app.secrets.has(Secret.OpenSubtitlesKey)) LoginCard(app)
         }
@@ -313,77 +379,69 @@ private fun SubtitlesGroup(app: KinemaApp) {
 }
 
 @Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
 }
 
+/** A picture-like tile that shows the subtitle style it selects. */
 @Composable
-private fun SmallIcon(icon: Int, label: String, onClick: () -> Unit) {
-    IconButton(
+private fun StyleTile(style: SubtitleStyle, selected: Boolean, onClick: () -> Unit) {
+    Surface(
         onClick = onClick,
-        modifier = Modifier.size(36.dp),
-        colors = IconButtonDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = Palette.text,
-            focusedContainerColor = Palette.text,
-            focusedContentColor = Palette.background,
+        modifier = Modifier.width(190.dp).height(72.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Palette.accent else Palette.outline)),
+            focusedBorder = Border(BorderStroke(3.dp, Palette.text)),
         ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
-        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(18.dp))
+        Box(
+            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF5E6B4A), Color(0xFF9DA98A)))).padding(bottom = 10.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            when (style) {
+                SubtitleStyle.Shadow -> Text(
+                    style.label,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        shadow = Shadow(Color.Black.copy(alpha = 0.8f), Offset(0f, 2f), 8f),
+                    ),
+                    color = Color.White,
+                )
+                SubtitleStyle.Box -> Text(
+                    style.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    modifier = Modifier.background(Color.Black).padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
     }
 }
 
-/** A button that opens a set of language chips; choosing one closes it. */
+/** Language chips to pick one from; the first takes focus when it opens. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LanguagePicker(
-    button: String,
-    options: List<Pair<String, String>>,
-    selected: String? = null,
-    opener: FocusRequester = remember { FocusRequester() },
-    onPick: (String) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
+private fun LanguageGrid(options: List<Pair<String, String>>, onPick: (String) -> Unit, onCancel: () -> Unit) {
     val first = remember { FocusRequester() }
-    var returnFocus by remember { mutableStateOf(false) }
-    LaunchedEffect(open, returnFocus) {
-        if (open) runCatching { first.requestFocus() }
-        if (!open && returnFocus) {
-            runCatching { opener.requestFocus() }
-            returnFocus = false
-        }
-    }
-    if (!open) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.focusRequester(opener), enabled = options.isNotEmpty()) { Text(button) }
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Column(
+        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val start = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
             options.forEachIndexed { index, (code, label) ->
                 FilterChip(
-                    selected = code == selected,
-                    onClick = {
-                        onPick(code)
-                        open = false
-                        returnFocus = true
-                    },
+                    selected = false,
+                    onClick = { onPick(code) },
                     colors = chipColors(),
-                    modifier = if (index == start) Modifier.focusRequester(first) else Modifier,
+                    modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                 ) { Text(label) }
             }
         }
-        OutlinedButton(onClick = { open = false; returnFocus = true }) { Text("Cancel") }
+        OutlinedButton(onClick = onCancel) { Text("Cancel") }
     }
 }
 
@@ -511,11 +569,27 @@ private fun EntryField(value: String, onChange: (String) -> Unit, placeholder: S
 
 @Composable
 private fun AboutGroup() {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Header("About", null)
-        Text("Kinema for Android TV ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall, color = Palette.text)
-        Text("Based on Kinema by ThilinaTLM (Apache-2.0).", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-        Text("This product uses the TMDB API but is not endorsed or certified by TMDB.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+        Column(
+            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Kinema for Android TV", style = MaterialTheme.typography.titleMedium, color = Palette.text)
+            Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            Text("Developed by Pasindu Yeshan  ·  yeshandev.com", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
+            Text("Free and open source: github.com/PasinduYeshan/kinema-tv", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Label("Based on")
+            Text("Kinema by ThilinaTLM, the desktop app whose rules this TV app reuses (github.com/ThilinaTLM/kinema). Apache License 2.0.", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Label("Credits")
+            Hint("Catalog from Cinemeta and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.")
+            Hint("Subtitle search by OpenSubtitles.com.")
+            Hint("Icons by Lucide. Player by Media3.")
+        }
     }
 }
 

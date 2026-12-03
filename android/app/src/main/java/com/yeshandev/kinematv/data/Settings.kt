@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class MetadataProvider(val label: String) { Cinemeta("Cinemeta"), Tmdb("TMDB") }
 enum class Indexer(val label: String) { Torrentio("Torrentio"), Peerflix("Peerflix") }
+/** How subtitles are drawn: white text with a soft shadow, or on a black box. */
+enum class SubtitleStyle(val label: String) { Shadow("Soft shadow"), Box("Black box") }
+enum class SubtitleSize(val label: String, val scale: Float) { Small("Small", 0.85f), Medium("Medium", 1f), Large("Large", 1.2f) }
 enum class DebridService(val label: String) { RealDebrid("Real-Debrid"), AllDebrid("AllDebrid") }
 
 data class Prefs(
@@ -22,6 +25,8 @@ data class Prefs(
     val autoSubtitles: Boolean = false,
     /** ISO 639-1 code of the preferred audio, or null for the file's own default. */
     val audioLanguage: String? = null,
+    val subtitleStyle: SubtitleStyle = SubtitleStyle.Shadow,
+    val subtitleSize: SubtitleSize = SubtitleSize.Medium,
 )
 
 class Settings(context: Context) {
@@ -45,6 +50,8 @@ class Settings(context: Context) {
                 ?.split(',')?.filter { it.isNotBlank() }?.ifEmpty { null } ?: defaults.subtitleLanguages,
             autoSubtitles = prefs.getBoolean("auto_subtitles", defaults.autoSubtitles),
             audioLanguage = prefs.getString("audio_language", null),
+            subtitleStyle = SubtitleStyle.entries.find { it.name == prefs.getString("subtitle_style", null) } ?: defaults.subtitleStyle,
+            subtitleSize = SubtitleSize.entries.find { it.name == prefs.getString("subtitle_size", null) } ?: defaults.subtitleSize,
         )
     }
 
@@ -58,6 +65,8 @@ class Settings(context: Context) {
             .putString("subtitle_languages", next.subtitleLanguages.joinToString(","))
             .putBoolean("auto_subtitles", next.autoSubtitles)
             .putString("audio_language", next.audioLanguage)
+            .putString("subtitle_style", next.subtitleStyle.name)
+            .putString("subtitle_size", next.subtitleSize.name)
             .apply()
         _state.value = next
     }

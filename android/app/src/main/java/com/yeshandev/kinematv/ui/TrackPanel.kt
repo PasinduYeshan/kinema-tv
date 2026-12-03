@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,43 +58,51 @@ private fun RightShade(content: @Composable () -> Unit) {
 }
 
 /**
- * Subtitles and audio, side by side on the right. OK picks a track and the
- * panel stays open, so both can be set; Back closes it.
+ * Audio and subtitles in two centred columns over the dimmed picture. OK picks
+ * a track and the panel stays open, so both can be set; Back closes it.
  */
 @Composable
 fun TracksPanel(
+    header: String,
     subtitles: List<TrackRow>,
     audio: List<TrackRow>,
+    styleLabel: String,
     firstFocus: FocusRequester,
     onSubtitle: (Long?) -> Unit,
     onAudio: (Long) -> Unit,
     onSearch: () -> Unit,
+    onStyle: () -> Unit,
 ) {
-    RightShade {
-        Row(
-            Modifier.fillMaxHeight().fillMaxWidth(0.62f).padding(top = 40.dp, bottom = 32.dp, end = 48.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+    Box(Modifier.fillMaxSize().background(Color(0xDB08090C))) {
+        Column(
+            Modifier.fillMaxSize().padding(top = 40.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            val focusAt = subtitles.indexOfFirst { it.selected }.coerceAtLeast(0)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Subtitles", style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                    itemsIndexed(subtitles) { i, row ->
-                        Choice(row, if (i == focusAt) Modifier.focusRequester(firstFocus) else Modifier) { onSubtitle(row.key) }
+            Text(header, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Audio", style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(start = 16.dp))
+                    if (audio.isEmpty()) {
+                        Text("No audio tracks this TV can play.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(start = 16.dp))
                     }
-                    item {
-                        Spacer(Modifier.size(6.dp))
-                        PanelRow(R.drawable.ic_search, "Find subtitles online", "OpenSubtitles", Modifier, onSearch)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        itemsIndexed(audio) { _, row -> Choice(row, Modifier) { row.key?.let(onAudio) } }
                     }
                 }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Audio", style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                if (audio.isEmpty()) {
-                    Text("No audio tracks this TV can play.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                    itemsIndexed(audio) { _, row -> Choice(row, Modifier) { row.key?.let(onAudio) } }
+                Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Subtitles", style = MaterialTheme.typography.titleLarge, color = Palette.text, modifier = Modifier.padding(start = 16.dp))
+                    val focusAt = subtitles.indexOfFirst { it.selected }.coerceAtLeast(0)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        itemsIndexed(subtitles) { i, row ->
+                            Choice(row, if (i == focusAt) Modifier.focusRequester(firstFocus) else Modifier) { onSubtitle(row.key) }
+                        }
+                        item {
+                            Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(Color(0xFF2A2D35)))
+                        }
+                        item { PanelRow(R.drawable.ic_search, "Find more online", "OpenSubtitles", Modifier, onSearch) }
+                        item { PanelRow(R.drawable.ic_captions, "Style", styleLabel, Modifier, onStyle) }
+                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.ui
 
+import android.graphics.Typeface
 import android.net.Uri
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
@@ -66,6 +67,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
@@ -82,6 +84,8 @@ import com.yeshandev.kinematv.data.ADDED_SUBTITLE
 import com.yeshandev.kinematv.data.Http
 import com.yeshandev.kinematv.data.PlayerTrack
 import com.yeshandev.kinematv.data.Secret
+import com.yeshandev.kinematv.data.SubtitleSize
+import com.yeshandev.kinematv.data.SubtitleStyle
 import com.yeshandev.kinematv.data.playerTracks
 import com.yeshandev.kinematv.data.streamHash
 import com.yeshandev.kinematv.data.subtitleMime
@@ -531,6 +535,11 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         }
         AndroidView(
             factory = { ctx -> SubtitleView(ctx).also { subtitles = it } },
+            update = { view ->
+                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lifted = overlay == Overlay.Controls)
+                // The title panel has its own text where subtitles would sit.
+                view.visibility = if (overlay == Overlay.Info) android.view.View.INVISIBLE else android.view.View.VISIBLE
+            },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -558,14 +567,21 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 }
                 val subs = rows(Role.SUBTITLE)
                 TracksPanel(
+                    header = listOfNotNull(target.title.name, episodeLine(target, detail)).joinToString("  ·  "),
                     subtitles = listOf(TrackRow(null, "Off", null, subs.none { it.selected })) + subs,
                     audio = rows(Role.AUDIO),
+                    styleLabel = "${prefs.subtitleStyle.label}, ${prefs.subtitleSize.label.lowercase()}  ·  OK to switch",
                     firstFocus = tracksFocus,
                     onSubtitle = ::selectSubtitle,
                     onAudio = ::selectAudio,
                     onSearch = {
                         overlay = Overlay.Search
                         if (search !is SubtitleSearch.Found) runSearch()
+                    },
+                    onStyle = {
+                        app.settings.update { p ->
+                            p.copy(subtitleStyle = if (p.subtitleStyle == SubtitleStyle.Shadow) SubtitleStyle.Box else SubtitleStyle.Shadow)
+                        }
                     },
                 )
             }
@@ -629,6 +645,38 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             }
         }
     }
+}
+
+/**
+ * Draws subtitles in the chosen style, ignoring the file's own fonts and colours
+ * so every video looks the same. While the controls show, the lines move above them.
+ */
+@OptIn(UnstableApi::class)
+private fun styleSubtitles(view: SubtitleView, style: SubtitleStyle, size: SubtitleSize, lifted: Boolean) {
+    view.setApplyEmbeddedStyles(false)
+    view.setApplyEmbeddedFontSizes(false)
+    view.setStyle(
+        when (style) {
+            SubtitleStyle.Shadow -> CaptionStyleCompat(
+                android.graphics.Color.WHITE,
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                0xCC000000.toInt(),
+                Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+            )
+            SubtitleStyle.Box -> CaptionStyleCompat(
+                android.graphics.Color.WHITE,
+                android.graphics.Color.BLACK,
+                android.graphics.Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_NONE,
+                android.graphics.Color.TRANSPARENT,
+                Typeface.create("sans-serif-medium", Typeface.NORMAL),
+            )
+        },
+    )
+    view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size.scale)
+    view.setBottomPaddingFraction(if (lifted) 0.36f else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
 }
 
 /** "S1:E3 · Episode title" for an episode, null for a movie. */
