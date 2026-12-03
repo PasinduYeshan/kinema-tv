@@ -1,0 +1,174 @@
+package com.yeshandev.kinematv.providers
+
+import com.yeshandev.kinematv.data.Http
+import com.yeshandev.kinematv.data.ProviderException
+import com.yeshandev.kinematv.data.arr
+import com.yeshandev.kinematv.data.get
+import com.yeshandev.kinematv.data.long
+import com.yeshandev.kinematv.data.str
+import com.yeshandev.kinematv.data.text
+import com.yeshandev.kinematv.model.EpisodeInfo
+import com.yeshandev.kinematv.model.Genre
+import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.TitleDetail
+import com.yeshandev.kinematv.model.TitleRef
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+
+/**
+ * TMDB with the user's own API Read Access Token. Without a token it is
+ * inactive. "This product uses the TMDB API but is not endorsed or certified by TMDB."
+ */
+class Tmdb(
+    private val token: () -> String?,
+    private val base: HttpUrl = "https://api.themoviedb.org/3/".toHttpUrl(),
+) : MetadataSource {
+    override val name = "TMDB"
+    override val active get() = !token().isNullOrBlank()
+
+    private fun kindPath(kind: Kind) = if (kind == Kind.Movie) "movie" else "tv"
+
+    private suspend fun call(path: String, vararg query: Pair<String, String>): JsonElement {
+        val t = token()?.takeIf { it.isNotBlank() && it.all { c -> c in '!'..'~' } }
+            ?: throw ProviderException.CredentialRejected(name)
+        val url = base.newBuilder().addPathSegments(path).addQueryParameter("language", "en-US").apply {
+            query.forEach { (k, v) -> addQueryParameter(k, v) }
+        }.build()
+        val request = Request.Builder().url(url)
+            .header("Authorization", "Bearer $t")
+            .header("Accept", "application/json")
+            .build()
+        return Http.getJson(request, name, 2L * 1024 * 1024)
+    }
+
+    /** Checks the token authenticates. */
+    suspend fun check() {
+        if (call("authentication")["success"].let { it?.toString() } != "true") {
+            throw ProviderException.CredentialRejected(name)
+        }
+    }
+
+    override suspend fun popular(kind: Kind, page: Int): List<TitleRef> =
+        results(call("${kindPath(kind)}/popular", "page" to page.toString()), kind)
+
+    override suspend fun genre(kind: Kind, genre: Genre): List<TitleRef> {
+        val id = (if (kind == Kind.Movie) genre.tmdbMovie else genre.tmdbTv) ?: return emptyList()
+        return results(
+            call("discover/${kindPath(kind)}", "with_genres" to id.toString(), "sort_by" to "popularity.desc", "include_adult" to "false", "page" to "1"),
+            kind,
+        )
+    }
+
+    override suspend fun search(kind: Kind, query: String): List<TitleRef> =
+        results(
+            call("search/${kindPath(kind)}", "query" to query.trim().take(200), "page" to "1", "include_adult" to "false"),
+            kind,
+        )
+
+    private fun results(body: JsonElement, kind: Kind): List<TitleRef> {
+        val rows = body["results"].arr() ?: throw ProviderException.Malformed(name)
+        return rows.take(20).mapNotNull { r ->
+            val id = r["id"].long()?.takeIf { it > 0 } ?: return@mapNotNull null
+            val title = (if (kind == Kind.Movie) r["title"] else r["name"]).text() ?: return@mapNotNull null
+            val date = (if (kind == Kind.Movie) r["release_date"] else r["first_air_date"]).text()
+            TitleRef(
+                id = "tmdb:${kindPath(kind)}:$id",
+                kind = kind,
+                name = title,
+                poster = image(r["poster_path"].str()),
+                year = date?.take(4),
+            )
+        }
+    }
+
+    /** IMDb ID to TMDB ID. More than one match is an error, never "take the first". */
+    private suspend fun find(imdb: String, kind: Kind): Long? {
+        val key = if (kind == Kind.Movie) "movie_results" else "tv_results"
+        val rows = call("find/$imdb", "external_source" to "imdb_id")[key].arr()
+            ?: throw ProviderException.Malformed(name)
+        return when (rows.size) {
+            0 -> null
+            1 -> rows[0]["id"].long()?.takeIf { it > 0 } ?: throw ProviderException.Malformed(name)
+            else -> throw ProviderException.Malformed(name)
+        }
+    }
+
+    override suspend fun detail(ref: TitleRef): TitleDetail? {
+        if (!active) return null
+        val tmdbId = ref.id.removePrefix("tmdb:${kindPath(ref.kind)}:").toLongOrNull()
+            ?: ref.imdbId?.let { find(it, ref.kind) }
+            ?: return null
+        val kind = kindPath(ref.kind)
+        val body = call("$kind/$tmdbId", "append_to_response" to "external_ids")
+        val top = body["imdb_id"].text()
+        val external = body["external_ids"]["imdb_id"].text()
+        if (top != null && external != null && top != external) throw ProviderException.Malformed(name)
+        val imdb = (top ?: external)?.takeIf { TitleRef.IMDB.matches(it) }
+        // A title found by IMDb ID must map back to the same ID.
+        if (ref.imdbId != null && imdb != null && imdb != ref.imdbId) throw ProviderException.Malformed(name)
+        val title = (if (ref.kind == Kind.Movie) body["title"] else body["name"]).text() ?: ref.name
+        val date = (if (ref.kind == Kind.Movie) body["release_date"] else body["first_air_date"]).text()
+        val runtime = (body["runtime"].long() ?: body["episode_run_time"].arr()?.firstNotNullOfOrNull { it.long()?.takeIf { m -> m > 0 } })
+            ?.takeIf { it > 0 }?.let { "$it min" }
+        val episodes = if (ref.kind == Kind.Series) seasons(tmdbId, body) else emptyList()
+        return TitleDetail(
+            ref = ref.copy(
+                id = imdb ?: ref.imdbId ?: ref.id,
+                name = title,
+                poster = image(body["poster_path"].str()) ?: ref.poster,
+                year = date?.take(4) ?: ref.year,
+            ),
+            description = body["overview"].text(),
+            background = image(body["backdrop_path"].str()),
+            genres = body["genres"].arr().orEmpty().mapNotNull { it["name"].text() }.take(8),
+            runtime = runtime,
+            rating = body["vote_average"].toString().toDoubleOrNull()?.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) },
+            episodes = episodes,
+            sources = listOf(name),
+        )
+    }
+
+    private suspend fun seasons(tvId: Long, body: JsonElement): List<EpisodeInfo> = coroutineScope {
+        val numbers = body["seasons"].arr().orEmpty()
+            .mapNotNull { s -> s["season_number"].long()?.toInt()?.takeIf { (s["episode_count"].long() ?: 0) > 0 } }
+            .filter { it in 0..1000 }
+            .distinct()
+        val gate = Semaphore(4)
+        numbers.map { n ->
+            async {
+                gate.withPermit {
+                    val season = call("tv/$tvId/season/$n")
+                    season["episodes"].arr().orEmpty().mapNotNull { e ->
+                        val number = e["episode_number"].long()?.toInt()?.takeIf { it in 1..1000 } ?: return@mapNotNull null
+                        EpisodeInfo(
+                            season = n,
+                            episode = number,
+                            title = e["name"].text() ?: "Episode $number",
+                            overview = e["overview"].text(),
+                            thumbnail = image(e["still_path"].str()),
+                            released = e["air_date"].text(),
+                        )
+                    }
+                }
+            }
+        }.awaitAll().flatten().distinctBy { it.season to it.episode }
+    }
+
+    companion object {
+        private val PATH = Regex("/[A-Za-z0-9_.-]{1,255}")
+
+        /** Only the w500 size, and only plain `.jpg`/`.png` paths. */
+        fun image(path: String?): String? {
+            if (path == null || !PATH.matches(path) || ".." in path) return null
+            if (!path.endsWith(".jpg") && !path.endsWith(".png")) return null
+            return "https://image.tmdb.org/t/p/w500$path"
+        }
+    }
+}

@@ -1,0 +1,190 @@
+package com.yeshandev.kinematv.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import com.yeshandev.kinematv.model.TitleRef
+
+/** A shelf's poster row: 2:3 card at 132 dp wide, title and year, and the focus padding. */
+val POSTER_ROW_HEIGHT = 262.dp
+
+val ScreenPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp)
+
+/** A 2:3 poster card; the title shows when there is no poster. */
+@Composable
+fun PosterCard(
+    title: TitleRef,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    progress: Float? = null,
+) {
+    Column(modifier.width(132.dp)) {
+        Card(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+            shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
+            scale = CardDefaults.scale(focusedScale = 1.06f),
+        ) {
+            Box(Modifier.fillMaxSize().background(Palette.surfaceHigh)) {
+                Text(
+                    title.name,
+                    modifier = Modifier.align(Alignment.Center).padding(8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.muted,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (title.poster != null) {
+                    AsyncImage(
+                        model = title.poster,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (progress != null && progress > 0f) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Palette.background.copy(alpha = 0.7f))) {
+                        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).background(Palette.accent))
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            title.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            title.year.orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            color = Palette.muted,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A titled row of posters. */
+@Composable
+fun Shelf(
+    title: String,
+    items: List<TitleRef>,
+    onOpen: (TitleRef) -> Unit,
+    progress: (TitleRef) -> Float? = { null },
+    firstFocus: FocusRequester? = null,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = Palette.text,
+            modifier = Modifier.padding(start = 48.dp, bottom = 10.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(items, key = { it.id }) { item ->
+                val modifier = if (firstFocus != null && item == items.first()) Modifier.focusRequester(firstFocus) else Modifier
+                PosterCard(item, onClick = { onOpen(item) }, modifier = modifier, progress = progress(item))
+            }
+        }
+    }
+}
+
+@Composable
+fun Message(
+    title: String,
+    body: String? = null,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    focus: FocusRequester? = null,
+) {
+    Column(
+        modifier.fillMaxWidth().padding(48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+        if (action != null && onAction != null) {
+            Button(onClick = onAction, modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier) {
+                Text(action)
+            }
+        }
+    }
+}
+
+@Composable
+fun Loading(label: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = Palette.muted)
+    }
+}
+
+fun formatSize(bytes: Long?): String? {
+    if (bytes == null || bytes <= 0) return null
+    val gb = bytes / 1e9
+    return if (gb >= 1) "%.1f GB".format(gb) else "%.0f MB".format(bytes / 1e6)
+}
+
+/** Selected chips are filled with the accent so the current choice is obvious at a glance. */
+@Composable
+fun chipColors() = androidx.tv.material3.FilterChipDefaults.colors(
+    selectedContainerColor = Palette.accent,
+    selectedContentColor = Palette.onAccent,
+    // Focus looks the same everywhere: a white fill, selected or not.
+    focusedContainerColor = Palette.text,
+    focusedContentColor = Palette.background,
+    focusedSelectedContainerColor = Palette.text,
+    focusedSelectedContentColor = Palette.background,
+)
+
+/**
+ * Text fields keep D-pad up/down by default, which traps focus on a TV.
+ * This moves focus out of the field instead.
+ */
+@Composable
+fun Modifier.dpadExit(): Modifier {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        when (event.key) {
+            androidx.compose.ui.input.key.Key.DirectionDown -> focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+            androidx.compose.ui.input.key.Key.DirectionUp -> focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
+            else -> false
+        }
+    }
+}

@@ -1,0 +1,49 @@
+Kinema for Android TV
+Copyright 2026 Pasindu Yeshan
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This project is based on Kinema (https://github.com/ThilinaTLM/kinema):
+
+  Kinema
+  Copyright 2026 Thilina Lakshan
+
+  Original Kinema source and assets are licensed under the Apache License,
+  Version 2.0.
+
+The Rust bridge in core/ depends on kinema-core from that repository at a
+pinned commit, and the Kotlin provider adapters are ports of Kinema's adapters.
+
+Lucide icons
+------------
+The vector icons in android/app/src/main/res/drawable/ic_*.xml (except the
+launcher and banner) are path data from Lucide (https://github.com/lucide-icons/lucide),
+distributed under the ISC License:
+
+  Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part
+  of Feather (MIT). All other copyright (c) for Lucide are held by Lucide
+  Contributors 2022.
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+  REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+  AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+  INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+  LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+  OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+  PERFORMANCE OF THIS SOFTWARE.
+
+TMDB
+----
+This product uses the TMDB API but is not endorsed or certified by TMDB. TMDB's
+API terms apply independently; users supply their own API access token and no
+project key is embedded.
+
+Online services
+---------------
+Metadata, indexer and debrid services are not part of this project. Integrations
+do not imply endorsement or a grant of rights to their content or trademarks;
+their terms apply independently.

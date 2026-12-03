@@ -1,0 +1,41 @@
+package com.yeshandev.kinematv.ui
+
+import com.yeshandev.kinematv.model.PlayTarget
+import com.yeshandev.kinematv.model.StreamCandidate
+import com.yeshandev.kinematv.model.TitleRef
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Objects handed between screens by key, so routes carry only short IDs and
+ * the resolved media URL never enters a route, the back stack or saved state.
+ */
+object Handoff {
+    private val titles = ConcurrentHashMap<String, TitleRef>()
+    private val targets = ConcurrentHashMap<String, PlayTarget>()
+    private val plays = ConcurrentHashMap<String, PlayRequest>()
+    private var next = 0L
+
+    fun title(ref: TitleRef): String = ref.id.also { titles[it] = ref }
+    fun title(key: String): TitleRef? = titles[key]
+
+    @Synchronized fun target(target: PlayTarget): String = "t${next++}".also { targets[it] = target }
+    fun target(key: String): PlayTarget? = targets[key]
+
+    @Synchronized fun play(request: PlayRequest): String = "p${next++}".also { plays[it] = request }
+    fun play(key: String): PlayRequest? = plays[key]
+    fun dropPlay(key: String) { plays.remove(key) }
+}
+
+/** What the player needs. `url` is the debrid link: memory only. */
+class PlayRequest(val target: PlayTarget, val url: String, val stream: StreamCandidate, val fileName: String)
+
+object Routes {
+    const val HOME = "home"
+    const val SEARCH = "search"
+    const val DETAIL = "detail/{key}"
+    const val SOURCES = "sources/{key}"
+    const val PLAYER = "player/{key}"
+    fun detail(key: String) = "detail/${android.net.Uri.encode(key)}"
+    fun sources(key: String) = "sources/$key"
+    fun player(key: String) = "player/$key"
+}

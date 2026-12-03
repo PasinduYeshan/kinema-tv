@@ -1,0 +1,98 @@
+package com.yeshandev.kinematv.model
+
+import kotlinx.serialization.Serializable
+
+enum class Kind { Movie, Series }
+
+/**
+ * A browse row by genre. Each provider names genres differently: Cinemeta uses
+ * IMDb genre names, TMDB numeric IDs that differ for movies and TV.
+ */
+enum class Genre(val label: String, val cinemeta: String, val tmdbMovie: Int?, val tmdbTv: Int?) {
+    Action("Action", "Action", 28, 10759),
+    Comedy("Comedy", "Comedy", 35, 35),
+    Drama("Drama", "Drama", 18, 18),
+    Crime("Crime", "Crime", 80, 80),
+    Thriller("Thriller", "Thriller", 53, null),
+    SciFi("Sci-fi", "Sci-Fi", 878, 10765),
+    Horror("Horror", "Horror", 27, null),
+    Mystery("Mystery", "Mystery", 9648, 9648),
+    Animation("Animation", "Animation", 16, 16),
+    Romance("Romance", "Romance", 10749, null),
+    Family("Family", "Family", 10751, 10751),
+    Documentary("Documentary", "Documentary", 99, 99),
+    Reality("Reality", "Reality-TV", null, 10764),
+    ;
+
+    companion object {
+        /** Rows on the Movies and Shows tabs, in order. */
+        fun rows(kind: Kind): List<Genre> = when (kind) {
+            Kind.Movie -> listOf(Action, Comedy, Thriller, Drama, SciFi, Horror, Animation, Romance, Family, Documentary)
+            Kind.Series -> listOf(Drama, Comedy, Crime, SciFi, Action, Mystery, Animation, Reality, Documentary)
+        }
+    }
+}
+
+/**
+ * A title as shown on a card. `id` is the IMDb ID (`tt…`) whenever one is
+ * known; sources can only be looked up by IMDb ID. A TMDB-only title uses
+ * `tmdb:<movie|tv>:<id>` until its IMDb mapping is found.
+ */
+@Serializable
+data class TitleRef(
+    val id: String,
+    val kind: Kind,
+    val name: String,
+    val poster: String? = null,
+    val year: String? = null,
+) {
+    val imdbId: String? get() = id.takeIf { IMDB.matches(it) }
+
+    companion object {
+        val IMDB = Regex("tt\\d{7,}")
+    }
+}
+
+data class EpisodeInfo(
+    val season: Int,
+    val episode: Int,
+    val title: String,
+    val overview: String? = null,
+    val thumbnail: String? = null,
+    val released: String? = null,
+)
+
+data class TitleDetail(
+    val ref: TitleRef,
+    val description: String? = null,
+    val background: String? = null,
+    val genres: List<String> = emptyList(),
+    val runtime: String? = null,
+    val rating: String? = null,
+    val episodes: List<EpisodeInfo> = emptyList(),
+    /** Providers that actually contributed data, for the footer. */
+    val sources: List<String> = emptyList(),
+) {
+    val seasons: List<Int> get() = episodes.map { it.season }.distinct().sorted()
+    fun episodesIn(season: Int) = episodes.filter { it.season == season }.sortedBy { it.episode }
+}
+
+/** One catalog row on Home. */
+data class Shelf(val title: String, val items: List<TitleRef>)
+
+/** What to play: a movie, or one episode of a series. */
+data class PlayTarget(val title: TitleRef, val season: Int? = null, val episode: Int? = null) {
+    val label: String
+        get() = if (season != null && episode != null) "S%02dE%02d".format(season, episode) else title.name
+}
+
+/** One stream from an indexer. Size, seeders and quality are unverified hints. */
+data class StreamCandidate(
+    val infoHash: String,
+    val fileIndex: Int? = null,
+    val filename: String? = null,
+    val name: String,
+    val quality: String? = null,
+    val size: Long? = null,
+    val seeders: Int? = null,
+)
