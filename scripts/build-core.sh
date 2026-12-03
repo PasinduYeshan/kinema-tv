@@ -22,7 +22,7 @@ cargo ndk -t armeabi-v7a -t arm64-v8a -t x86_64 -P 24 -o "$app/jniLibs" build --
 
 # Bindings come from an unstripped host build, which still carries UniFFI metadata.
 cargo build --lib
-host_lib="$(ls target/debug/libkinema_tv_core.{dylib,so} 2>/dev/null | head -1)"
+host_lib="$(ls target/debug/libkinema_tv_core.{dylib,so} 2>/dev/null | head -1 || true)"
 cargo run --features bindgen --bin uniffi-bindgen -- generate \
   --library "$host_lib" --language kotlin --out-dir "$app/java" --no-format
 echo "Rust core built into $app/jniLibs and bindings into $app/java/uniffi"

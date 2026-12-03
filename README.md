@@ -1,48 +1,146 @@
 # Kinema for Android TV
 
+[![Release](https://img.shields.io/github/v/release/PasinduYeshan/kinema-tv)](https://github.com/PasinduYeshan/kinema-tv/releases/latest)
+[![Licence](https://img.shields.io/github/license/PasinduYeshan/kinema-tv)](LICENSE)
+![Android TV 7.0+](https://img.shields.io/badge/Android%20TV-7.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20for%20TV-7F52FF?logo=kotlin&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-kinema--core-000000?logo=rust)
+
+**A free, open-source Android TV and Google TV app for movies and series that
+plays through your own Real-Debrid or AllDebrid account.** Browse a catalog,
+pick a source, and watch in a built-in player made for the TV remote. No
+account with us, no ads, no tracking.
+
 > Based on **[Kinema](https://github.com/ThilinaTLM/kinema)** by
 > [ThilinaTLM](https://github.com/ThilinaTLM), a Rust desktop app for movies
 > and series. This is an unofficial Android TV client that reuses Kinema's
 > `kinema-core` rules. Please report issues with this app here, not upstream.
 
-An Android TV client for movies and series. It browses
-a catalog (Cinemeta, TMDB), finds sources (Torrentio, Peerflix), resolves them
-through your own debrid account (Real-Debrid, AllDebrid) and plays them in the
-built-in Media3 player. A local library keeps saved titles, watched state and
-resume points.
+![Kinema on Android TV: the Shows tab with popular series and genre rows](docs/screenshots/shows.jpg)
 
-The desktop UI (GPUI) has no Android backend, so this is a separate client. It
-reuses Kinema's pure rules from `kinema-core` through a small Rust bridge:
+## Contents
 
-| Layer | Where | What |
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Install](#install)
+- [Getting started](#getting-started)
+- [Remote control](#remote-control)
+- [FAQ](#faq)
+- [Build from source](#build-from-source)
+- [How it works](#how-it-works)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Credits and licence](#credits-and-licence)
+- [Disclaimer](#disclaimer)
+
+## Features
+
+- **Made for the TV remote.** Home, Shows, Movies, My library and Settings
+  tabs with a search button, in Compose for TV. Back always takes you up one
+  level, and asks before leaving the app.
+- **Catalog from Cinemeta or TMDB.** Popular rows and genre rows for movies
+  and series, series seasons and episodes, ratings and descriptions. TMDB is
+  optional and uses your own API token.
+- **Sources from Torrentio and Peerflix**, ranked by Kinema's rules, with
+  size, seeders, codec and language hints. The release like the one you last
+  played is listed first.
+- **Plays through your debrid account.** Real-Debrid and AllDebrid. Tokens
+  stay on the TV, encrypted with an Android Keystore key.
+- **Built-in player (Media3 / ExoPlayer).** OK pauses, Left and Right seek,
+  Back opens a title panel with *Resume*, *Play from beginning* and
+  *Next episode*. Or hand the stream to an external player such as VLC or
+  Kodi.
+- **Continue watching.** Resume points, watched state and the next episode,
+  kept in a local library on the TV.
+- **Fast on cheap TVs.** Rows and searches are cached in memory, and the
+  release build runs at 8 to 20 ms per frame on a 32-bit TCL Google TV.
+
+## Screenshots
+
+| Home | Title page |
+| --- | --- |
+| ![Home tab with Continue watching and the library](docs/screenshots/home.jpg) | ![A series page with seasons and episodes](docs/screenshots/detail.jpg) |
+| **Player controls** | **Title panel (Back while playing)** |
+| ![Player controls with the seek bar and Next episode](docs/screenshots/controls.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
+| **Search** | **Settings** |
+| ![Search results for movies and shows](docs/screenshots/search.jpg) | ![Settings with the debrid account connected](docs/screenshots/settings.jpg) |
+
+## Install
+
+Kinema for Android TV is not on the Play Store. Install the APK from
+[GitHub Releases](https://github.com/PasinduYeshan/kinema-tv/releases/latest).
+It runs on Android TV and Google TV 7.0 (API 24) or later, on ARM (32 and
+64-bit) and x86_64.
+
+**With a computer (adb):**
+
+1. On the TV, turn on *Developer options* and *USB debugging* (or *Network
+   debugging*), and note the TV's IP address.
+2. Download `kinema-tv-<version>.apk` from the latest release, then run:
+
+   ```sh
+   adb connect <tv-ip>:5555
+   adb install -r kinema-tv-0.1.0.apk
+   ```
+
+**Without a computer:** install the free *Downloader* app on the TV, allow
+it to install unknown apps, and open the APK link from the release page in it.
+
+To update, install the newer APK over the old one. Your library and tokens
+are kept.
+
+## Getting started
+
+1. Open **Settings → Debrid account**, choose Real-Debrid or AllDebrid, and
+   add your API token:
+   [real-debrid.com/apitoken](https://real-debrid.com/apitoken) or
+   [alldebrid.com/apikeys](https://alldebrid.com/apikeys).
+   Kinema checks the token and shows *Connected*.
+2. Optional: in **Settings → Catalog**, switch to TMDB and add a TMDB API Read
+   Access Token from
+   [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api).
+3. Pick a title, choose a source, and play.
+
+Typing a long token with a remote is slow. A keyboard app on your phone (such
+as the Google TV app) can type into the TV's text field.
+
+## Remote control
+
+| Where | Key | Does |
 | --- | --- | --- |
-| UI | `android/app/.../ui` | Kotlin, Compose for TV: search icon, then Home, Shows, Movies, My library and Settings tabs; Detail, Sources, Player; exit confirmation |
-| Providers | `android/app/.../providers` | Kotlin ports of Kinema's adapters (see `docs/provider-protocols.md`) |
-| Data | `android/app/.../data` | Catalog (primary + enrichment), playback resolver, library (JSON file), settings, Keystore-encrypted tokens |
-| Rules | `core/` | Rust crate wrapping `kinema-core` (pinned commit) with UniFFI: file choice, release ranking, next/continue episode, watched threshold |
+| Anywhere in a tab | Back | Goes to the top bar |
+| Top bar | Back | Asks before leaving Kinema |
+| Player, playing | OK | Pauses and shows the controls |
+| Player, playing | Left / Right | Seeks 10 seconds |
+| Player, controls shown | Up or Back | Hides the controls |
+| Player, playing | Back | Pauses and opens the title panel |
+| Title panel | Back | Leaves the player (your place is saved) |
 
-## Behaviour carried over from Kinema
+Media keys (play, pause, fast forward, rewind) work too.
 
-- **Never guess a file.** The file in a torrent is picked by `kinema-core`'s
-  `select_file_with_hint`; anything other than a unique match is an error
-  ("try another stream"), never "the largest file".
-- **The debrid link stays private.** It is held in memory only, passed to the
-  in-app player, never logged, never in a navigation route or on disk.
-  With *External player* on, the chosen app receives it (the Settings text says so).
-- **Memory-only validity cache** for prepared torrents (5 min) and links
-  (4 min), cleared whenever a debrid token is saved, removed or rejected.
-- **No redirects with tokens:** provider calls never follow redirects; Cinemeta
-  may redirect only to its own HTTPS hosts.
-- **Your own tokens only.** TMDB, Real-Debrid and AllDebrid tokens are entered
-  in Settings and encrypted with an Android Keystore key. Nothing is backed up.
-- Next episode: kinema-core's neighbour order, and a release like the last one
-  played is listed first when it is a strong match (same group and resolution).
+## FAQ
 
-One deliberate difference: Kinema rejects a whole catalog page when one row is
-invalid. Here a bad catalog row is skipped instead, so one odd title can't
-blank Home. Indexer rows and debrid file data are still strict.
+**Do I need a debrid account?** Yes. Kinema plays only through Real-Debrid
+or AllDebrid; it does not stream torrents on the TV.
 
-## Build
+**Is it on the Play Store?** No. Sideload the APK from Releases (see
+[Install](#install)).
+
+**A source says "try another stream".** Kinema never guesses which file in a
+torrent to play. When it cannot tell, it stops instead of playing the wrong
+episode. Pick another source.
+
+**Some files play without sound.** The built-in player uses the TV's own
+decoders. If your TV cannot decode DTS or TrueHD audio, choose another source
+or turn on *External player* in Settings and use VLC or Kodi.
+
+**Is it the same as Stremio?** No. It uses some of the same public addons
+(Cinemeta, Torrentio) but is a separate app with its own library and player.
+
+**Does it work on a phone?** It is built for TV screens and the remote. It
+may install on a phone, but it is not designed for touch.
+
+## Build from source
 
 Needs: JDK 17, the Android SDK (platform 36) and NDK, rustup with the Android
 targets, and `cargo-ndk`.
@@ -51,51 +149,96 @@ targets, and `cargo-ndk`.
 rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
 cargo install cargo-ndk
 scripts/build-core.sh          # Rust core -> jniLibs + Kotlin bindings
-cd android && ./gradlew :app:assembleDebug
+cd android && ./gradlew :app:assembleRelease
 ```
 
 Run `scripts/build-core.sh` again after changing `core/`. The generated
 `jniLibs/` and `java/uniffi/` are not committed.
 
-Tests:
+Install the release build when testing on a TV: a debug build of a Compose
+app is several times slower there (250 ms per frame in debug against 8 to
+20 ms in release on the same TV). Without a release key in the environment
+the release build is signed with your local debug key.
 
 ```sh
-(cd core && cargo test)                         # Rust bridge
-(cd android && ./gradlew :app:testDebugUnitTest) # parsers, debrid flows (mock server), cache
-```
-
-## Install on a TV
-
-Install the release build: a debug build of a Compose app is several times
-slower on a TV (on a TCL Google TV, switching tabs took 250 ms per frame in
-debug and 8 to 20 ms in release). Without a release key in the environment, the
-release build is signed with your local debug key, so it can replace a debug
-install and keep its data.
-
-```sh
-(cd android && ./gradlew :app:assembleRelease)
-adb connect <tv-ip>:5555
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 adb shell cmd package compile -m speed -f com.yeshandev.kinematv
 ```
 
-Then add your debrid token in Settings (and optionally a TMDB API Read Access
-Token).
+Tests:
 
-## Status
+```sh
+(cd core && cargo test)                          # Rust bridge
+(cd android && ./gradlew :app:testDebugUnitTest)  # parsers, debrid flows (mock server), cache
+```
 
-Verified on an Android 14 emulator with a 1080p TV profile: catalog, search,
-series detail with seasons, Settings, the token check against Real-Debrid
-(rejected-token path), and the Sources list from Torrentio.
+Signed releases are built with `scripts/release.sh`, which reads the release
+key from the `KINEMA_TV_KEYSTORE*` environment variables.
 
-Also runs on a TCL Google TV (32-bit ARM): browse, search and series detail.
+## How it works
 
-Not yet verified: playback with a real debrid account, AllDebrid against the
-live service, and TMDB with a real token.
+The Kinema desktop UI (GPUI) has no Android backend, so this is a separate
+client. It reuses Kinema's pure rules from `kinema-core` through a small Rust
+bridge:
 
-## Licence
+| Layer | Where | What |
+| --- | --- | --- |
+| UI | `android/app/.../ui` | Kotlin, Compose for TV: tabs, title page, sources, player, settings |
+| Providers | `android/app/.../providers` | Kotlin ports of Kinema's adapters (see [docs/provider-protocols.md](docs/provider-protocols.md)) |
+| Data | `android/app/.../data` | Catalog (primary + enrichment), playback resolver, library (JSON file), settings, Keystore-encrypted tokens |
+| Rules | `core/` | Rust crate wrapping `kinema-core` (pinned commit) with UniFFI: file choice, release ranking, next and continue episode, watched threshold |
+
+Behaviour carried over from Kinema:
+
+- **Never guess a file.** The file in a torrent is picked by `kinema-core`'s
+  `select_file_with_hint`; anything other than a unique match is an error,
+  never "the largest file".
+- **The debrid link stays private.** It is held in memory only, passed to the
+  in-app player, never logged, never in a navigation route or on disk. With
+  *External player* on, the chosen app receives it (Settings says so).
+- **Short-lived caches.** Prepared torrents (5 min) and links (4 min) are kept
+  in memory only and cleared whenever a debrid token changes.
+- **Your own tokens only.** Nothing is backed up or sent anywhere except the
+  service it belongs to.
+
+One deliberate difference: Kinema rejects a whole catalog page when one row is
+invalid. Here a bad catalog row is skipped instead, so one odd title can't
+blank Home. Indexer rows and debrid file data are still strict.
+
+## Roadmap
+
+- Subtitles: audio and subtitle track picker, preferred languages, and
+  OpenSubtitles search (next release).
+- DTS and TrueHD audio in the built-in player.
+
+Ideas and bug reports are welcome in
+[Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
+
+## Contributing
+
+Bug reports with the TV model and Android version help most. For code, open
+an issue first for anything larger than a small fix, keep the change focused,
+and run the tests above before sending a pull request. Rules that belong to
+both apps (file choice, ranking, episode order) live in
+[Kinema](https://github.com/ThilinaTLM/kinema)'s `kinema-core`; changes there
+go upstream.
+
+## Credits and licence
+
+- [Kinema](https://github.com/ThilinaTLM/kinema) by ThilinaTLM: the design
+  and the `kinema-core` rules this app is built on.
+- [Lucide](https://lucide.dev) icons (ISC).
+- [Media3](https://developer.android.com/media/media3) and
+  [Compose for TV](https://developer.android.com/training/tv/playback/compose).
+- Catalog data from Cinemeta and [TMDB](https://www.themoviedb.org). This
+  product uses the TMDB API but is not endorsed or certified by TMDB.
 
 Apache License 2.0, the same as Kinema. See [LICENSE](LICENSE) and
-[NOTICE](NOTICE), which carries Kinema's notice and the Lucide icon licence.
+[NOTICE](NOTICE).
 
-TMDB: this product uses the TMDB API but is not endorsed or certified by TMDB.
+## Disclaimer
+
+Kinema for Android TV does not host, store or distribute any media. It shows
+public catalog data and plays links from services you connect with your own
+accounts. You are responsible for what you watch and for following the laws
+where you live and the terms of the services you use.
