@@ -21,6 +21,7 @@
   --frame: #050608;
   --shadow: rgba(0, 0, 0, 0.5);
   --dark-band: #0a0b0d;
+  --head-bg: rgba(17, 18, 21, 0.88);
 }
 
 :root[data-theme="light"] {
@@ -43,11 +44,12 @@
   --frame: #16171b;
   --shadow: rgba(22, 23, 27, 0.22);
   --dark-band: #16171b;
+  --head-bg: rgba(247, 245, 240, 0.9);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 body {
@@ -81,30 +83,36 @@ code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; }
 }
 .skip:focus { top: 12px; }
 
-/* Header */
+/* Header: sticky, like the other project sites */
 .site-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 16px; padding-top: 20px; padding-bottom: 20px;
+  position: sticky; top: 0; z-index: 5;
+  background: var(--head-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
 }
+.site-head .wrap { height: 64px; display: flex; align-items: center; gap: 24px; }
 .brand {
   display: flex; align-items: center; gap: 10px;
   color: var(--fg); text-decoration: none;
-  font-family: "Space Grotesk", Inter, sans-serif; font-size: 22px; font-weight: 700;
+  font-family: "Space Grotesk", Inter, sans-serif; font-size: 18px; font-weight: 700;
 }
 .brand:hover { color: var(--fg); }
 .brand .mark {
-  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
-  background: #16171b; color: #e8b04a; border: 1px solid var(--line-strong); font-size: 17px;
+  width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+  background: #16171b; color: #e8b04a; border: 1px solid var(--line-strong); font-size: 15px;
 }
-.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; font-size: 15px; }
-.nav a { color: var(--fg-2); text-decoration: none; }
-.nav a:hover { color: var(--fg); }
+.nav-links { display: flex; gap: 24px; font-size: 14px; margin-left: 16px; }
+.nav-links a { color: var(--fg-2); text-decoration: none; }
+.nav-links a:hover { color: var(--fg); }
+.spacer { flex: 1; }
+.gh { display: flex; align-items: center; gap: 8px; font-size: 14px; height: 44px; padding: 0 4px; color: var(--fg-2); text-decoration: none; }
+.gh:hover { color: var(--fg); }
 .theme-btn {
-  display: inline-grid; place-items: center;
+  flex: none; display: flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; padding: 0;
-  border: 1px solid var(--line-strong); border-radius: 999px;
-  background: var(--surface); color: var(--fg); cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: 8px;
+  background: var(--surface); color: var(--fg-2); cursor: pointer;
 }
+.theme-btn:hover { color: var(--fg); }
 .theme-btn .sun { display: none; }
 :root[data-theme="light"] .theme-btn .sun { display: block; }
 :root[data-theme="light"] .theme-btn .moon { display: none; }
@@ -195,8 +203,8 @@ code { font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; }
 
 @media (max-width: 600px) {
   /* The section links are one scroll away on a phone; keep GitHub and the theme button on one row. */
-  .nav a:not(.keep) { display: none; }
-  .nav { gap: 12px; }
+  .nav-links { display: none; }
+  .site-head .wrap { gap: 12px; }
   .hero { padding-top: 32px; padding-bottom: 56px; }
   .hero .shot img { border-width: 5px; border-radius: 10px; }
   .gallery, .steps { padding-top: 56px; padding-bottom: 56px; }
