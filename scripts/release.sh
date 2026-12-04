@@ -9,6 +9,7 @@
 # On macOS, a password that is not set is read from the login Keychain
 # (generic password, service "kinema-tv-release", account "keystore").
 set -euo pipefail
+trap 'echo "release.sh: failed at line $LINENO" >&2' ERR
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -37,9 +38,13 @@ cp "$apk" "$out"
 cp "$apk" "$root/dist/kinema-tv.apk"
 
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-apksigner="$(ls -d "$sdk"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+apksigner="$(ls -d "$sdk"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
 if [[ -n "$apksigner" ]]; then
-  "$apksigner" verify --print-certs "$out" | grep -E "Signer #1 certificate (DN|SHA-256)"
+  if ! certs="$("$apksigner" verify --print-certs "$out" 2>&1)"; then
+    echo "$certs" >&2
+    exit 1
+  fi
+  grep -E "Signer #1 certificate (DN|SHA-256)" <<<"$certs" || true
 fi
 (cd "$root/dist" && shasum -a 256 "$(basename "$out")" > "$(basename "$out").sha256")
 echo "$out"
