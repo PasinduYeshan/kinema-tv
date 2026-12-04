@@ -26,7 +26,7 @@ language. No account with us, no ads, no tracking.
 ## Contents
 
 - [What makes it different](#what-makes-it-different)
-- [Coming in the next release](#coming-in-the-next-release)
+- [New in 1.0](#new-in-10)
 - [Also in the app](#also-in-the-app)
 - [What it doesn't do](#what-it-doesnt-do)
 - [Install](#install)
@@ -64,10 +64,9 @@ language. No account with us, no ads, no tracking.
 | **Keys from your phone** | **Title panel (Back while playing)** |
 | ![From your phone: a QR code beside a checklist with the debrid account Connected and TMDB and OpenSubtitles Not set](docs/screenshots/phone-setup.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
 
-## Coming in the next release
+## New in 1.0
 
-Built and tested on a TV, not in a release yet. On the TV it played episodes
-2 to 6 of a show back to back.
+Tested on a TV, where it played episodes 2 to 6 of a show back to back.
 
 - **The next episode, automatically.** Thirty seconds before an episode ends,
   a card shows the next one with a 10-second countdown. Then the next episode
@@ -121,7 +120,7 @@ Built and tested on a TV, not in a release yet. On the TV it played episodes
 - **No DTS or TrueHD in the built-in player** on TVs that can't decode them.
   Use an external player such as VLC or Kodi for those.
 
-Early release (0.3). Most testing is on one TCL Google TV, so reports from
+Version 1.0. Most testing is on one TCL Google TV, so reports from
 other models help.
 
 ## Install
@@ -256,7 +255,7 @@ One deliberate difference: Kinema rejects a whole catalog page when one row is
 invalid. Here a bad catalog row is skipped instead, so one odd title can't
 blank Home. Indexer rows and debrid file data are still strict.
 
-What's planned after the next release is on the
+What's planned next is on the
 [roadmap](https://kinematv.yeshandev.com/roadmap/). Ideas and bug reports are
 welcome in [Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
 
