@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Features · Kinema for Android TV</title>
+<meta name="description" content="Everything Kinema for Android TV does today: ranked sources that remember your release, a file choice that never guesses, subtitles in your language, keys from your phone, and a player made for the remote.">
+<link rel="canonical" href="https://kinematv.yeshandev.com/features/">
+<meta name="theme-color" content="#0b0b0d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kinema for Android TV">
+<meta property="og:title" content="Kinema for Android TV: every feature">
+<meta property="og:description" content="Ranked sources that remember your release, a file choice that never guesses, subtitles in your language, keys from your phone.">
+<meta property="og:url" content="https://kinematv.yeshandev.com/features/">
+<meta property="og:image" content="https://kinematv.yeshandev.com/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Kinema for Android TV, home"><b>Kinema</b><span>for Android TV</span></a>
+    <nav class="nav" aria-label="Site">
+      <a href="/features/" aria-current="page">Features</a>
+      <a href="/roadmap/">Roadmap</a>
+      <a href="https://github.com/PasinduYeshan/kinema-tv">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+        <span class="label">GitHub</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-head">
+    <div class="wrap">
+      <h1>Everything Kinema does, from couch to credits.</h1>
+      <p class="lede">All of this is in the latest release. What's being built next is on the <a href="/roadmap/">roadmap</a>.</p>
+      <nav class="toc" aria-label="Sections">
+        <a href="#choose">Choose</a>
+        <a href="#watch">Watch</a>
+        <a href="#pick-up">Pick up</a>
+        <a href="#set-up">Set up</a>
+        <a href="#under-the-hood">Under the hood</a>
+      </nav>
+    </div>
+  </section>
+
+  <section class="group" id="choose" aria-labelledby="choose-title">
+    <div class="wrap">
+      <h2 id="choose-title">Choose</h2>
+      <p>Find a title, then pick the source to play, with everything you need to choose in one row.</p>
+
+      <div class="items">
+        <div class="item wide" id="release-memory">
+          <div class="tv"><div class="screen"><img src="/img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources in columns for quality, release, size and seeders, the first row marked Like the last episode you played"></div></div>
+          <div>
+            <h3>Remembers the version you picked</h3>
+            <p style="margin-top:10px">Kinema remembers which version of a show you last played. On the next episode, the version from the same uploader at the same quality goes to the top, marked <i>Like the last episode you played</i>, so the picture and sound stay the same through a season. When nothing matches closely enough, nothing is marked.</p>
+          </div>
+        </div>
+
+        <div class="item" id="sources">
+          <h3>Ranked sources</h3>
+          <p>Sources from Torrentio or Peerflix, ranked by Kinema's rules, in columns for quality, release name, size and seeders.</p>
+        </div>
+        <div class="item" id="labels">
+          <h3>Labels you can read at a glance</h3>
+          <p>Dolby Vision, HDR10+ and HDR10, audio (such as DDP 5.1), codec, source (WEB-DL, BluRay, Remux) and languages, read from the release name.</p>
+        </div>
+        <div class="item" id="filters">
+          <h3>Quality filters</h3>
+          <p>All, 4K, 1080p, 720p or Other: one press narrows the list.</p>
+        </div>
+        <div class="item" id="never-guess">
+          <h3>Plays the episode you chose, or tells you why not</h3>
+          <p>Kinema picks the one file in a source that matches your season and episode. Anything other than one clear match stops with a message to try another source; it never plays "the largest file". <a class="code" href="https://github.com/PasinduYeshan/kinema-tv/blob/main/core/src/lib.rs">The rule in the code</a>.</p>
+        </div>
+        <div class="item" id="catalog">
+          <h3>Cinemeta or TMDB</h3>
+          <p>Popular and genre rows for movies and series, seasons and episodes, ratings and descriptions. Cinemeta needs no key; TMDB is optional, with your own free token.</p>
+        </div>
+        <div class="item" id="search">
+          <h3>Search</h3>
+          <p>Find any movie or show by name from the search button in the top bar.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="watch" aria-labelledby="watch-title">
+    <div class="wrap">
+      <h2 id="watch-title">Watch</h2>
+      <p>A player built on Media3 for a TV remote, with subtitles in your language from the first frame.</p>
+
+      <div class="items">
+        <div class="item wide" id="subtitles">
+          <div class="tv"><div class="screen"><img src="/img/tracks.webp" width="1600" height="900" loading="lazy" alt="Subtitles and audio panel with the audio track, subtitle tracks, Find more online and Style"></div></div>
+          <div>
+            <h3>Subtitles and audio, in your language</h3>
+            <p style="margin-top:10px">Every track the TV can play, with readable names like <i>English · SDH</i> or <i>Japanese · 5.1</i>. Set your subtitle languages in order and an audio language once: subtitles in them come on by themselves, forced subtitles for foreign dialogue always show, and your choice carries over to the next episode.</p>
+          </div>
+        </div>
+
+        <div class="item" id="opensubtitles">
+          <h3>OpenSubtitles from the player</h3>
+          <p>No subtitles in your language? <i>Find more online</i> searches OpenSubtitles for the movie or episode, and sends the playing file's hash, so subtitles made for that exact file can be found. Uses your own free API key; sign in if you download more than a few a day.</p>
+        </div>
+        <div class="item" id="subtitle-style">
+          <h3>Subtitle style</h3>
+          <p>White text with a soft shadow or on a black box, in three sizes. Subtitles move up while the controls are on screen, so nothing covers them.</p>
+        </div>
+        <div class="item wide" id="player">
+          <div class="tv"><div class="screen"><img src="/img/panel.webp" width="1280" height="720" loading="lazy" alt="Title panel with Resume, Play from beginning and Next episode"></div></div>
+          <div>
+            <h3>A player for the remote</h3>
+            <p style="margin-top:10px">Back while playing opens a title panel with Resume, Play from beginning and Next episode. Media keys work too.</p>
+            <div class="scroll" style="margin-top:14px">
+              <table class="keys">
+                <thead><tr><th>Where</th><th>Key</th><th>Does</th></tr></thead>
+                <tbody>
+                  <tr><td>Playing</td><td>OK</td><td>Pauses and shows the controls</td></tr>
+                  <tr><td>Playing</td><td>Left, Right</td><td>Seeks 10 seconds</td></tr>
+                  <tr><td>Playing</td><td>Back</td><td>Pauses and opens the title panel</td></tr>
+                  <tr><td>Controls</td><td>Captions</td><td>Subtitles, audio and online search</td></tr>
+                  <tr><td>Title panel</td><td>Back</td><td>Leaves the player; your place is saved</td></tr>
+                  <tr><td>Top bar</td><td>Back</td><td>Asks before leaving Kinema</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="item" id="external">
+          <h3>External player</h3>
+          <p>Turn it on in Settings to open sources in another app such as VLC or Kodi, for formats your TV can't play. That app receives the debrid link, and progress isn't tracked; Settings says so.</p>
+        </div>
+        <div class="item" id="awake">
+          <h3>Stays out of the way</h3>
+          <p>The TV stays awake while a video plays, and pressing Home pauses and saves your place.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="pick-up" aria-labelledby="pick-up-title">
+    <div class="wrap">
+      <h2 id="pick-up-title">Pick up</h2>
+      <p>Kinema keeps your place, on the TV, in a local library.</p>
+      <div class="items">
+        <div class="item" id="continue">
+          <div class="tv"><div class="screen"><img src="/img/home.webp" width="1280" height="720" loading="lazy" alt="Home tab with Continue watching and the library"></div></div>
+          <h3>Continue watching</h3>
+          <p>Resume points for every movie and episode, with a progress bar on Home, marked watched at 90%. A series page opens on the episode to watch next.</p>
+        </div>
+        <div class="item" id="library">
+          <h3>Your library</h3>
+          <p>Add a title from its page to keep it in My library, split into shows and movies.</p>
+          <p class="small"><span class="chip next">Coming next</span> A watchlist that shows each show's next episode, progress on posters, and an up-next countdown. <a href="/roadmap/">On the roadmap</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="set-up" aria-labelledby="set-up-title">
+    <div class="wrap">
+      <h2 id="set-up-title">Set up</h2>
+      <p>One debrid account is all Kinema needs. There is no Kinema account.</p>
+      <div class="items">
+        <div class="item wide" id="phone-setup">
+          <div class="tv"><div class="screen"><img src="/img/phone.webp" width="1600" height="900" loading="lazy" alt="From your phone: a QR code beside a checklist of keys and their status"></div></div>
+          <div>
+            <h3>Keys from your phone</h3>
+            <p style="margin-top:10px">Settings › From your phone lists the keys Kinema uses and which are set. Scan the QR code, paste your keys into the page it opens, and the TV checks each one and shows the result on both screens. The page runs on the TV itself, only while that screen is open, at an address that changes each time; use it on your home network.</p>
+          </div>
+        </div>
+        <div class="item" id="debrid">
+          <h3>Real-Debrid or AllDebrid</h3>
+          <p>Kinema plays only through your own debrid account. It checks the token when you add it and shows <i>Connected</i>.</p>
+        </div>
+        <div class="item" id="keys">
+          <h3>Your keys stay on the TV</h3>
+          <p>Tokens are encrypted with an Android Keystore key and sent only to the service they belong to. Nothing is backed up. The playable link is held in memory only.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="under-the-hood" aria-labelledby="hood-title">
+    <div class="wrap">
+      <h2 id="hood-title">Under the hood</h2>
+      <p>Open source under Apache 2.0. Each part below links to its code.</p>
+      <div class="items">
+        <div class="item" id="core">
+          <h3>Rules shared with Kinema desktop</h3>
+          <p>File choice, release ranking, next and continue episode, the watched point, track labels and subtitle ranking come from <a href="https://github.com/ThilinaTLM/kinema">kinema-core</a>, through a small Rust bridge built with UniFFI. <a class="code" href="https://github.com/PasinduYeshan/kinema-tv/tree/main/core">core/</a></p>
+        </div>
+        <div class="item" id="app">
+          <h3>Kotlin and Compose for TV</h3>
+          <p>The app, its provider adapters and its player (Media3) are Kotlin. <a class="code" href="https://github.com/PasinduYeshan/kinema-tv/tree/main/android/app/src/main/java/com/yeshandev/kinematv">android/app</a></p>
+        </div>
+        <div class="item" id="speed">
+          <h3>Smooth on the TV you already have</h3>
+          <p>8 to 20 ms a frame for the release build on a 32-bit TCL Google TV. Rows and searches are cached in memory.</p>
+        </div>
+        <div class="item" id="devices">
+          <h3>Runs on</h3>
+          <p>Android TV and Google TV 7.0 (API 24) or newer, on ARM (32 and 64-bit) and x86_64. Built for the TV and its remote, not for touch.</p>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:44px">
+        <a class="btn primary" href="https://github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk">Download the APK</a>
+        <a class="btn" href="https://github.com/PasinduYeshan/kinema-tv">View on GitHub</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <p><b style="color:var(--fg)">Kinema for Android TV</b> is free and open source under the Apache 2.0 licence, made by <a href="https://yeshandev.com">Yeshan</a>. It is an unofficial client that reuses the rules of <a href="https://github.com/ThilinaTLM/kinema">Kinema</a> by ThilinaTLM.</p>
+      <p>Catalog data from Cinemeta and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Subtitle search by OpenSubtitles.com.</p>
+    </div>
+    <div>
+      <h2>Kinema</h2>
+      <ul><li><a href="/features/">Features</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="/#install">Install</a></li></ul>
+    </div>
+    <div>
+      <h2>Open source</h2>
+      <ul><li><a href="https://github.com/PasinduYeshan/kinema-tv">GitHub</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/releases">Releases</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/issues">Issues</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/blob/main/LICENSE">Licence</a></li></ul>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

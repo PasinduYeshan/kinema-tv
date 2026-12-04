@@ -3,37 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kinema for Android TV: movies and series through Real-Debrid or AllDebrid</title>
-<meta name="description" content="Free, open-source Android TV and Google TV app for movies and series. Ranked sources from Torrentio and Peerflix, played through your own Real-Debrid or AllDebrid account, with subtitles in your language. No account, no ads, no tracking.">
+<title>Kinema for Android TV: free, open-source movies and series app for your debrid account</title>
+<meta name="description" content="Free, open-source Android TV and Google TV app for movies and series. It remembers the version you picked for the next episode, never plays a guessed file, turns on subtitles in your language, and plays through your own Real-Debrid or AllDebrid account.">
 <link rel="canonical" href="https://kinematv.yeshandev.com/">
-<meta name="theme-color" content="#111215">
+<meta name="theme-color" content="#0b0b0d">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kinema for Android TV">
-<meta property="og:title" content="Kinema for Android TV: your debrid account, on the big screen">
-<meta property="og:description" content="Browse, pick a ranked source and watch on Android TV and Google TV through Real-Debrid or AllDebrid. Free and open source.">
+<meta property="og:title" content="Kinema for Android TV: movie night, on your Android TV">
+<meta property="og:description" content="A free, open-source Android TV app that plays movies and series through your own Real-Debrid or AllDebrid account.">
 <meta property="og:url" content="https://kinematv.yeshandev.com/">
 <meta property="og:image" content="https://kinematv.yeshandev.com/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="675">
 <meta property="og:image:alt" content="Kinema on a TV: the Shows tab with popular series and genre rows">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script>
-  /* Dark unless the visitor picked light; applied before the page paints. */
-  try {
-    if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
-  } catch (e) {}
-</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Kinema for Android TV",
-  "description": "Android TV and Google TV app for movies and series that plays ranked sources through your own Real-Debrid or AllDebrid account, with subtitles and audio tracks in your language.",
+  "description": "Free, open-source Android TV and Google TV app for movies and series that plays ranked sources through your own Real-Debrid or AllDebrid account, with subtitles and audio tracks in your language.",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Android TV 7.0 or newer",
   "softwareVersion": "0.3.0",
@@ -41,6 +35,8 @@
   "url": "https://kinematv.yeshandev.com/",
   "image": "https://kinematv.yeshandev.com/img/og.jpg",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "codeRepository": "https://github.com/PasinduYeshan/kinema-tv",
+  "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "author": { "@type": "Person", "name": "Yeshan", "url": "https://yeshandev.com" }
 }
@@ -51,171 +47,211 @@
 
 <header class="site-head">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="Kinema TV, back to top"><span class="mark" aria-hidden="true">K</span>Kinema TV</a>
-    <nav class="nav-links" aria-label="Sections">
-      <a href="#features">Features</a>
-      <a href="#install">Install</a>
-      <a href="#faq">FAQ</a>
+    <a class="brand" href="/" aria-label="Kinema for Android TV, home"><b>Kinema</b><span>for Android TV</span></a>
+    <nav class="nav" aria-label="Site">
+      <a href="/features/">Features</a>
+      <a href="/roadmap/">Roadmap</a>
+      <a href="https://github.com/PasinduYeshan/kinema-tv">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+        <span class="label">GitHub</span>
+      </a>
     </nav>
-    <div class="spacer"></div>
-    <a class="gh" href="https://github.com/PasinduYeshan/kinema-tv">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
-      GitHub
-    </a>
-    <button class="theme-btn" type="button" id="theme-btn" aria-label="Switch to light theme">
-      <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-      <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-    </button>
   </div>
 </header>
 
 <main id="main">
-  <section id="top" class="wrap hero">
-    <div class="copy">
-      <p class="eyebrow">Android TV · Google TV · free and open source</p>
-      <h1>Your debrid account, on the big screen.</h1>
-      <p class="lede">Kinema finds movies and series, ranks the sources and plays them through Real-Debrid or AllDebrid, in a player made for the remote. Subtitles in your language, on by default.</p>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Download the APK
-        </a>
-        <a class="btn text" href="#install">How to install</a>
+  <section class="hero">
+    <div class="wrap grid">
+      <div class="copy">
+        <h1>Movie night, on your Android TV.</h1>
+        <p class="lede">Kinema is a free, open-source app for movies and series on Android TV and Google TV. It plays through your own Real-Debrid or AllDebrid account, never plays a guessed file, and turns on subtitles in your language when the video has them.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download the APK
+          </a>
+          <a class="btn" href="https://github.com/PasinduYeshan/kinema-tv">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+            View on GitHub
+          </a>
+        </div>
+        <p class="meta">Free and open source · Apache 2.0 · no account, no ads · <a href="https://github.com/PasinduYeshan/kinema-tv/releases/latest" data-version>Latest release</a> · Android TV 7.0 or newer</p>
       </div>
-      <p class="meta">0.3.0 · about 5 MB · Android TV 7.0 or newer · no account, no ads, no tracking</p>
-    </div>
-    <div class="shot">
-      <img src="img/shows.webp" width="1280" height="720" fetchpriority="high" alt="Kinema on a TV: the Shows tab with popular series and genre rows">
-    </div>
-  </section>
-
-  <section id="features" class="band">
-    <div class="wrap gallery">
-      <h2>From the couch to the credits, with one remote.</h2>
-      <div class="grid">
-        <figure>
-          <img src="img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources for an episode in columns for quality, release, size and seeders, with Dolby Vision, HDR10+, audio and codec labels, quality filters at the top and the release like the last episode you played first">
-          <figcaption><strong>Ranked sources, through your debrid.</strong> Torrentio and Peerflix results in clear columns, with Dolby Vision, HDR, audio and codec at a glance and a filter for each quality. The release like your last one comes first, and plays through Real-Debrid or AllDebrid.</figcaption>
-        </figure>
-        <figure>
-          <img src="img/tracks.webp" width="1600" height="900" loading="lazy" alt="The subtitles and audio panel over a paused episode, with English subtitles selected">
-          <figcaption><strong>Subtitles and audio.</strong> Every track with a readable name, your languages first, and OpenSubtitles when the video has none.</figcaption>
-        </figure>
-        <figure>
-          <img src="img/home.webp" width="1280" height="720" loading="lazy" alt="Home tab with Continue watching and the library">
-          <figcaption><strong>Continue watching.</strong> Resume points, watched state and the next episode, kept on the TV.</figcaption>
-        </figure>
-        <figure>
-          <img src="img/controls.webp" width="1600" height="900" loading="lazy" alt="Player controls with the seek bar, captions button and Next episode, a subtitle shown above them">
-          <figcaption><strong>A player for the remote.</strong> Built on Media3, with Next episode one press away. Or hand the stream to VLC or Kodi.</figcaption>
-        </figure>
+      <div class="tv stand">
+        <div class="screen"><img src="/img/shows.webp" width="1280" height="720" fetchpriority="high" alt="Kinema on a TV: the Shows tab with popular series and genre rows"></div>
       </div>
     </div>
   </section>
 
-  <section id="install" class="wrap steps">
-    <h2>Three steps.</h2>
-    <ol>
-      <li>
-        <span class="num">1</span>
-        <h3>Install the APK</h3>
-        <p>In the free Downloader app on the TV, enter:</p>
-        <div class="cmd"><code class="code">github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk</code><button class="copy-btn" type="button" data-copy>Copy</button></div>
-        <p class="or">Or from a computer:</p>
-        <div class="cmd"><code class="code">adb install -r kinema-tv.apk</code><button class="copy-btn" type="button" data-copy>Copy</button></div>
-      </li>
-      <li>
-        <span class="num">2</span>
-        <h3>Connect your debrid</h3>
-        <p>In Settings, add your Real-Debrid or AllDebrid token. It is encrypted with an Android Keystore key and stays on the TV.</p>
-      </li>
-      <li>
-        <span class="num">3</span>
-        <h3>Pick and play</h3>
-        <p>Choose a title, pick a source and watch. Set your subtitle languages once in Settings, and they come on by themselves.</p>
-      </li>
-    </ol>
-    <p class="or"><a href="https://github.com/PasinduYeshan/kinema-tv#install">Full install steps in the README</a></p>
-  </section>
+  <section class="band" aria-labelledby="reels">
+    <div class="wrap">
+      <h2 id="reels" class="skip-title" hidden>What Kinema does</h2>
 
-  <section id="faq" class="wrap faq">
-    <h2>Questions</h2>
-    <details open>
-      <summary>Do I need a debrid account?</summary>
-      <p>Yes. Kinema plays through Real-Debrid or AllDebrid; it has no streams of its own.</p>
-    </details>
-    <details>
-      <summary>Where does the catalog come from?</summary>
-      <p>Cinemeta by default, or TMDB with your own free token. Search finds any movie or show by name.</p>
-    </details>
-    <details>
-      <summary>Which TVs does it run on?</summary>
-      <p>Android TV and Google TV 7.0 or newer, on ARM (32 and 64-bit) and x86_64. Tested on a TCL Google TV.</p>
-    </details>
-    <details>
-      <summary>Is it really free?</summary>
-      <p>Yes. Apache 2.0, no ads, no paid tier. Your debrid subscription is the only cost.</p>
-    </details>
-  </section>
+      <article class="reel">
+        <div class="tv"><div class="screen"><img src="/img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources for an episode of From. The first row, marked Like the last episode you played, is the same 4K version as the last episode, above other releases with Dolby Vision, HDR10+, codec and size labels"></div></div>
+        <div class="words">
+          <h2>Remembers the version you picked.</h2>
+          <p>Watched episode one in 4K? When you open episode two, the matching version from the same uploader is at the top of the list, so the picture and sound stay the same all season.</p>
+          <p>Every source shows its quality, size and seeders, with Dolby Vision, HDR10+, audio and codec labels, and a filter for each quality.</p>
+          <a class="more" href="/features/#release-memory">How sources work →</a>
+        </div>
+      </article>
 
-  <section class="wrap credit">
-    <div class="box">
-      <p>Kinema for Android TV is an unofficial client that reuses the rules of <a href="https://github.com/ThilinaTLM/kinema">Kinema</a>, the desktop app by ThilinaTLM.</p>
-      <a class="btn" href="https://github.com/PasinduYeshan/kinema-tv">Read the source on GitHub</a>
+      <article class="reel flip">
+        <div class="tv">
+          <div class="screen">
+            <div class="pack" role="img" aria-label="A season pack with ten files. Kinema picks the one file for season 2 episode 4, or stops with a message when it can't tell">
+              <div class="row"><span>Show.S02E03.1080p.WEB.mkv</span><span>1.4 GB</span></div>
+              <div class="row hit"><span>Show.S02E04.1080p.WEB.mkv</span><span>1.5 GB</span></div>
+              <div class="row"><span>Show.S02E05.1080p.WEB.mkv</span><span>1.3 GB</span></div>
+              <div class="row"><span>Show.S02.Extras.Behind.the.Scenes.mkv</span><span>2.9 GB</span></div>
+              <div class="note">Not sure which file is episode 4? Kinema stops and says so.</div>
+            </div>
+          </div>
+        </div>
+        <div class="words">
+          <h2>Plays the episode you chose, or tells you why not.</h2>
+          <p>Season packs hold many files. Kinema picks the one file for the episode you chose, by season and episode, and if it can't be sure it tells you to try another source. It never falls back to "the largest file".</p>
+          <p>The rule comes from kinema-core, shared with the Kinema desktop app and covered by its tests.</p>
+          <a class="more" href="/features/#never-guess">Read the rule →</a>
+        </div>
+      </article>
+
+      <article class="reel">
+        <div class="tv"><div class="screen"><img src="/img/tracks.webp" width="1600" height="900" loading="lazy" alt="The subtitles and audio panel over a paused episode, with English subtitles selected, readable track names and Find more online"></div></div>
+        <div class="words">
+          <h2>Subtitles on, in your language.</h2>
+          <p>Set your languages once. Subtitles in them come on by themselves, with readable names like English · SDH, and your choice follows you to the next episode.</p>
+          <p>No subtitles in your language? Search OpenSubtitles from the player. Kinema sends the file's hash, so subtitles made for that exact file can be found.</p>
+          <a class="more" href="/features/#subtitles">Subtitles and audio →</a>
+        </div>
+      </article>
+
+      <article class="reel flip">
+        <div class="tv"><div class="screen"><img src="/img/phone.webp" width="1600" height="900" loading="lazy" alt="Settings, From your phone: a QR code beside a checklist with the debrid account Connected and TMDB and OpenSubtitles Not set"></div></div>
+        <div class="words">
+          <h2>Type your keys on your phone, not the remote.</h2>
+          <p>Scan the code on the TV, paste your keys on your phone, and the TV checks each one and ticks it off on both screens. The page runs on the TV itself, on your home network, only while that screen is open.</p>
+          <a class="more" href="/features/#phone-setup">Setting up →</a>
+        </div>
+      </article>
     </div>
+  </section>
+
+  <section class="proof" aria-label="Performance">
+    <div class="wrap">
+      <p class="num">8–20 ms</p>
+      <p>A frame, on a <b>32-bit TCL Google TV</b>, release build. Rows and searches are cached in memory, so a row you have seen comes back without loading again.</p>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="box">
+    <div class="wrap">
+      <h2 id="box">Also in the box</h2>
+      <ul class="box-grid">
+        <li><a href="/features/#catalog">Cinemeta or TMDB</a><p>Popular and genre rows, seasons, ratings.</p></li>
+        <li><a href="/features/#continue">Continue watching</a><p>Resume points and the next episode.</p></li>
+        <li><a href="/features/#player">A player for the remote</a><p>OK pauses, Left and Right seek.</p></li>
+        <li><a href="/features/#external">External player</a><p>Hand a stream to VLC or Kodi.</p></li>
+        <li><a href="/features/#labels">HDR labels</a><p>Dolby Vision, HDR10+, audio, codec.</p></li>
+        <li><a href="/features/#subtitle-style">Subtitle style</a><p>Shadow or box, three sizes.</p></li>
+        <li><a href="/features/#keys">Keys stay on the TV</a><p>Encrypted with an Android Keystore key.</p></li>
+        <li><a href="/features/#devices">Android TV 7.0 and up</a><p>Android TV and Google TV, ARM and x86_64.</p></li>
+      </ul>
+      <p class="small muted" style="margin-top:18px">Watchlist, progress on posters and an up-next countdown are being finished. <a href="/roadmap/">See the roadmap</a>.</p>
+    </div>
+  </section>
+
+  <section class="oss band" aria-labelledby="open">
+    <div class="wrap grid">
+      <div>
+        <h2 id="open">Open source, all of it.</h2>
+        <p class="lede" style="margin-top:16px">Every line of Kinema is on GitHub under the Apache 2.0 licence. Read how it picks a file, build it yourself, or help make it better.</p>
+        <div class="actions" style="margin-top:22px">
+          <a class="btn" href="https://github.com/PasinduYeshan/kinema-tv">View the code on GitHub</a>
+        </div>
+      </div>
+      <ul class="facts">
+        <li><a href="https://github.com/PasinduYeshan/kinema-tv">Read the code</a><p>A Kotlin app in Compose for TV, and a small Rust core bridged with UniFFI.</p></li>
+        <li><a href="https://github.com/ThilinaTLM/kinema">Built on Kinema</a><p>The same kinema-core rules as the Kinema desktop app by ThilinaTLM.</p></li>
+        <li><a href="https://github.com/PasinduYeshan/kinema-tv/releases">Signed releases</a><p>Each APK is on GitHub Releases, with its signing certificate's SHA-256 in the notes.</p></li>
+        <li><a href="https://github.com/PasinduYeshan/kinema-tv/issues">Join in</a><p>Bug reports with your TV model help most. Ideas and pull requests are welcome.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 id="install-title">Install in three steps</h2>
+      <ol class="steps">
+        <li>
+          <h3>Install the APK</h3>
+          <p>In the free Downloader app on the TV, enter:</p>
+          <div class="cmd"><code>github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk</code><button class="copy-btn" type="button" data-copy>Copy</button></div>
+          <p>Or from a computer:</p>
+          <div class="cmd"><code>adb install -r kinema-tv.apk</code><button class="copy-btn" type="button" data-copy>Copy</button></div>
+        </li>
+        <li>
+          <h3>Add your keys</h3>
+          <p>Open Settings, then From your phone, and scan the code. Paste your Real-Debrid or AllDebrid token; TMDB and OpenSubtitles keys are optional.</p>
+        </li>
+        <li>
+          <h3>Pick and play</h3>
+          <p>Choose a title, pick a source and watch. To update, install the newer APK over the old one; your library and keys are kept.</p>
+        </li>
+      </ol>
+      <p class="small"><a href="https://github.com/PasinduYeshan/kinema-tv#install">Full install steps on GitHub</a></p>
+    </div>
+  </section>
+
+  <section class="band" style="padding-top:0" aria-labelledby="faq-title">
+    <div class="wrap"><div class="faq">
+      <h2 id="faq-title">Questions</h2>
+      <details open>
+        <summary>Do I need a debrid account?</summary>
+        <p>Yes. Kinema plays only through Real-Debrid or AllDebrid; it does not stream torrents on the TV.</p>
+      </details>
+      <details>
+        <summary>Is it on the Play Store?</summary>
+        <p>No. Install the APK from GitHub Releases, as above.</p>
+      </details>
+      <details>
+        <summary>A source says "try another stream". Why?</summary>
+        <p>Kinema couldn't tell which file in that source is your episode, so it stopped instead of playing the wrong one. Pick another source.</p>
+      </details>
+      <details>
+        <summary>Some files play without sound.</summary>
+        <p>The built-in player uses the TV's own decoders. If your TV can't decode DTS or TrueHD, pick another source, or turn on External player in Settings and use VLC or Kodi.</p>
+      </details>
+      <details>
+        <summary>Is it the same as Stremio?</summary>
+        <p>No. It uses some of the same public addons (Cinemeta, Torrentio) but is a separate app with its own library and player.</p>
+      </details>
+      <details>
+        <summary>Does Kinema host any videos?</summary>
+        <p>No. It shows public catalog data and plays links from services you connect with your own accounts. You are responsible for what you watch and for following the laws where you live and the terms of the services you use.</p>
+      </details>
+    </div></div>
   </section>
 </main>
 
 <footer class="site-foot">
   <div class="wrap">
-    <span>Kinema for Android TV · Apache 2.0 · <a href="https://github.com/PasinduYeshan/kinema-tv/releases">Release notes</a></span>
-    <span>Made by <a href="https://yeshandev.com">Yeshan</a></span>
+    <div>
+      <p><b style="color:var(--fg)">Kinema for Android TV</b> is free and open source under the Apache 2.0 licence, made by <a href="https://yeshandev.com">Yeshan</a>. It is an unofficial client that reuses the rules of <a href="https://github.com/ThilinaTLM/kinema">Kinema</a> by ThilinaTLM.</p>
+      <p>Catalog data from Cinemeta and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Subtitle search by OpenSubtitles.com.</p>
+    </div>
+    <div>
+      <h2>Kinema</h2>
+      <ul><li><a href="/features/">Features</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="/#install">Install</a></li></ul>
+    </div>
+    <div>
+      <h2>Open source</h2>
+      <ul><li><a href="https://github.com/PasinduYeshan/kinema-tv">GitHub</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/releases">Releases</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/issues">Issues</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/blob/main/LICENSE">Licence</a></li></ul>
+    </div>
   </div>
 </footer>
 
-<script>
-  /* Theme button: dark by default; light is remembered once picked. */
-  (function () {
-    var root = document.documentElement;
-    var btn = document.getElementById("theme-btn");
-    function label() {
-      btn.setAttribute("aria-label", root.dataset.theme === "light" ? "Switch to dark theme" : "Switch to light theme");
-    }
-    btn.addEventListener("click", function () {
-      var light = root.dataset.theme !== "light";
-      if (light) root.dataset.theme = "light"; else delete root.dataset.theme;
-      try { localStorage.setItem("theme", light ? "light" : "dark"); } catch (e) {}
-      label();
-    });
-    label();
-  })();
-
-  /* Copy buttons: copy the command next to them. */
-  document.querySelectorAll("[data-copy]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var code = btn.parentNode.querySelector("code");
-      function done(label) {
-        btn.textContent = label;
-        setTimeout(function () { btn.textContent = "Copy"; }, 1600);
-      }
-      function fallback() {
-        // Select the text, so it can be copied by hand if the browser refuses.
-        var range = document.createRange();
-        range.selectNodeContents(code);
-        var sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-        var ok = false;
-        try { ok = document.execCommand("copy"); } catch (e) {}
-        done(ok ? "Copied" : "Selected");
-      }
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(code.textContent).then(function () { done("Copied"); }, fallback);
-      } else {
-        fallback();
-      }
-    });
-  });
-</script>
+<script src="/site.js" defer></script>
 </body>
 </html>
