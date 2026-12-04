@@ -257,7 +257,7 @@ h3 { font-size: 20px; font-weight: 600; line-height: 1.3; }
   .box-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Coming in the next release: the up-next sequence and three frames */
+/* New in 1.0: the up-next sequence and three frames */
 .soon { background: var(--wall); border-block: 1px solid var(--line); }
 .soon-head { display: grid; gap: 14px; max-width: 760px; }
 .soon-head .chip { justify-self: start; }

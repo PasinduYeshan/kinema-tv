@@ -1,0 +1,89 @@
+name: Release
+# Builds, signs and publishes a GitHub release when a version tag (v1.2.3) is pushed.
+# The tag must match versionName in android/app/build.gradle.kts, and the annotated
+# tag's message becomes the release notes.
+#
+# Repository secrets:
+#   KINEMA_TV_KEYSTORE_BASE64    the release keystore (.jks), base64-encoded
+#   KINEMA_TV_KEYSTORE_PASSWORD  its password (the key password is the same)
+on:
+  push:
+    tags: ["v*"]
+permissions: { contents: write }
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  # The release certificate; the build stops if the APK is signed with any other key.
+  RELEASE_CERT_SHA256: 827c16392a1913c143cbf1d04a272aca959c4fe6caff8d6df60db3031e3f3c77
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Check the tag matches the app version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)"
+          if [[ "$tag" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Rust toolchain and Android targets
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: core }
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Rust tests
+        working-directory: core
+        run: cargo test
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: true }
+      - name: Restore the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KINEMA_TV_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Secret KINEMA_TV_KEYSTORE_BASE64 is not set"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Build and sign
+        env:
+          KINEMA_TV_KEYSTORE: ${{ runner.temp }}/release.jks
+          KINEMA_TV_KEYSTORE_PASSWORD: ${{ secrets.KINEMA_TV_KEYSTORE_PASSWORD }}
+          KINEMA_TV_KEY_ALIAS: kinema-tv
+        run: scripts/release.sh
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - name: Check the signing certificate
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          apk="dist/kinema-tv-${{ steps.version.outputs.version }}.apk"
+          got="$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          if [[ "$got" != "$RELEASE_CERT_SHA256" ]]; then
+            echo "::error::APK is signed with $got, expected the release certificate"
+            exit 1
+          fi
+          (cd dist && sha256sum -c "kinema-tv-${{ steps.version.outputs.version }}.apk.sha256")
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/-----BEGIN PGP SIGNATURE-----/,$d' > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/kinema-tv-$VERSION.apk" "dist/kinema-tv-$VERSION.apk.sha256" dist/kinema-tv.apk \
+            --title "Kinema for Android TV $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag
