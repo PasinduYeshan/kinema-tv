@@ -144,7 +144,7 @@ class OpenSubtitles(
             rejectedLogin = fingerprint
             throw ProviderException.Service(NAME, "the username or password was not accepted.")
         }
-        val token = reply["token"].text() ?: throw ProviderException.Malformed(NAME)
+        val token = reply["token"].text()?.takeIf { t -> t.all { it in '!'..'~' } } ?: throw ProviderException.Malformed(NAME)
         val host = reply["base_url"].text()?.let { allowedApiHost(it) ?: throw ProviderException.Malformed(NAME) } ?: API_HOST
         val user = reply["user"]
         val allowance = Allowance(user["remaining_downloads"].long()?.toInt(), user["allowed_downloads"].long()?.toInt())
@@ -158,6 +158,8 @@ class OpenSubtitles(
     private suspend fun send(builder: Request.Builder, endpoint: Endpoint, s: Session?): String {
         val key = apiKey()?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw ProviderException.Service(NAME, "add your API key in Settings first.")
+        // Printable ASCII only: OkHttp refuses other header characters with a message that quotes the value.
+        if (!key.all { it in '!'..'~' }) throw ProviderException.CredentialRejected(NAME)
         gate.withLock {
             val wait = lastRequest + spacingMs - System.currentTimeMillis()
             if (wait > 0) delay(wait)

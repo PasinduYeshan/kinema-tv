@@ -37,6 +37,7 @@ interface DebridClient {
 }
 
 private const val POLLS = 30
+private val JOB_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
 private fun magnet(hash: String) = "magnet:?xt=urn:btih:${hash.lowercase()}"
 
@@ -51,7 +52,9 @@ private fun mediaUrl(value: String?, service: String): String {
 
 private abstract class BearerClient(private val token: () -> String?, protected val base: HttpUrl) : DebridClient {
     protected suspend fun send(path: String, form: FormBody? = null): String {
-        val t = token()?.trim()?.takeIf { it.isNotEmpty() } ?: throw ProviderException.CredentialRejected(name)
+        // Printable ASCII only: OkHttp refuses other header characters with a message that may quote the value.
+        val t = token()?.trim()?.takeIf { it.isNotEmpty() && it.all { c -> c in '!'..'~' } }
+            ?: throw ProviderException.CredentialRejected(name)
         val request = Request.Builder()
             .url(base.newBuilder().addPathSegments(path.substringBefore('?')).encodedQuery(path.substringAfter('?', "").ifEmpty { null }).build())
             .header("Authorization", "Bearer $t")
@@ -96,7 +99,8 @@ private class RealDebridImpl(token: () -> String?, base: HttpUrl) : BearerClient
 
     override suspend fun prepare(hash: String): Prepared {
         val added = parse(send("torrents/addMagnet", FormBody.Builder().add("magnet", magnet(hash)).build()))
-        val job = added["id"].idString() ?: throw ProviderException.Malformed(name)
+        // The job ID goes into request paths, so only a plain ID is accepted.
+        val job = added["id"].idString()?.takeIf { JOB_ID.matches(it) } ?: throw ProviderException.Malformed(name)
         repeat(POLLS) { attempt ->
             val info = parse(send("torrents/info/$job"))
             when (info["status"].text()) {

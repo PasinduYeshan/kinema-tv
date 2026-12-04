@@ -122,9 +122,6 @@ import uniffi.kinema_tv_core.rankSubtitles
 import uniffi.kinema_tv_core.subtitleRejection
 import uniffi.kinema_tv_core.subtitleTarget
 import uniffi.kinema_tv_core.trackLabels
-import uniffi.kinema_tv_core.Episode
-import uniffi.kinema_tv_core.SeasonCount
-import uniffi.kinema_tv_core.neighbours
 import uniffi.kinema_tv_core.qualifiesWatched
 
 /** What is drawn over the video. */
@@ -177,6 +174,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     var restore by remember { mutableStateOf(Handoff.carriedTracks?.takeIf { it.first == target.title.id }?.second) }
     var pendingAdded by remember { mutableStateOf<String?>(null) }
     var firstFrameShown by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { Handoff.carriedTracks = null }
 
     val rootFocus = remember { FocusRequester() }
@@ -271,6 +269,10 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
 
     /** [auto]: from the countdown card, which starts a release like this one without asking. */
     fun goNext(n: PlayTarget, auto: Boolean = false) {
+        // Once only: the countdown keeps running while this screen animates away.
+        if (leaving) return
+        leaving = true
+        player.pause()
         save()
         Handoff.carriedTracks = target.title.id to tracks.map { it.track }
         onNext(n, auto)
@@ -299,7 +301,8 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                         languages = languages,
                         movieHash = hash,
                     )
-                    SubtitleSearch.Found(rankSubtitles(app.openSubtitles.search(query), languages).take(60))
+                    // One row per file: the list is keyed by file ID.
+                    SubtitleSearch.Found(rankSubtitles(app.openSubtitles.search(query).distinctBy { it.fileId }, languages).take(60))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -374,9 +377,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         val d = runCatching { app.catalog.detail(target.title) }.getOrNull() ?: return@LaunchedEffect
         detail = d
         if (target.season == null || target.episode == null) return@LaunchedEffect
-        val counts = d.seasons.map { SeasonCount(it.toUInt(), d.episodesIn(it).size.toUInt()) }
-        next = neighbours(counts, Episode(target.season.toUInt(), target.episode.toUInt())).next
-            ?.let { PlayTarget(target.title, it.season.toInt(), it.episode.toInt()) }
+        next = d.episodeAfter(target.season, target.episode)?.let { PlayTarget(target.title, it.season, it.episode) }
     }
 
     DisposableEffect(player) {

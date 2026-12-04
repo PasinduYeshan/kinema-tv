@@ -120,6 +120,8 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
             val reference = if (target.season != null) app.library.state.value.lastRelease[target.title.id] else null
             liked = app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
             streams = liked?.let { listOf(it) + (sorted - it) } ?: sorted
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             loadError = e.message ?: "Couldn't load sources."
         }

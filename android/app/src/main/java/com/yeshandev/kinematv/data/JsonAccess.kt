@@ -28,12 +28,16 @@ fun JsonElement?.strings(): List<String> = arr()?.mapNotNull { it.text() } ?: em
 fun JsonElement?.names(): List<String> =
     str()?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: strings()
 
-/** http(s) image URL with a host and no user info. */
+/**
+ * An image URL with a host and no user info, always HTTPS: the app allows no
+ * cleartext traffic, so a plain `http` link is asked for over HTTPS instead.
+ */
 fun imageUrl(value: String?): String? {
     if (value.isNullOrBlank() || value.length > 4096) return null
     val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return null
-    if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrEmpty() || uri.userInfo != null) return null
-    return value
+    val scheme = uri.scheme?.lowercase()
+    if (scheme !in setOf("http", "https") || uri.host.isNullOrEmpty() || uri.userInfo != null) return null
+    return if (scheme == "http") "https" + value.substring(4) else value
 }
 
 val HASH = Regex("[0-9a-fA-F]{40}")

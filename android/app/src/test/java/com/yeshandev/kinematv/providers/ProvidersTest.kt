@@ -148,6 +148,30 @@ class RealDebridFlowTest {
     }
 
     @Test
+    fun aTokenWithCharactersAHeaderCantCarryIsRejectedWithoutSending() = runBlocking {
+        val rd = RealDebrid({ "secret42\u200bvalue" }, server.url("/rest/1.0/"))
+        try {
+            rd.check()
+            fail("expected CredentialRejected")
+        } catch (e: ProviderException.CredentialRejected) {
+            assertTrue("secret42" !in e.message.orEmpty())
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun aJobIdThatIsNotAPlainIdIsRefused() = runBlocking {
+        val rd = RealDebrid({ "token" }, server.url("/rest/1.0/"))
+        reply(201, """{"id":"../user"}""")
+        try {
+            rd.prepare(H1)
+            fail("expected Malformed")
+        } catch (e: ProviderException.Malformed) {
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
     fun rejectedTokenIsReported() = runBlocking {
         val rd = RealDebrid({ "bad" }, server.url("/rest/1.0/"))
         reply(401)
@@ -196,5 +220,16 @@ class AllDebridFlowTest {
             fail("expected CredentialRejected")
         } catch (e: ProviderException.CredentialRejected) {
         }
+    }
+}
+
+class ImageUrlTest {
+    @Test
+    fun plainHttpIsAskedForOverHttpsAndOtherSchemesAreDropped() {
+        assertEquals("https://img.example/p.jpg", com.yeshandev.kinematv.data.imageUrl("http://img.example/p.jpg"))
+        assertEquals("https://img.example/p.jpg", com.yeshandev.kinematv.data.imageUrl("HTTP://img.example/p.jpg"))
+        assertEquals("https://img.example/p.jpg", com.yeshandev.kinematv.data.imageUrl("https://img.example/p.jpg"))
+        assertNull(com.yeshandev.kinematv.data.imageUrl("file:///data/x.jpg"))
+        assertNull(com.yeshandev.kinematv.data.imageUrl("https://user:pw@img.example/p.jpg"))
     }
 }

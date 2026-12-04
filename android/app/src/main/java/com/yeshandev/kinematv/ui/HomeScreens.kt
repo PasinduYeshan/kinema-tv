@@ -51,6 +51,8 @@ import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.TitleRef
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -121,6 +123,8 @@ private fun CatalogShelf(
         error = null
         try {
             items = app.catalog.row(kind, genre).also(onLoaded)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = e.message ?: "Couldn't load this row."
         }
@@ -202,6 +206,7 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val fieldFocus = remember { FocusRequester() }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(Unit) {
         // Opened from the search icon with nothing typed: go straight to the box.
@@ -211,12 +216,15 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
     suspend fun run(text: String) {
         if (text.trim().length < 2) {
             results = null
+            error = null
             return
         }
         busy = true
         error = null
         try {
             results = app.catalog.search(text)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = e.message
         } finally {
@@ -226,7 +234,8 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
 
     LaunchedEffect(query) {
         // Coming back to earlier results shows them at once; new text waits for typing to pause.
-        app.catalog.cachedSearch(query)?.let { results = it; return@LaunchedEffect }
+        searchJob?.cancel()
+        app.catalog.cachedSearch(query)?.let { results = it; error = null; return@LaunchedEffect }
         delay(700)
         run(query)
     }
@@ -243,7 +252,8 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
                     textStyle = MaterialTheme.typography.titleMedium.copy(color = Palette.text),
                     cursorBrush = SolidColor(Palette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { scope.launch { run(query) } }),
+                    // Tracked, so typing on cancels it and older results can't land after newer ones.
+                    keyboardActions = KeyboardActions(onSearch = { searchJob?.cancel(); searchJob = scope.launch { run(query) } }),
                     modifier = Modifier
                         .padding(top = 6.dp)
                         .fillMaxWidth(0.6f)
