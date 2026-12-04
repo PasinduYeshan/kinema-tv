@@ -197,7 +197,7 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
                         )
                     }
                     if (qualities.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
                             (listOf<String?>(null) + qualities).forEach { q ->
                                 FilterChip(
                                     selected = filter == q,

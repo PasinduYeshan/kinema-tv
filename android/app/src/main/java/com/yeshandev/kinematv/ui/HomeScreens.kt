@@ -317,7 +317,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
     val shown = saved.filter { filter == null || it.kind == filter }
     LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item(key = "filters") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 48.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), modifier = Modifier.padding(horizontal = 48.dp)) {
                 listOf(null to "All", Kind.Series to "Shows", Kind.Movie to "Movies").forEach { (kind, label) ->
                     val count = saved.count { kind == null || it.kind == kind }
                     FilterChip(selected = filter == kind, onClick = { filter = kind }, colors = chipColors()) { Text("$label · $count") }

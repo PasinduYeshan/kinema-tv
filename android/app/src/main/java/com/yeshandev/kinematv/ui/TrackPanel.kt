@@ -169,7 +169,7 @@ fun SubtitleSearchPanel(
                 SubtitleSearch.Searching -> Text("Searching…", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
                 is SubtitleSearch.Failed -> {
                     Text(state.message, style = MaterialTheme.typography.bodyMedium, color = Palette.error)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                         if (!state.settings) {
                             OutlinedButton(onClick = onRetry, modifier = Modifier.focusRequester(firstFocus)) { Text("Try again") }
                             OutlinedButton(onClick = onBack) { Text("Back") }

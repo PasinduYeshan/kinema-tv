@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.background
@@ -10,6 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.Color
@@ -40,7 +44,11 @@ import com.yeshandev.kinematv.R
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -154,6 +162,10 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
         mutableStateOf(episodes.firstOrNull { it.season == primaryTarget?.season && it.episode == primaryTarget?.episode } ?: episodes.firstOrNull())
     }
     val showEpisodes = title.kind == Kind.Series && seasons.isNotEmpty() && title.imdbId != null
+    // Up from the episodes and Down from the buttons land on the season shown, not on
+    // whichever tab is nearest: tabs switch season on focus, so passing one would switch it.
+    val tabFocus = remember(seasons) { seasons.associateWith { FocusRequester() } }
+    val seasonTab = season?.let { tabFocus[it] }
 
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         // The backdrop stays still while you move around the page: changing a full-screen
@@ -185,13 +197,17 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                 )
             }
         }
-        LazyColumn(state = page, contentPadding = PaddingValues(top = 36.dp, bottom = 36.dp)) {
+        // The page scrolls itself (to the hero or to the episodes), so a focus move only
+        // scrolls when the focused item is off screen. The episode row keeps the TV default.
+        val rowSpec = LocalBringIntoViewSpec.current
+        CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyWhenHidden) {
+        LazyColumn(state = page, contentPadding = PaddingValues(bottom = 36.dp)) {
             item {
                 Column(
-                    Modifier.padding(horizontal = 48.dp).fillMaxWidth(0.55f).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(0) } },
+                    Modifier.padding(start = 48.dp, end = 48.dp, top = 48.dp).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(0) } },
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(title.name, style = MaterialTheme.typography.displaySmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(title.name, style = MaterialTheme.typography.displaySmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
                     val facts = listOfNotNull(
                         title.year,
                         if (title.kind == Kind.Series && seasons.any { it > 0 }) seasons.count { it > 0 }.let { if (it == 1) "1 season" else "$it seasons" } else d.runtime,
@@ -200,25 +216,31 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                     )
                     Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                     d.description?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    // How far in, on its own line above the buttons: the buttons carry one label each.
+                    if (primaryFraction != null && primaryLeft != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                            ProgressLine(primaryFraction, Modifier.width(160.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                listOfNotNull(episodeLabel(primaryTarget?.season, primaryTarget?.episode), primaryLeft).joinToString("  ·  "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Palette.muted,
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
+                        verticalAlignment = Alignment.CenterVertically,
+                        // The buttons may run past the text column (a film has four).
+                        modifier = Modifier.padding(top = 8.dp).moveTo(Key.DirectionDown, seasonTab.takeIf { showEpisodes }),
+                    ) {
                         if (primaryTarget != null && primaryLabel != null) {
                             Button(onClick = { onPlay(primaryTarget) }, modifier = Modifier.focusRequester(playFocus)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(primaryLabel)
-                                    }
-                                    if (primaryFraction != null && primaryLeft != null) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            ProgressLine(primaryFraction, Modifier.width(72.dp))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(primaryLeft, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                }
+                                Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(primaryLabel)
                             }
                         }
                         OutlinedButton(
@@ -251,11 +273,12 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                         Modifier.padding(top = 28.dp).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(1) } },
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(horizontal = 40.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), contentPadding = PaddingValues(horizontal = 40.dp)) {
                             items(seasons) { s ->
-                                SeasonTab(if (s == 0) "Specials" else "Season $s", selected = s == season) { season = s }
+                                SeasonTab(if (s == 0) "Specials" else "Season $s", selected = s == season, focus = tabFocus.getValue(s)) { season = s }
                             }
                         }
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
                         EpisodeRow(
                             app = app,
                             title = title,
@@ -264,7 +287,9 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                             start = episodes.indexOfFirst { it.season == primaryTarget?.season && it.episode == primaryTarget?.episode }.coerceAtLeast(0),
                             onFocus = { focusedEpisode = it },
                             onPlay = onPlay,
+                            up = seasonTab,
                         )
+                        }
                         focusedEpisode?.let { EpisodeDetails(title, it, library) }
                     }
                 }
@@ -278,16 +303,17 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                 )
             }
         }
+        }
         if (showMore) MoreInfo(d) { showMore = false }
     }
 }
 
 /** A season name; moving onto it shows its episodes, as TV tab rows do. */
 @Composable
-private fun SeasonTab(label: String, selected: Boolean, onSelect: () -> Unit) {
+private fun SeasonTab(label: String, selected: Boolean, focus: FocusRequester, onSelect: () -> Unit) {
     Surface(
         onClick = onSelect,
-        modifier = Modifier.onFocusChanged { if (it.isFocused && !selected) onSelect() },
+        modifier = Modifier.focusRequester(focus).onFocusChanged { if (it.isFocused && !selected) onSelect() },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
@@ -318,10 +344,11 @@ private fun EpisodeRow(
     start: Int,
     onFocus: (EpisodeInfo) -> Unit,
     onPlay: (PlayTarget) -> Unit,
+    up: FocusRequester?,
 ) {
     val row = rememberLazyListState()
     LaunchedEffect(episodes) { row.scrollToItem(start.coerceIn(0, (episodes.size - 1).coerceAtLeast(0))) }
-    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp)) {
+    LazyRow(modifier = Modifier.moveTo(Key.DirectionUp, up), state = row, horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp)) {
         items(episodes, key = { "${it.season}:${it.episode}" }) { e ->
             EpisodeCard(app, title, e, library, onFocus, onPlay)
         }
@@ -393,7 +420,7 @@ private fun EpisodeDetails(title: TitleRef, e: EpisodeInfo, library: LibraryData
 
 /** A thin bar showing how far in: accent over a faint track. */
 @Composable
-private fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, square: Boolean = false) {
+internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, square: Boolean = false) {
     val shape = if (square) RoundedCornerShape(0.dp) else RoundedCornerShape(2.dp)
     Box(modifier.height(4.dp).background(Color.White.copy(alpha = 0.3f), shape)) {
         Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent, shape))
@@ -447,4 +474,24 @@ fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
     val last = regular.lastOrNull(::watched)
     val next = (if (last == null) regular.firstOrNull() else d.episodeAfter(last.season, last.episode)) ?: return null
     return Episode(next.season.toUInt(), next.episode.toUInt())
+}
+
+/** Sends one D-pad direction from anywhere inside to [target], when there is one. */
+private fun Modifier.moveTo(direction: Key, target: FocusRequester?): Modifier =
+    if (target == null) this else onPreviewKeyEvent { event ->
+        if (event.key != direction) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown) runCatching { target.requestFocus() }
+        true
+    }
+
+/** Scrolls only as far as needed to show the focused item, and not at all when it is already on screen. */
+private val OnlyWhenHidden = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val end = offset + size
+        return when {
+            offset >= 0f && end <= containerSize -> 0f
+            offset < 0f || size > containerSize -> offset
+            else -> end - containerSize
+        }
+    }
 }
