@@ -6,13 +6,15 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20for%20TV-7F52FF?logo=kotlin&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-kinema--core-000000?logo=rust)
 
-Website: [kinematv.yeshandev.com](https://kinematv.yeshandev.com)
-
 **A free, open-source Android TV and Google TV app for movies and series that
-plays through your own Real-Debrid or AllDebrid account.** Browse a catalog,
-pick a source, and watch in a built-in player made for the TV remote, with
-subtitles from the video or OpenSubtitles. No
-account with us, no ads, no tracking.
+plays through your own Real-Debrid or AllDebrid account.** It remembers the
+version you picked, never plays a guessed file, and turns on subtitles in your
+language. No account with us, no ads, no tracking.
+
+**[Download the APK](https://github.com/PasinduYeshan/kinema-tv/releases/latest)**
+· [Website](https://kinematv.yeshandev.com)
+· [Features](https://kinematv.yeshandev.com/features/)
+· [Roadmap](https://kinematv.yeshandev.com/roadmap/)
 
 > Based on **[Kinema](https://github.com/ThilinaTLM/kinema)** by
 > [ThilinaTLM](https://github.com/ThilinaTLM), a Rust desktop app for movies
@@ -23,68 +25,115 @@ account with us, no ads, no tracking.
 
 ## Contents
 
-- [Features](#features)
-- [Screenshots](#screenshots)
+- [What makes it different](#what-makes-it-different)
+- [Coming in the next release](#coming-in-the-next-release)
+- [Also in the app](#also-in-the-app)
+- [What it doesn't do](#what-it-doesnt-do)
 - [Install](#install)
 - [Getting started](#getting-started)
-- [Remote control](#remote-control)
 - [FAQ](#faq)
 - [Build from source](#build-from-source)
 - [How it works](#how-it-works)
-- [Roadmap](#roadmap)
 - [Contributing](#contributing)
 - [Credits and licence](#credits-and-licence)
 - [Disclaimer](#disclaimer)
 
-## Features
+## What makes it different
 
-- **Made for the TV remote.** Home, Shows, Movies, My library and Settings
-  tabs with a search button, in Compose for TV. Back always takes you up one
-  level, and asks before leaving the app.
-- **Catalog from Cinemeta or TMDB.** Popular rows and genre rows for movies
-  and series, series seasons and episodes, ratings and descriptions. TMDB is
-  optional and uses your own API token.
-- **Sources from Torrentio and Peerflix**, ranked by Kinema's rules, in
-  columns for quality, size and seeders. Labels show Dolby Vision and HDR10+,
-  audio, codec, source and languages, and filters narrow the list to one
-  quality. The release like the one you last played is listed first.
-- **Plays through your debrid account.** Real-Debrid and AllDebrid. Tokens
-  stay on the TV, encrypted with an Android Keystore key.
-- **Built-in player (Media3 / ExoPlayer).** OK pauses, Left and Right seek,
-  Back opens a title panel with *Resume*, *Play from beginning* and
-  *Next episode*. Or hand the stream to an external player such as VLC or
-  Kodi.
-- **Subtitles and audio.** Pick any built-in subtitle or audio track, with
-  readable names like *English · SDH* or *Japanese · 5.1*. Set your preferred
-  languages once: subtitles in them come on by themselves, and your choice
-  carries over to the next episode. Pick a soft shadow or a black box behind
-  the text, in three sizes. No subtitles in your language? Search
-  OpenSubtitles from the player.
-- **Continue watching.** Resume points, watched state and the next episode,
-  kept in a local library on the TV.
-- **Fast on cheap TVs.** Rows and searches are cached in memory, and the
-  release build runs at 8 to 20 ms per frame on a 32-bit TCL Google TV.
+- **Remembers the version you picked.** Watched episode one in 4K? Episode
+  two's sources open with the matching version from the same uploader at the
+  top, marked *Like the last episode you played*, so the picture and sound
+  stay the same all season.
+- **Plays the episode you chose, or tells you why not.** A season pack holds
+  many files. Kinema picks the one that matches your season and episode, and
+  if it can't be sure it asks you to try another source. It never falls back
+  to "the largest file".
+- **Subtitles on, in your language.** Set your languages once. Subtitles in
+  them come on by themselves, with readable names like *English · SDH*, and
+  your choice carries over to the next episode. No subtitles in your
+  language? Search OpenSubtitles from the player; Kinema sends the file's
+  hash, so subtitles made for that exact file can be found.
+- **Keys from your phone.** Scan a QR code on the TV, paste your keys on your
+  phone, and the TV checks each one and ticks it off on both screens.
+- **Smooth on the TV you already have.** 8 to 20 ms a frame for the release
+  build on a 32-bit TCL Google TV.
 
-## Screenshots
-
-| Home | Title page |
+| Sources, with the version you picked last time on top | Subtitles and audio while playing |
 | --- | --- |
-| ![Home tab with Continue watching and the library](docs/screenshots/home.jpg) | ![A series page with seasons and episodes](docs/screenshots/detail.jpg) |
-| **Sources, filtered by quality** | **Player controls, subtitles lifted above them** |
-| ![Sources for an episode in columns for quality, release, size and seeders, with Dolby Vision, HDR10+, audio and codec labels and quality filters at the top](docs/screenshots/sources.jpg) | ![Player controls with the seek bar, the captions button and Next episode, and a subtitle shown above them](docs/screenshots/controls.jpg) |
-| **Title panel (Back while playing)** | **Subtitles and audio while playing** |
-| ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) | ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) |
-| **Subtitles and audio settings** | **Search** |
-| ![Settings for subtitles on or off, preferred languages, audio language and subtitle style](docs/screenshots/subtitle-settings.jpg) | ![Search results for movies and shows](docs/screenshots/search.jpg) |
-| **Settings** | |
-| ![Settings with the debrid account connected](docs/screenshots/settings.jpg) | |
+| ![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg) | ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) |
+| **Keys from your phone** | **Title panel (Back while playing)** |
+| ![From your phone: a QR code beside a checklist with the debrid account Connected and TMDB and OpenSubtitles Not set](docs/screenshots/phone-setup.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
+
+## Coming in the next release
+
+Built and tested on a TV, not in a release yet. On the TV it played episodes
+2 to 6 of a show back to back.
+
+- **The next episode, automatically.** Thirty seconds before an episode ends,
+  a card shows the next one with a 10-second countdown. Then the next episode
+  starts in the same version you were watching, with no source list; if that
+  version isn't there, the source list opens. The countdown waits while the
+  video is paused, *Watch credits* keeps you on the credits, and
+  Settings → Playback turns it off.
+- **Up next and Finished screens.** Stay for the credits and an *Up next*
+  screen shows the next episode's story. After a film or the last episode, a
+  *Finished* screen marks it watched, with *Watch again*.
+- **Where you are, on every poster.** A progress bar, the episode (S2 E4) and
+  the time left (19 min left) on Home and in every row.
+- **Watchlist.** A *Watchlist* button on every title, a Watchlist row on Home,
+  and a Watchlist tab with All, Shows and Movies filters. Each show says
+  *Next: S4 E6*, and one with an episode out in the last 14 days gets a
+  *New episode* badge.
+- **Continue, not start over.** After an episode, the show's page offers
+  *Continue S01E02*.
+
+| The next episode, counting down | Up next, after the credits |
+| --- | --- |
+| ![End credits with a card in the corner: Next episode in 5 seconds, S1 E7, The Eye, a countdown ring, Play now and Watch credits](docs/screenshots/up-next-card.jpg) | ![Up next screen after S1 E1: a still from S1 E2, Adrift, its overview, Play S1 E2 and Back to the show](docs/screenshots/up-next-screen.jpg) |
+| **Progress on every poster** | **Watchlist** |
+| ![Continue watching on Home: posters with S2 E4 and S3 E1 badges, progress bars, and the time left under each name](docs/screenshots/continue-watching.jpg) | ![Watchlist tab with All, Shows and Movies filters and posters marked Next: S4 E6, S2 E4 · 19 min left, Not started and Watched](docs/screenshots/watchlist.jpg) |
+
+## Also in the app
+
+- **Catalog from Cinemeta or TMDB**: popular and genre rows, seasons and
+  episodes, ratings, and search. TMDB is optional and uses your own token.
+- **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
+  Dolby Vision, HDR10+, audio, codec and language labels, and 4K, 1080p and
+  720p filters.
+- **A player for the remote** (Media3): OK pauses, Left and Right seek 10
+  seconds, Back opens the title panel. Media keys work too. All the keys are
+  on the [website](https://kinematv.yeshandev.com/features/#player).
+- **Subtitle style**: a soft shadow or a black box, in three sizes, lifted
+  above the player controls.
+- **External player**: hand a stream to VLC or Kodi for formats your TV can't
+  play.
+- **Continue watching**, with resume points and the next episode, kept on
+  the TV.
+- **Your tokens stay on the TV**, encrypted with an Android Keystore key.
+
+## What it doesn't do
+
+- **No debrid account, no playback.** It does not stream torrents on the TV;
+  every stream goes through Real-Debrid or AllDebrid.
+- **No Play Store.** You sideload the APK (see [Install](#install)).
+- **No sync.** Your library and tokens stay on one TV and are not backed up.
+- **No touch UI.** It may install on a phone, but it is built for the remote.
+- **No DTS or TrueHD in the built-in player** on TVs that can't decode them.
+  Use an external player such as VLC or Kodi for those.
+
+Early release (0.3). Most testing is on one TCL Google TV, so reports from
+other models help.
 
 ## Install
 
-Kinema for Android TV is not on the Play Store. Install the APK from
+Install the APK from
 [GitHub Releases](https://github.com/PasinduYeshan/kinema-tv/releases/latest).
 It runs on Android TV and Google TV 7.0 (API 24) or later, on ARM (32 and
 64-bit) and x86_64.
+
+**Without a computer:** install the free *Downloader* app on the TV, allow
+it to install unknown apps, and enter this address in it:
+`github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk`
 
 **With a computer (adb):**
 
@@ -97,79 +146,45 @@ It runs on Android TV and Google TV 7.0 (API 24) or later, on ARM (32 and
    adb install -r kinema-tv.apk
    ```
 
-**Without a computer:** install the free *Downloader* app on the TV, allow
-it to install unknown apps, and enter this address in it:
-`github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk`
-
 To update, install the newer APK over the old one. Your library and tokens
 are kept.
 
 ## Getting started
 
-1. Open **Settings → Debrid account**, choose Real-Debrid or AllDebrid, and
-   add your API token:
+1. Open **Settings → From your phone** and scan the QR code. On the page it
+   opens, paste your Real-Debrid or AllDebrid token from
    [real-debrid.com/apitoken](https://real-debrid.com/apitoken) or
-   [alldebrid.com/apikeys](https://alldebrid.com/apikeys).
-   Kinema checks the token and shows *Connected*.
-2. Optional: in **Settings → Catalog**, switch to TMDB and add a TMDB API Read
-   Access Token from
-   [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api).
-3. Optional: in **Settings → Subtitles and audio**, choose your subtitle and
-   audio languages. To search for subtitles online, add a free
-   [OpenSubtitles](https://www.opensubtitles.com) API key (create one under
-   *API consumers* in your OpenSubtitles profile), and sign in if you
-   download more than a few files a day.
+   [alldebrid.com/apikeys](https://alldebrid.com/apikeys). The TV checks it
+   and shows *Connected*. The page runs on the TV itself, only while that
+   screen is open, at an address that changes each time; use it on your home
+   network. You can also type keys with the remote in **Settings → Debrid
+   account**.
+2. Optional: add a TMDB API Read Access Token from
+   [themoviedb.org/settings/api](https://www.themoviedb.org/settings/api) and
+   switch **Settings → Catalog** to TMDB.
+3. Optional: in **Settings → Subtitles and audio**, choose your languages. To
+   search for subtitles online, add a free
+   [OpenSubtitles](https://www.opensubtitles.com) API key (under *API
+   consumers* in your OpenSubtitles profile), and sign in if you download
+   more than a few files a day.
 4. Pick a title, choose a source, and play.
-
-Typing a long token with a remote is slow. Open **Settings → From your
-phone** instead: it lists the keys Kinema uses and which are set. Scan the
-QR code with your phone, paste your keys into the page it opens, and the TV
-checks each one and shows the result on both screens. The page runs on the TV itself, only while that screen is
-open, at an address that changes each time; use it on your home network.
-
-## Remote control
-
-| Where | Key | Does |
-| --- | --- | --- |
-| Anywhere in a tab | Back | Goes to the top bar |
-| Top bar | Back | Asks before leaving Kinema |
-| Player, playing | OK | Pauses and shows the controls |
-| Player, playing | Left / Right | Seeks 10 seconds |
-| Player, controls shown | Up or Back | Hides the controls |
-| Player controls | Captions button | Subtitles and audio tracks, and online search |
-| Player, playing | Back | Pauses and opens the title panel |
-| Title panel | Back | Leaves the player (your place is saved) |
-
-Media keys (play, pause, fast forward, rewind) work too.
 
 ## FAQ
 
-**Do I need a debrid account?** Yes. Kinema plays only through Real-Debrid
-or AllDebrid; it does not stream torrents on the TV.
-
-**Is it on the Play Store?** No. Sideload the APK from Releases (see
-[Install](#install)).
-
-**A source says "try another stream".** Kinema never guesses which file in a
-torrent to play. When it cannot tell, it stops instead of playing the wrong
-episode. Pick another source.
-
-**Some files play without sound.** The built-in player uses the TV's own
-decoders. If your TV cannot decode DTS or TrueHD audio, choose another source
-or turn on *External player* in Settings and use VLC or Kodi.
+**A source says "try another stream".** Kinema couldn't tell which file in
+that source is your episode, so it stopped instead of playing the wrong one.
+Pick another source.
 
 **How do I turn subtitles on or off?** They are on by default, in your
 preferred languages (English unless you change it), when the video has them.
 While playing, press OK, then choose the captions button to pick another track
-or *Off*. Subtitles in the video are listed first; *Find more online* searches
-OpenSubtitles for the episode or movie. To keep them off, choose *Off* under
-Subtitles in Settings → Subtitles and audio.
+or *Off*. To keep them off, choose *Off* under Subtitles in
+Settings → Subtitles and audio.
 
 **Is it the same as Stremio?** No. It uses some of the same public addons
 (Cinemeta, Torrentio) but is a separate app with its own library and player.
 
-**Does it work on a phone?** It is built for TV screens and the remote. It
-may install on a phone, but it is not designed for touch.
+More answers are on the [website](https://kinematv.yeshandev.com/#faq-title).
 
 ## Build from source
 
@@ -241,13 +256,9 @@ One deliberate difference: Kinema rejects a whole catalog page when one row is
 invalid. Here a bad catalog row is skipped instead, so one odd title can't
 blank Home. Indexer rows and debrid file data are still strict.
 
-## Roadmap
-
-- DTS and TrueHD audio in the built-in player.
-- Subtitle timing settings.
-
-Ideas and bug reports are welcome in
-[Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
+What's planned after the next release is on the
+[roadmap](https://kinematv.yeshandev.com/roadmap/). Ideas and bug reports are
+welcome in [Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
 
 ## Contributing
 
