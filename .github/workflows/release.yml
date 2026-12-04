@@ -72,8 +72,8 @@ jobs:
           apk="dist/kinema-tv-${{ steps.version.outputs.version }}.apk"
           certs="$("$apksigner" verify --print-certs "$apk")"
           echo "$certs"
-          # Every signer line (newer apksigner versions name them by SDK range) must carry the release certificate.
-          got="$(sed -n 's/^Signer.* certificate SHA-256 digest: //p' <<<"$certs" | sort -u)"
+          # Every signer line ("Signer #1", "V2 Signer" or by SDK range, depending on the apksigner version) must carry the release certificate.
+          got="$(sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' <<<"$certs" | sort -u)"
           if [[ "$got" != "$RELEASE_CERT_SHA256" ]]; then
             echo "::error::APK is not signed with the release certificate only"
             exit 1

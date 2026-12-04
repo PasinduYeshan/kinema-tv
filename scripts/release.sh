@@ -44,7 +44,7 @@ if [[ -n "$apksigner" ]]; then
     echo "$certs" >&2
     exit 1
   fi
-  grep -E "^Signer.* certificate (DN|SHA-256)" <<<"$certs" || true
+  grep -E "Signer.* certificate (DN|SHA-256)" <<<"$certs" || true
 fi
 (cd "$root/dist" && shasum -a 256 "$(basename "$out")" > "$(basename "$out").sha256")
 echo "$out"
