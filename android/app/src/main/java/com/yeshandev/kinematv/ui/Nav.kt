@@ -25,6 +25,9 @@ object Handoff {
     fun play(key: String): PlayRequest? = plays[key]
     fun dropPlay(key: String) { plays.remove(key) }
 
+    /** The sources page to start on its own: the next-episode countdown went to it. Read once. */
+    @Volatile var autoPlay: String? = null
+
     /** The audio and subtitle tracks of the episode just left for the next one, by title ID. */
     @Volatile var carriedTracks: Pair<String, List<uniffi.kinema_tv_core.Track>>? = null
 }

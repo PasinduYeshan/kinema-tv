@@ -19,6 +19,8 @@ data class Prefs(
     val debrid: DebridService = DebridService.RealDebrid,
     /** Open sources in an external player app instead of the built-in one. */
     val externalPlayer: Boolean = false,
+    /** Count down to the next episode when the credits start, then play it. */
+    val autoplayNext: Boolean = true,
     /** ISO 639-1 codes, most wanted first; never empty. Used for subtitles and their search. */
     val subtitleLanguages: List<String> = listOf("en"),
     /** Turn on subtitles in the first available listed language when playback starts. */
@@ -46,6 +48,7 @@ class Settings(context: Context) {
             indexer = Indexer.entries.find { it.name == prefs.getString("indexer", null) } ?: defaults.indexer,
             debrid = DebridService.entries.find { it.name == prefs.getString("debrid", null) } ?: defaults.debrid,
             externalPlayer = prefs.getBoolean("external_player", defaults.externalPlayer),
+            autoplayNext = prefs.getBoolean("autoplay_next", defaults.autoplayNext),
             subtitleLanguages = prefs.getString("subtitle_languages", null)
                 ?.split(',')?.filter { it.isNotBlank() }?.ifEmpty { null } ?: defaults.subtitleLanguages,
             autoSubtitles = prefs.getBoolean("subtitles_on", defaults.autoSubtitles),
@@ -62,6 +65,7 @@ class Settings(context: Context) {
             .putString("indexer", next.indexer.name)
             .putString("debrid", next.debrid.name)
             .putBoolean("external_player", next.externalPlayer)
+            .putBoolean("autoplay_next", next.autoplayNext)
             .putString("subtitle_languages", next.subtitleLanguages.joinToString(","))
             .putBoolean("subtitles_on", next.autoSubtitles)
             .putString("audio_language", next.audioLanguage)

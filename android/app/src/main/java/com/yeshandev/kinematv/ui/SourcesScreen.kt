@@ -74,7 +74,7 @@ private fun filterOf(label: String?): String = label?.takeIf { it in FILTERS } ?
 
 /** Sources: pick one stream to play. */
 @Composable
-fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> Unit, onSettings: () -> Unit) {
+fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> Unit, onSettings: () -> Unit, autoPlay: Boolean = false) {
     val context = LocalContext.current
     val prefs by app.settings.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -154,6 +154,17 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
             } finally {
                 preparing = null
             }
+        }
+    }
+
+    // From the next-episode countdown: start the release like the last one played, when
+    // there is one. Without one the list stays up to pick from.
+    var autoStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(liked) {
+        val like = liked
+        if (autoPlay && like != null && !autoStarted) {
+            autoStarted = true
+            play(like)
         }
     }
 

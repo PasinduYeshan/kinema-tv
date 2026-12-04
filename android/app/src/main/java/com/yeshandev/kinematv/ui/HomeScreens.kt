@@ -37,7 +37,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.tv.material3.FilterChip
 import com.yeshandev.kinematv.KinemaApp
+import com.yeshandev.kinematv.data.LibraryData
+import com.yeshandev.kinematv.data.episodeLabel
+import com.yeshandev.kinematv.data.lastPlayed
+import com.yeshandev.kinematv.data.releasedRecently
+import com.yeshandev.kinematv.data.resumePoint
+import com.yeshandev.kinematv.data.timeLeft
+import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.TitleRef
@@ -57,9 +67,9 @@ fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListStat
         modifier = Modifier.fillMaxSize(),
     ) {
         if (continuing.isNotEmpty()) {
-            item(key = "continue") { Shelf("Continue watching", continuing, open, progress = { resumeFraction(app, it) }) }
+            item(key = "continue") { Shelf("Continue watching", continuing, open, info = { resumeInfo(library, it) }) }
         }
-        if (saved.isNotEmpty()) item(key = "library") { Shelf("Your library", saved, open) }
+        if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }) }
         item(key = "series") { CatalogShelf(app, "Popular shows", Kind.Series, null, open) }
         item(key = "movies") { CatalogShelf(app, "Popular movies", Kind.Movie, null, open) }
         item(key = "credit") { CatalogCredit(app) }
@@ -102,6 +112,7 @@ private fun CatalogShelf(
     onLoaded: (List<TitleRef>) -> Unit = {},
 ) {
     val prefs by app.settings.state.collectAsState()
+    val library by app.library.state.collectAsState()
     var items by remember(prefs.providers) { mutableStateOf(app.catalog.cachedRow(kind, genre)) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -116,7 +127,7 @@ private fun CatalogShelf(
     }
     val list = remember(items, exclude) { items?.filter { it.id !in exclude } }
     when {
-        list != null -> if (list.isNotEmpty()) Shelf(title, list, open)
+        list != null -> if (list.isNotEmpty()) Shelf(title, list, open, info = { resumeInfo(library, it) })
         error != null -> Column(Modifier.padding(horizontal = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text)
             Text("Couldn't load: $error", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -142,14 +153,43 @@ private fun CatalogCredit(app: KinemaApp) {
     )
 }
 
-/** Position of the most recent unfinished playback of a title, 0..1. */
-fun resumeFraction(app: KinemaApp, title: TitleRef): Float? {
-    val p = app.library.state.value.progress
-        .filterKeys { it == title.id || it.startsWith("${title.id}:") }
-        .values.filter { !it.watched && it.positionMs > 0 }
-        .maxByOrNull { it.updatedAt } ?: return null
-    val duration = p.durationMs ?: return null
-    return p.positionMs.toFloat() / duration
+/** A bar for how far, the episode, and the time left, for a title with an unfinished playback. */
+fun resumeInfo(library: LibraryData, title: TitleRef): PosterInfo {
+    val r = library.resumePoint(title.id) ?: return PosterInfo()
+    return PosterInfo(progress = r.fraction, badge = r.episodeLabel, caption = r.leftMs?.let(::timeLeft))
+}
+
+/**
+ * Where a saved title stands, for the Watchlist tab: the unfinished episode and
+ * time left, else the next episode (marked when it came out in the last two
+ * weeks), else Watched or Not started. [detail] is null until it loads.
+ */
+fun watchlistInfo(library: LibraryData, title: TitleRef, detail: TitleDetail?, nowMs: Long): PosterInfo {
+    val resume = library.resumePoint(title.id)
+    val last = library.lastPlayed(title.id)
+    if (title.kind == Kind.Movie) {
+        return when {
+            resume != null -> PosterInfo(progress = resume.fraction, caption = resume.leftMs?.let(::timeLeft))
+            last?.watched == true -> PosterInfo(caption = "Watched")
+            else -> PosterInfo(caption = "Not started")
+        }
+    }
+    if (last == null) return PosterInfo(caption = "Not started")
+    val at = detail?.let { continuePoint(it, library) }
+    if (resume != null && (at == null || (at.season.toInt() == resume.season && at.episode.toInt() == resume.episode))) {
+        val left = resume.leftMs?.let(::timeLeft)
+        return PosterInfo(progress = resume.fraction, caption = listOfNotNull(resume.episodeLabel, left).joinToString(" · "))
+    }
+    if (at != null) {
+        val released = detail?.episodes?.firstOrNull { it.season == at.season.toInt() && it.episode == at.episode.toInt() }?.released
+        val fresh = releasedRecently(released, nowMs)
+        return PosterInfo(
+            badge = if (fresh) "New episode" else null,
+            highlight = fresh,
+            caption = "Next: ${episodeLabel(at.season.toInt(), at.episode.toInt())}",
+        )
+    }
+    return PosterInfo(caption = if (detail != null) "Watched" else last.episodeLabel?.let { "Last: $it" })
 }
 
 /** Search: type a title, see movies and series. */
@@ -239,23 +279,57 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
     }
 }
 
-/** Library: titles the user saved. */
+/** Watchlist: titles the user saved, with where each one stands. */
 @Composable
 fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit, listState: LazyListState) {
     val library by app.library.state.collectAsState()
-    val movies = library.titles.map { it.title }.filter { it.kind == Kind.Movie }
-    val series = library.titles.map { it.title }.filter { it.kind == Kind.Series }
-    if (movies.isEmpty() && series.isEmpty()) {
+    val saved = library.titles.map { it.title }
+    if (saved.isEmpty()) {
         Message(
-            "Your library is empty",
-            "Open a title and choose Add to library to keep it here.",
+            "Your watchlist is empty",
+            "Open a title and press Watchlist to keep it here.",
             action = "Browse titles",
             onAction = onBrowse,
         )
         return
     }
-    LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        if (series.isNotEmpty()) item { Shelf("Shows", series, open, progress = { resumeFraction(app, it) }) }
-        if (movies.isNotEmpty()) item { Shelf("Movies", movies, open, progress = { resumeFraction(app, it) }) }
+    var filter by rememberSaveable { mutableStateOf<Kind?>(null) }
+    // Show details give the next episode and its release date; usually cached.
+    val details = remember { mutableStateMapOf<String, TitleDetail>() }
+    val seriesIds = saved.filter { it.kind == Kind.Series }.map { it.id }
+    LaunchedEffect(seriesIds) {
+        for (t in saved) {
+            if (t.kind != Kind.Series || t.id in details) continue
+            runCatching { app.catalog.detail(t) }.getOrNull()?.let { details[t.id] = it }
+        }
+    }
+    val now = remember { System.currentTimeMillis() }
+    val shown = saved.filter { filter == null || it.kind == filter }
+    LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        item(key = "filters") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 48.dp)) {
+                listOf(null to "All", Kind.Series to "Shows", Kind.Movie to "Movies").forEach { (kind, label) ->
+                    val count = saved.count { kind == null || it.kind == kind }
+                    FilterChip(selected = filter == kind, onClick = { filter = kind }, colors = chipColors()) { Text("$label · $count") }
+                }
+            }
+        }
+        if (shown.isEmpty()) {
+            item(key = "none") {
+                Text(
+                    if (filter == Kind.Movie) "No movies in your watchlist yet." else "No shows in your watchlist yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                    modifier = Modifier.padding(horizontal = 48.dp),
+                )
+            }
+        }
+        items(shown.chunked(WATCHLIST_COLUMNS), key = { row -> row.first().id }) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 48.dp)) {
+                row.forEach { t -> PosterCard(t, onClick = { open(t) }, info = watchlistInfo(library, t, details[t.id], now)) }
+            }
+        }
     }
 }
+
+private const val WATCHLIST_COLUMNS = 6
