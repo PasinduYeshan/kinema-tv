@@ -166,6 +166,8 @@ are kept.
    more than a few files a day.
 4. Pick a title, choose a source, and play.
 
+What each setting does is in the [guide](https://kinematv.yeshandev.com/guide/).
+
 ## FAQ
 
 **A source says "try another stream".** Kinema couldn't tell which file in
@@ -221,6 +223,9 @@ Tests:
 
 Signed releases are built with `scripts/release.sh`, which reads the release
 key from the `KINEMA_TV_KEYSTORE*` environment variables.
+
+Conventions for the code, UI, privacy, GIFs and releases are in
+[docs/development.md](docs/development.md).
 
 ## How it works
 
