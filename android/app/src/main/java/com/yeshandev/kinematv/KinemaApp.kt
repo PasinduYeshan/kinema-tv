@@ -13,6 +13,7 @@ import com.yeshandev.kinematv.data.Playback
 import com.yeshandev.kinematv.data.SecretStore
 import com.yeshandev.kinematv.data.Secret
 import com.yeshandev.kinematv.data.Settings
+import com.yeshandev.kinematv.data.WatchNext
 import com.yeshandev.kinematv.providers.OpenSubtitles
 
 /** Holds the app's single instances; there is no DI framework. */
@@ -23,6 +24,7 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
     lateinit var catalog: Catalog
     lateinit var playback: Playback
     lateinit var openSubtitles: OpenSubtitles
+    lateinit var watchNext: WatchNext
 
     override fun onCreate() {
         super.onCreate()
@@ -39,6 +41,7 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
                 if (user != null && password != null) user to password else null
             },
         )
+        watchNext = WatchNext(this, library).also { it.start() }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

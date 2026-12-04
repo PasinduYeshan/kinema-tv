@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +80,15 @@ fun KinemaRoot(app: KinemaApp) {
     val tabState = rememberSaveableStateHolder()
     val openTitle: (TitleRef) -> Unit = { nav.navigate(Routes.detail(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
+
+    // Opened from a Continue watching card: show its sources over Home, whatever was open.
+    val launch by Handoff.launch.collectAsState()
+    LaunchedEffect(launch) {
+        val target = launch ?: return@LaunchedEffect
+        Handoff.launch.value = null
+        nav.popBackStack(Routes.HOME, inclusive = false)
+        openSources(target)
+    }
 
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {

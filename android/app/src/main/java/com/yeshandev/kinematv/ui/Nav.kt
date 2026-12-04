@@ -4,6 +4,7 @@ import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
 import com.yeshandev.kinematv.model.TitleRef
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Objects handed between screens by key, so routes carry only short IDs and
@@ -26,6 +27,9 @@ object Handoff {
     fun dropPlay(key: String) { plays.remove(key) }
 
     /** The audio and subtitle tracks of the episode just left for the next one, by title ID. */
+    /** A movie or episode to open from outside the app (a home-screen card), taken once. */
+    val launch = MutableStateFlow<PlayTarget?>(null)
+
     @Volatile var carriedTracks: Pair<String, List<uniffi.kinema_tv_core.Track>>? = null
 }
 
