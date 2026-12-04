@@ -75,6 +75,18 @@ data class TitleDetail(
 ) {
     val seasons: List<Int> get() = episodes.map { it.season }.distinct().sorted()
     fun episodesIn(season: Int) = episodes.filter { it.season == season }.sortedBy { it.episode }
+
+    /**
+     * The regular episode listed after this one, from the real list, so seasons
+     * numbered other than 1..N (absolute numbering, gaps) still work. Specials
+     * (season 0) have none.
+     */
+    fun episodeAfter(season: Int, episode: Int): EpisodeInfo? {
+        if (season <= 0) return null
+        return episodes.filter { it.season > 0 }
+            .sortedWith(compareBy({ it.season }, { it.episode }))
+            .firstOrNull { it.season > season || (it.season == season && it.episode > episode) }
+    }
 }
 
 /** One catalog row on Home. */

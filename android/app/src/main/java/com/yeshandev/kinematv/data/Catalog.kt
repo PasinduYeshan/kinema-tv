@@ -7,6 +7,7 @@ import com.yeshandev.kinematv.model.TitleRef
 import com.yeshandev.kinematv.providers.Cinemeta
 import com.yeshandev.kinematv.providers.MetadataSource
 import com.yeshandev.kinematv.providers.Tmdb
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.ConcurrentHashMap
@@ -86,6 +87,8 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
             try {
                 base = p.detail(base?.ref ?: ref) ?: continue
                 break
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (firstError == null) firstError = e
             }
@@ -93,7 +96,8 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
         var merged = base ?: throw (firstError ?: ProviderException.Service(primaryName, "this title wasn't found"))
         for (p in providers) {
             if (p.name in merged.sources) continue
-            val extra = try { p.detail(merged.ref) } catch (e: Exception) { null } ?: continue
+            // A cancelled load must not be cached as a title without its other sources.
+            val extra = try { p.detail(merged.ref) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: continue
             if (extra.ref.imdbId != null && merged.ref.imdbId != null && extra.ref.imdbId != merged.ref.imdbId) continue
             merged = merged.copy(
                 ref = merged.ref.copy(

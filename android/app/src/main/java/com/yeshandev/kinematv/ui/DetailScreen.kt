@@ -69,6 +69,8 @@ fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, on
         error = null
         try {
             detail = app.catalog.detail(ref)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             error = e.message ?: "Couldn't load this title."
         }
@@ -205,7 +207,16 @@ fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
             ?.takeIf { !it.watched && it.positionMs > 0 }
             ?.let { Checkpoint(e.season.toUInt(), e.episode.toUInt(), it.updatedAt) }
     }
-    return continueEpisode(marks, checkpoints, counts)
+    val point = continueEpisode(marks, checkpoints, counts) ?: return null
+    // kinema-core counts episodes as 1..N per season. When a season is numbered otherwise
+    // (absolute numbering, gaps), it can name one that doesn't exist: continue from the
+    // real list instead, after the latest watched episode.
+    if (d.episodes.any { it.season == point.season.toInt() && it.episode == point.episode.toInt() }) return point
+    fun watched(e: EpisodeInfo) = library.progress[progressKey(title.id, e.season, e.episode)]?.watched == true
+    val regular = d.episodes.filter { it.season > 0 }.sortedWith(compareBy({ it.season }, { it.episode }))
+    val last = regular.lastOrNull(::watched)
+    val next = (if (last == null) regular.firstOrNull() else d.episodeAfter(last.season, last.episode)) ?: return null
+    return Episode(next.season.toUInt(), next.episode.toUInt())
 }
 
 @Composable

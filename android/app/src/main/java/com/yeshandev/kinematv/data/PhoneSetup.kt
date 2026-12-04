@@ -10,8 +10,12 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
+import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** The kinds of key Kinema uses, as the TV checklist and the phone page show them. */
 enum class KeyGroup(val title: String, val required: Boolean, val purpose: String) {
@@ -46,7 +50,9 @@ class PhoneSetupServer(
     private val onSave: (PhoneSubmission) -> List<KeyStatus>,
 ) {
     private var socket: ServerSocket? = null
-    private val pool = Executors.newFixedThreadPool(2)
+    // Two workers and a short queue: a busy page turns extra connections away
+    // instead of holding them open without limit.
+    private val pool = ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(8))
     val code: String = randomCode()
 
     val port: Int get() = socket?.localPort ?: -1
@@ -59,7 +65,15 @@ class PhoneSetupServer(
         Thread({
             while (!server.isClosed) {
                 val client = try { server.accept() } catch (e: Exception) { break }
-                pool.execute { client.use { handle(it) } }
+                try {
+                    pool.execute {
+                        // An idle or broken connection (browsers open spare ones) must
+                        // never escape this thread: an uncaught exception ends the app.
+                        try { client.use { handle(it) } } catch (e: Exception) { }
+                    }
+                } catch (e: RejectedExecutionException) {
+                    runCatching { client.close() }
+                }
             }
         }, "phone-setup").apply { isDaemon = true }.start()
         return this
@@ -75,25 +89,34 @@ class PhoneSetupServer(
 
     private fun handle(client: Socket) {
         client.soTimeout = 10_000
+        // The whole request must arrive within this, however slowly it trickles in.
+        val deadline = System.nanoTime() + REQUEST_DEADLINE_NS
         val input = BufferedInputStream(client.getInputStream())
         val out = client.getOutputStream()
-        val requestLine = readLine(input) ?: return
+        val requestLine = readLine(input, deadline) ?: return
         val parts = requestLine.split(' ')
         if (parts.size < 2) return respond(out, 400, "text/plain", "Bad request")
         val (method, path) = parts[0] to parts[1].substringBefore('?')
         var length = 0
+        var headers = 0
         while (true) {
-            val header = readLine(input) ?: return
+            val header = readLine(input, deadline) ?: return
             if (header.isEmpty()) break
+            if (++headers > MAX_HEADERS) return respond(out, 400, "text/plain", "Bad request")
             val name = header.substringBefore(':').trim().lowercase()
             if (name == "content-length") length = header.substringAfter(':').trim().toIntOrNull() ?: 0
         }
-        if (path != "/$code") return respond(out, 404, "text/plain", "Not found")
+        if (!sameCode(path)) return respond(out, 404, "text/plain", "Not found")
         when (method) {
             "GET" -> respond(out, 200, HTML, PhonePage.form(statuses(), service()))
             "POST" -> {
                 if (length !in 0..MAX_BODY) return respond(out, 413, "text/plain", "Too large")
-                val submission = submission(parseForm(readBytes(input, length).decodeToString()))
+                val form = try {
+                    parseForm(readBytes(input, length, deadline).decodeToString())
+                } catch (e: IllegalArgumentException) {
+                    return respond(out, 400, "text/plain", "Bad request")
+                }
+                val submission = submission(form)
                 if (submission.keys.isEmpty() && submission.service == service()) {
                     respond(out, 200, HTML, PhonePage.form(statuses(), service(), notice = "Paste a key first, then tap Save to TV."))
                 } else {
@@ -104,8 +127,17 @@ class PhoneSetupServer(
         }
     }
 
+    /** Compares the path with the one-time path in constant time. */
+    private fun sameCode(path: String): Boolean =
+        MessageDigest.isEqual(path.encodeToByteArray(), "/$code".encodeToByteArray())
+
     companion object {
         private const val MAX_BODY = 64 * 1024
+        private const val MAX_HEADERS = 100
+        private const val REQUEST_DEADLINE_NS = 15_000_000_000L
+        /** Only this page's own inline style and script; forms post only back to it. */
+        private const val CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; " +
+            "img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
         private const val HTML = "text/html; charset=utf-8"
 
         /** Form fields to keys. The one debrid field belongs to the service picked with it. */
@@ -146,9 +178,10 @@ class PhoneSetupServer(
             null
         }
 
-        private fun readLine(input: InputStream): String? {
+        private fun readLine(input: InputStream, deadline: Long): String? {
             val line = ByteArrayOutputStream()
             while (true) {
+                if (System.nanoTime() > deadline) return null
                 val b = input.read()
                 if (b == -1) return if (line.size() == 0) null else line.toString(Charsets.UTF_8.name())
                 if (b == '\n'.code) return line.toString(Charsets.UTF_8.name()).trimEnd('\r')
@@ -157,10 +190,10 @@ class PhoneSetupServer(
             }
         }
 
-        private fun readBytes(input: InputStream, length: Int): ByteArray {
+        private fun readBytes(input: InputStream, length: Int, deadline: Long): ByteArray {
             val bytes = ByteArray(length)
             var read = 0
-            while (read < length) {
+            while (read < length && System.nanoTime() <= deadline) {
                 val n = input.read(bytes, read, length - read)
                 if (n == -1) break
                 read += n
@@ -173,7 +206,8 @@ class PhoneSetupServer(
             val reason = mapOf(200 to "OK", 400 to "Bad Request", 404 to "Not Found", 405 to "Method Not Allowed", 413 to "Payload Too Large")[status]
             out.write(
                 ("HTTP/1.1 $status $reason\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\n" +
-                    "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n").encodeToByteArray(),
+                    "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n" +
+                    "Referrer-Policy: no-referrer\r\nContent-Security-Policy: $CSP\r\nConnection: close\r\n\r\n").encodeToByteArray(),
             )
             out.write(bytes)
             out.flush()

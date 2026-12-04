@@ -1,6 +1,8 @@
 package com.yeshandev.kinematv.data
 
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
@@ -81,6 +83,31 @@ class PhoneSetupServerTest {
     @Test fun pickingTheOtherServiceAloneIsSent() {
         post("service" to "RealDebrid")
         assertEquals(listOf(PhoneSubmission(DebridService.RealDebrid, emptyMap())), saved)
+    }
+
+    @Test fun pageIsServedWithAStrictContentPolicy() {
+        http.newCall(Request.Builder().url(url()).build()).execute().use {
+            assertEquals("nosniff", it.header("X-Content-Type-Options"))
+            assertEquals("no-referrer", it.header("Referrer-Policy"))
+            assertTrue(it.header("Content-Security-Policy").orEmpty().contains("default-src 'none'"))
+        }
+    }
+
+    @Test fun aBrokenFormIsRefusedAndTheServerKeepsWorking() {
+        val failures = mutableListOf<Throwable>()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> synchronized(failures) { failures += e } }
+        try {
+            val form = "debrid_key=%zz".toRequestBody("application/x-www-form-urlencoded".toMediaType())
+            http.newCall(Request.Builder().url(url()).post(form).build()).execute().use { assertEquals(400, it.code) }
+            // A connection that closes mid-request must not end a worker either.
+            java.net.Socket("127.0.0.1", server.port).use { it.getOutputStream().write("GET /".toByteArray()) }
+            http.newCall(Request.Builder().url(url()).build()).execute().use { assertEquals(200, it.code) }
+            assertTrue(saved.isEmpty())
+            assertTrue(failures.isEmpty())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previous)
+        }
     }
 
     @Test fun textFromTheTvIsEscaped() {

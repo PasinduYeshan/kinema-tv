@@ -58,7 +58,11 @@ class Library(dir: File) {
 
     private fun load(): LibraryData = try {
         json.decodeFromString(LibraryData.serializer(), file.readFully().decodeToString())
+    } catch (e: java.io.FileNotFoundException) {
+        LibraryData()
     } catch (e: Exception) {
+        // Unreadable: keep a copy before the next save replaces it, so nothing is lost for good.
+        runCatching { file.baseFile.copyTo(File(file.baseFile.path + ".unreadable"), overwrite = true) }
         LibraryData()
     }
 

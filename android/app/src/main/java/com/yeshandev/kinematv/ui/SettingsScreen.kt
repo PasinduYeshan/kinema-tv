@@ -484,6 +484,8 @@ private fun LoginCard(app: KinemaApp) {
                 else -> null
             }
             Check.Ok
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Check.Failed(e.message ?: "OpenSubtitles didn't accept it.")
         }
@@ -662,6 +664,8 @@ private fun AccountCard(
         result = try {
             check()
             Check.Ok
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Check.Failed(e.message ?: "The service didn't accept it.")
         }

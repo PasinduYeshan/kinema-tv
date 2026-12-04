@@ -74,6 +74,7 @@ class Tmdb(
 
     private fun results(body: JsonElement, kind: Kind): List<TitleRef> {
         val rows = body["results"].arr() ?: throw ProviderException.Malformed(name)
+        // Lists are keyed by ID, so a repeated row is dropped.
         return rows.take(20).mapNotNull { r ->
             val id = r["id"].long()?.takeIf { it > 0 } ?: return@mapNotNull null
             val title = (if (kind == Kind.Movie) r["title"] else r["name"]).text() ?: return@mapNotNull null
@@ -85,7 +86,7 @@ class Tmdb(
                 poster = image(r["poster_path"].str()),
                 year = date?.take(4),
             )
-        }
+        }.distinctBy { it.id }
     }
 
     /** IMDb ID to TMDB ID. More than one match is an error, never "take the first". */
