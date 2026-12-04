@@ -5,7 +5,7 @@
 
 use kinema_core::{
     catalog::ImdbId,
-    episode_continuity::{self, ReferenceRelease, ReleaseTraits, preselected_count, rank_order},
+    episode_continuity::{self, AudioFormat, Codec, ReferenceRelease, ReleaseTraits, preselected_count, rank_order},
     sources::{self, DebridKind, FileHint, FileSelection, PlaybackTarget, RemoteFile},
     watch_progress::{self, EpisodeMark, PlaybackObservation},
 };
@@ -128,7 +128,11 @@ pub struct ReleaseInfo {
     pub resolution: Option<String>,
     pub codec: Option<String>,
     pub audio: Option<String>,
-    pub hdr: bool,
+    /// Where the release came from: "WEB-DL", "BluRay", "Remux" and so on.
+    pub source: Option<String>,
+    /// HDR formats the name mentions, best first: "Dolby Vision", "HDR10+",
+    /// "HDR10", "HLG". Empty for SDR or when the name says nothing.
+    pub hdr: Vec<String>,
     pub languages: Vec<String>,
     pub tracker: Option<String>,
 }
@@ -140,9 +144,45 @@ pub fn release_info(name: String, file_name: Option<String>) -> ReleaseInfo {
     let traits = ReleaseTraits::parse(&name, file_name.as_deref());
     ReleaseInfo {
         resolution: traits.resolution.map(|r| r.label().to_owned()),
-        codec: tags.codec.map(str::to_owned),
-        audio: tags.audio,
-        hdr: !traits.hdr.is_empty(),
+        // The display tags read plain words; the release traits also read split
+        // spellings such as "H 265" or "AAC2 0", so they fill any gap.
+        codec: tags.codec.map(str::to_owned).or_else(|| {
+            traits.codec.map(|c| {
+                match c {
+                    Codec::H265 => "HEVC",
+                    Codec::H264 => "AVC",
+                    Codec::Av1 => "AV1",
+                    Codec::Vp9 => "VP9",
+                    Codec::Xvid => "XviD",
+                }
+                .to_owned()
+            })
+        }),
+        audio: tags.audio.or_else(|| {
+            traits.audio.map(|a| {
+                match a {
+                    AudioFormat::Aac => "AAC",
+                    AudioFormat::Dd => "DD",
+                    AudioFormat::Ddp => "DDP",
+                    AudioFormat::Dts => "DTS",
+                    AudioFormat::DtsHd => "DTS-HD",
+                    AudioFormat::TrueHd => "TrueHD",
+                    AudioFormat::Flac => "FLAC",
+                    AudioFormat::Opus => "Opus",
+                }
+                .to_owned()
+            })
+        }),
+        source: traits.source.map(|s| s.label().to_owned()),
+        hdr: [
+            (traits.hdr.dolby_vision, "Dolby Vision"),
+            (traits.hdr.hdr10_plus, "HDR10+"),
+            (traits.hdr.hdr10, "HDR10"),
+            (traits.hdr.hlg, "HLG"),
+        ]
+        .into_iter()
+        .filter_map(|(on, label)| on.then(|| label.to_owned()))
+        .collect(),
         languages: tags.languages,
         tracker: tags.tracker,
     }
@@ -333,6 +373,25 @@ pub fn prefetch_due(position_ms: i64, duration_ms: Option<i64>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_info_names_source_and_hdr_formats() {
+        let info = release_info(
+            "From.S02.2160p.MGMP.REGRADE.WEBRip.DDP5.1.DV.HDR10Plus.x265-Xan".into(),
+            None,
+        );
+        assert_eq!(info.source.as_deref(), Some("WEBRip"));
+        assert_eq!(info.hdr, ["Dolby Vision", "HDR10+"]);
+        let sdr = release_info("From.S02E01.2160p.WEB-DL.H265-GGEZ".into(), None);
+        assert_eq!(sdr.source.as_deref(), Some("WEB-DL"));
+        assert!(sdr.hdr.is_empty());
+        let spaced = release_info(
+            "FROM 2022 S02E01 Strangers in a Strange Land 2160p MGMP WEB-DL AAC2 0 H 265".into(),
+            None,
+        );
+        assert_eq!(spaced.codec.as_deref(), Some("HEVC"));
+        assert_eq!(spaced.audio.as_deref(), Some("AAC"));
+    }
 
     fn file(id: &str, path: &str) -> DebridFile {
         DebridFile {
