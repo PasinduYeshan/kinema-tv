@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.background
 import com.yeshandev.kinematv.data.SubtitleStyle
+import com.yeshandev.kinematv.data.SkipMode
 import com.yeshandev.kinematv.data.SubtitleSize
 import androidx.tv.material3.Surface
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -226,9 +227,24 @@ private fun PlaybackGroup(app: KinemaApp) {
         Header("Playback", null)
         SwitchRow(
             "Play the next episode",
-            "Near the end of an episode, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",
+            "When the credits start, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",
             prefs.autoplayNext,
         ) { on -> app.settings.update { it.copy(autoplayNext = on) } }
+        Column(
+            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Skip intros and recaps", style = MaterialTheme.typography.titleSmall, color = Palette.text)
+                Text(
+                    "Times come from IntroDB, a shared list kept by viewers, and also tell Kinema when the credits start. " +
+                        "Kinema sends it the IMDb ID, season and episode you play. Off stops this.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.muted,
+                )
+            }
+            Choice(SkipMode.entries, prefs.skipMode, { it.label }) { mode -> app.settings.update { it.copy(skipMode = mode) } }
+        }
         SwitchRow(
             "External player",
             "Open sources in another app, such as VLC, for formats this TV can't play. That app receives the debrid link, and progress isn't tracked.",

@@ -13,6 +13,7 @@ import com.yeshandev.kinematv.data.Playback
 import com.yeshandev.kinematv.data.SecretStore
 import com.yeshandev.kinematv.data.Secret
 import com.yeshandev.kinematv.data.Settings
+import com.yeshandev.kinematv.providers.IntroDb
 import com.yeshandev.kinematv.providers.OpenSubtitles
 
 /** Holds the app's single instances; there is no DI framework. */
@@ -23,6 +24,7 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
     lateinit var catalog: Catalog
     lateinit var playback: Playback
     lateinit var openSubtitles: OpenSubtitles
+    val introDb = IntroDb()
 
     override fun onCreate() {
         super.onCreate()
