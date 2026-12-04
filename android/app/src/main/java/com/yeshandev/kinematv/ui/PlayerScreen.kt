@@ -1,5 +1,15 @@
 package com.yeshandev.kinematv.ui
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.yeshandev.kinematv.data.episodeLabel
+import com.yeshandev.kinematv.model.EpisodeInfo
 import android.graphics.Typeface
 import android.net.Uri
 import android.view.SurfaceView
@@ -118,10 +128,13 @@ import uniffi.kinema_tv_core.neighbours
 import uniffi.kinema_tv_core.qualifiesWatched
 
 /** What is drawn over the video. */
-private enum class Overlay { None, Controls, Info, Tracks, Search }
+private enum class Overlay { None, Controls, Info, Tracks, Search, UpNext }
 
 private const val SEEK_STEP_MS = 10_000L
 private const val CONTROLS_TIMEOUT_MS = 5_000L
+/** The next-episode card shows this long before the end, and counts down from [UP_NEXT_SECONDS]. */
+private const val UP_NEXT_BEFORE_END_MS = 30_000L
+private const val UP_NEXT_SECONDS = 10
 /** Downloaded subtitle files, under the app cache; cleared when the player closes. */
 private const val SUBTITLE_DIR = "subtitles"
 
@@ -133,7 +146,7 @@ private const val SUBTITLE_DIR = "subtitles"
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNext: (PlayTarget) -> Unit) {
+fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNext: (PlayTarget, Boolean) -> Unit) {
     val context = LocalContext.current
     val target = request.target
     var error by remember { mutableStateOf<String?>(null) }
@@ -146,6 +159,9 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var overlay by remember { mutableStateOf(Overlay.None) }
+    // The next-episode card: seconds left before it plays, and whether it was turned away.
+    var upNextLeft by remember { mutableIntStateOf(UP_NEXT_SECONDS) }
+    var upNextDismissed by remember { mutableStateOf(false) }
     // Bumped on every key press, so the controls stay up while you use them.
     var interaction by remember { mutableIntStateOf(0) }
     var subtitles by remember { mutableStateOf<SubtitleView?>(null) }
@@ -169,6 +185,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     val actionFocus = remember { FocusRequester() }
     val tracksFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
+    val upNextFocus = remember { FocusRequester() }
 
     val player = remember {
         // Network through OkHttp; added subtitle files are read from app storage.
@@ -252,10 +269,11 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             .build()
     }
 
-    fun goNext(n: PlayTarget) {
+    /** [auto]: from the countdown card, which starts a release like this one without asking. */
+    fun goNext(n: PlayTarget, auto: Boolean = false) {
         save()
         Handoff.carriedTracks = target.title.id to tracks.map { it.track }
-        onNext(n)
+        onNext(n, auto)
     }
 
     fun runSearch() {
@@ -408,6 +426,11 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 if (state == Player.STATE_ENDED) {
                     save()
                     app.library.record(target.title.id, target.season, target.episode, player.duration.coerceAtLeast(0), player.duration.takeIf { it > 0 }, watched = true)
+                    // The card is counting down: play the next episode now instead of the end screen.
+                    if (overlay == Overlay.UpNext) {
+                        upNextLeft = 0
+                        return
+                    }
                     overlay = Overlay.None
                     ended = true
                 }
@@ -454,6 +477,31 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         }
     }
 
+    // Near the end of an episode, offer the next one with a countdown, unless turned off or away.
+    LaunchedEffect(next, prefs.autoplayNext, upNextDismissed) {
+        if (next == null || !prefs.autoplayNext || upNextDismissed) return@LaunchedEffect
+        while (true) {
+            val d = player.duration
+            val nearEnd = d != C.TIME_UNSET && d > UP_NEXT_BEFORE_END_MS * 4 && d - player.currentPosition <= UP_NEXT_BEFORE_END_MS
+            if (nearEnd && player.isPlaying && overlay == Overlay.None) {
+                upNextLeft = UP_NEXT_SECONDS
+                overlay = Overlay.UpNext
+                return@LaunchedEffect
+            }
+            delay(500)
+        }
+    }
+
+    // The countdown runs while the video plays (it stops if paused), then plays the next episode.
+    LaunchedEffect(overlay) {
+        if (overlay != Overlay.UpNext) return@LaunchedEffect
+        while (upNextLeft > 0) {
+            delay(1_000)
+            if (player.isPlaying && upNextLeft > 0) upNextLeft--
+        }
+        next?.let { goNext(it, auto = true) }
+    }
+
     // Controls hide themselves after a few seconds of playback with no key presses.
     LaunchedEffect(overlay, playing, interaction) {
         if (overlay == Overlay.Controls && playing) {
@@ -470,6 +518,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 overlay == Overlay.Controls -> seekFocus.requestFocus()
                 overlay == Overlay.Info -> infoFocus.requestFocus()
                 overlay == Overlay.Tracks -> tracksFocus.requestWhenComposed()
+                overlay == Overlay.UpNext -> upNextFocus.requestWhenComposed()
                 overlay == Overlay.Search -> Unit
                 else -> rootFocus.requestFocus()
             }
@@ -518,6 +567,10 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             overlay == Overlay.Controls -> overlay = Overlay.None
             overlay == Overlay.Tracks -> overlay = Overlay.None
             overlay == Overlay.Search -> overlay = Overlay.Tracks
+            overlay == Overlay.UpNext -> {
+                upNextDismissed = true
+                overlay = Overlay.None
+            }
             overlay == Overlay.None -> openInfo()
             else -> onExit()
         }
@@ -549,7 +602,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                         interaction++
                         false
                     }
-                    Overlay.Info, Overlay.Tracks, Overlay.Search -> false
+                    Overlay.Info, Overlay.Tracks, Overlay.Search, Overlay.UpNext -> false
                     Overlay.None -> {
                         when (event.key) {
                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -587,7 +640,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         AndroidView(
             factory = { ctx -> SubtitleView(ctx).also { subtitles = it } },
             update = { view ->
-                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lifted = overlay == Overlay.Controls)
+                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lifted = overlay == Overlay.Controls || overlay == Overlay.UpNext)
                 // The title panel has its own text where subtitles would sit.
                 view.visibility = if (overlay == Overlay.Info) android.view.View.INVISIBLE else android.view.View.VISIBLE
             },
@@ -664,11 +717,24 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 onNext = ::goNext,
                 onExit = onExit,
             )
+            Overlay.UpNext -> next?.let { n ->
+                UpNextCard(
+                    next = n,
+                    episode = detail?.episodes?.firstOrNull { it.season == n.season && it.episode == n.episode },
+                    secondsLeft = upNextLeft,
+                    firstFocus = upNextFocus,
+                    onPlay = { goNext(n, auto = true) },
+                    onCredits = {
+                        upNextDismissed = true
+                        overlay = Overlay.None
+                    },
+                )
+            }
             Overlay.None -> Unit
         }
 
-        if (finished) {
-            val message = error
+        val message = error
+        if (message != null) {
             Column(
                 Modifier
                     .align(Alignment.Center)
@@ -679,18 +745,126 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    message ?: "Finished ${target.label.ifBlank { target.title.name }}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (message != null) Palette.error else Palette.text,
+                Text(message, style = MaterialTheme.typography.titleMedium, color = Palette.error)
+                Button(onClick = onExit, modifier = Modifier.focusRequester(actionFocus)) { Text("Back") }
+            }
+        } else if (ended) {
+            val n = next
+            if (n != null) {
+                UpNextScreen(
+                    finished = episodeLabel(target.season, target.episode) ?: target.title.name,
+                    show = target.title.name,
+                    next = n,
+                    episode = detail?.episodes?.firstOrNull { it.season == n.season && it.episode == n.episode },
+                    firstFocus = actionFocus,
+                    onPlay = { goNext(n, auto = true) },
+                    onBack = onExit,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val n = next
-                    if (message == null && n != null) {
-                        Button(onClick = { goNext(n) }, modifier = Modifier.focusRequester(actionFocus)) { Text("Next: ${n.label}") }
-                        OutlinedButton(onClick = onExit) { Text("Back") }
-                    } else {
-                        Button(onClick = onExit, modifier = Modifier.focusRequester(actionFocus)) { Text("Back") }
+            } else {
+                FinishedScreen(
+                    target = target,
+                    detail = detail,
+                    firstFocus = actionFocus,
+                    onBack = onExit,
+                    onAgain = {
+                        ended = false
+                        player.seekTo(0)
+                        player.play()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** After an episode played to its end (credits watched, or autoplay off): the next one, to play or not. */
+@Composable
+private fun UpNextScreen(
+    finished: String,
+    show: String,
+    next: PlayTarget,
+    episode: EpisodeInfo?,
+    firstFocus: FocusRequester,
+    onPlay: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val label = episodeLabel(next.season, next.episode).orEmpty()
+    Row(
+        Modifier.fillMaxSize().background(Palette.background).padding(horizontal = 64.dp, vertical = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(40.dp),
+    ) {
+        Box(Modifier.size(width = 420.dp, height = 236.dp).background(Palette.surfaceHigh, RoundedCornerShape(12.dp))) {
+            episode?.thumbnail?.let {
+                AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(12.dp)))
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = Palette.text,
+                modifier = Modifier.padding(12.dp).background(Palette.background.copy(alpha = 0.85f), RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Finished $finished", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            Text("Up next", style = MaterialTheme.typography.titleSmall, color = Palette.accent)
+            Text(show, style = MaterialTheme.typography.headlineSmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(label, episode?.title).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Palette.text)
+            episode?.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = onPlay, modifier = Modifier.focusRequester(firstFocus)) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Play $label")
+                }
+                OutlinedButton(onClick = onBack) { Text("Back to the show") }
+            }
+        }
+    }
+}
+
+/** After a movie, or the last episode there is, played to its end. */
+@Composable
+private fun FinishedScreen(target: PlayTarget, detail: TitleDetail?, firstFocus: FocusRequester, onBack: () -> Unit, onAgain: () -> Unit) {
+    val episode = episodeLabel(target.season, target.episode)
+    Box(Modifier.fillMaxSize().background(Palette.background)) {
+        detail?.background?.let {
+            AsyncImage(
+                model = it,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.6f).alpha(0.3f),
+            )
+            // Fades the backdrop in from the left, so it has no hard edge.
+            Box(
+                Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.6f)
+                    .background(Brush.horizontalGradient(listOf(Palette.background, Color.Transparent))),
+            )
+        }
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 64.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(36.dp),
+        ) {
+            Box(Modifier.size(width = 150.dp, height = 225.dp).background(Palette.surfaceHigh, RoundedCornerShape(10.dp))) {
+                target.title.poster?.let {
+                    AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(10.dp)))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (episode != null) "Finished $episode" else "Finished", style = MaterialTheme.typography.titleSmall, color = Palette.ok)
+                Text(target.title.name, style = MaterialTheme.typography.headlineMedium, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (episode != null) "That's every episode so far." else listOfNotNull(target.title.year, "Marked as watched").joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                )
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Button(onClick = onBack, modifier = Modifier.focusRequester(firstFocus)) { Text(if (episode != null) "Back to the show" else "Back") }
+                    OutlinedButton(onClick = onAgain) {
+                        Icon(painterResource(R.drawable.ic_restart), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Watch again")
                     }
                 }
             }
@@ -755,6 +929,81 @@ private fun formatTime(ms: Long): String {
     val m = (total % 3600) / 60
     val s = total % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+/** Bottom right, over the credits: the next episode, a countdown ring, Play now and Watch credits. */
+@Composable
+private fun BoxScope.UpNextCard(
+    next: PlayTarget,
+    episode: EpisodeInfo?,
+    secondsLeft: Int,
+    firstFocus: FocusRequester,
+    onPlay: () -> Unit,
+    onCredits: () -> Unit,
+) {
+    Column(
+        Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 40.dp, bottom = 40.dp)
+            .width(360.dp)
+            .background(Palette.panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
+            .border(1.dp, Palette.hairline, RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(width = 128.dp, height = 72.dp).background(Palette.surfaceHigh, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                episode?.thumbnail?.let {
+                    AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)))
+                }
+                CountdownRing(secondsLeft)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (secondsLeft == 1) "Next episode in 1 second" else "Next episode in $secondsLeft seconds",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Palette.accent,
+                )
+                Text(episodeLabel(next.season, next.episode).orEmpty(), style = MaterialTheme.typography.titleMedium, color = Palette.text)
+                episode?.title?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Both labels centred in their half of the card.
+            Button(onClick = onPlay, modifier = Modifier.weight(1f).focusRequester(firstFocus)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Play now")
+                }
+            }
+            OutlinedButton(onClick = onCredits, modifier = Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Text("Watch credits") }
+            }
+        }
+    }
+}
+
+/** The seconds left, in a ring that empties as they run out. */
+@Composable
+private fun CountdownRing(secondsLeft: Int) {
+    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 3.dp.toPx()
+            drawCircle(Color.Black.copy(alpha = 0.6f))
+            drawCircle(Palette.outline, style = Stroke(stroke))
+            drawArc(
+                Palette.accent,
+                startAngle = -90f,
+                sweepAngle = 360f * secondsLeft / UP_NEXT_SECONDS,
+                useCenter = false,
+                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                style = Stroke(stroke, cap = StrokeCap.Round),
+            )
+        }
+        Text("$secondsLeft", style = MaterialTheme.typography.labelLarge, color = Palette.text)
+    }
 }
 
 /** Bottom controls: title, a seek bar (Left/Right seek, OK pauses), play/pause and next episode. */

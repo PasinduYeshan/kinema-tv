@@ -39,14 +39,21 @@ val POSTER_ROW_HEIGHT = 262.dp
 
 val ScreenPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp)
 
-/** A 2:3 poster card; the title shows when there is no poster. */
+/** What a poster shows about watching it: a bar for how far, a corner badge, and the line under the name. */
+data class PosterInfo(val progress: Float? = null, val badge: String? = null, val caption: String? = null, val highlight: Boolean = false)
+
+/**
+ * A 2:3 poster card; the title shows when there is no poster. The line under
+ * the name is [PosterInfo.caption] when there is one, else the year.
+ */
 @Composable
 fun PosterCard(
     title: TitleRef,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    progress: Float? = null,
+    info: PosterInfo = PosterInfo(),
 ) {
+    val progress = info.progress
     Column(modifier.width(132.dp)) {
         Card(
             onClick = onClick,
@@ -71,9 +78,22 @@ fun PosterCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+                info.badge?.let { badge ->
+                    Text(
+                        badge,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (info.highlight) Palette.onAccent else Palette.text,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .background(if (info.highlight) Palette.accent else Palette.background.copy(alpha = 0.85f), RoundedCornerShape(5.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
                 if (progress != null && progress > 0f) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Palette.background.copy(alpha = 0.7f))) {
-                        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).background(Palette.accent))
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Palette.background.copy(alpha = 0.75f))) {
+                        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(5.dp).background(Palette.accent))
                     }
                 }
             }
@@ -87,7 +107,7 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            title.year.orEmpty(),
+            info.caption ?: title.year.orEmpty(),
             style = MaterialTheme.typography.labelSmall,
             color = Palette.muted,
             maxLines = 1,
@@ -101,7 +121,7 @@ fun Shelf(
     title: String,
     items: List<TitleRef>,
     onOpen: (TitleRef) -> Unit,
-    progress: (TitleRef) -> Float? = { null },
+    info: (TitleRef) -> PosterInfo = { PosterInfo() },
     firstFocus: FocusRequester? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -117,7 +137,7 @@ fun Shelf(
         ) {
             items(items, key = { it.id }) { item ->
                 val modifier = if (firstFocus != null && item == items.first()) Modifier.focusRequester(firstFocus) else Modifier
-                PosterCard(item, onClick = { onOpen(item) }, modifier = modifier, progress = progress(item))
+                PosterCard(item, onClick = { onOpen(item) }, modifier = modifier, info = info(item))
             }
         }
     }

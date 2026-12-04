@@ -224,21 +224,31 @@ private fun PlaybackGroup(app: KinemaApp) {
     val prefs by app.settings.state.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Header("Playback", null)
-        Row(
-            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("External player", style = MaterialTheme.typography.titleSmall, color = Palette.text)
-                Text(
-                    "Open sources in another app, such as VLC, for formats this TV can't play. That app receives the debrid link, and progress isn't tracked.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.muted,
-                )
-            }
-            Switch(checked = prefs.externalPlayer, onCheckedChange = { on -> app.settings.update { it.copy(externalPlayer = on) } })
+        SwitchRow(
+            "Play the next episode",
+            "Near the end of an episode, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",
+            prefs.autoplayNext,
+        ) { on -> app.settings.update { it.copy(autoplayNext = on) } }
+        SwitchRow(
+            "External player",
+            "Open sources in another app, such as VLC, for formats this TV can't play. That app receives the debrid link, and progress isn't tracked.",
+            prefs.externalPlayer,
+        ) { on -> app.settings.update { it.copy(externalPlayer = on) } }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
         }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

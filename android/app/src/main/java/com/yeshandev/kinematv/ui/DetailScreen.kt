@@ -10,7 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.res.painterResource
+import androidx.tv.material3.Icon
+import com.yeshandev.kinematv.R
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -46,6 +51,7 @@ import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import uniffi.kinema_tv_core.Checkpoint
+import uniffi.kinema_tv_core.Episode
 import uniffi.kinema_tv_core.Mark
 import uniffi.kinema_tv_core.SeasonCount
 import uniffi.kinema_tv_core.continueEpisode
@@ -84,21 +90,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
     val seasons = d.seasons
     val counts = remember(d) { seasons.map { s -> SeasonCount(s.toUInt(), d.episodesIn(s).size.toUInt()) } }
 
-    // Continue point from kinema-core: latest unfinished episode, else next unwatched.
-    val continueAt = remember(d, library) {
-        if (title.kind != Kind.Series || counts.isEmpty()) null
-        else {
-            val marks = d.episodes.mapNotNull { e ->
-                library.progress[progressKey(title.id, e.season, e.episode)]?.let { Mark(e.season.toUInt(), e.episode.toUInt(), it.watched) }
-            }
-            val checkpoints = d.episodes.mapNotNull { e ->
-                library.progress[progressKey(title.id, e.season, e.episode)]
-                    ?.takeIf { !it.watched && it.positionMs > 0 }
-                    ?.let { Checkpoint(e.season.toUInt(), e.episode.toUInt(), it.updatedAt) }
-            }
-            continueEpisode(marks, checkpoints, counts)
-        }
-    }
+    val continueAt = remember(d, library) { continuePoint(d, library) }
     var season by remember(d) {
         mutableStateOf(defaultSeason(null, continueAt, counts)?.toInt() ?: seasons.firstOrNull())
     }
@@ -152,7 +144,11 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                         OutlinedButton(
                             onClick = { app.library.toggle(title) },
                             modifier = if (primaryTarget == null) Modifier.focusRequester(playFocus) else Modifier,
-                        ) { Text(if (inLibrary) "Remove from library" else "Add to library") }
+                        ) {
+                            Icon(painterResource(if (inLibrary) R.drawable.ic_check else R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (inLibrary) "In watchlist" else "Watchlist")
+                        }
                         if (title.kind == Kind.Movie && primaryTarget != null) {
                             val watched = library.progress[title.id]?.watched == true
                             OutlinedButton(onClick = { app.library.setWatched(title.id, null, null, !watched) }) {
@@ -193,6 +189,23 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
             }
         }
     }
+}
+
+/** Where a series continues, from kinema-core: the latest unfinished episode, else the next unwatched. Null for a movie. */
+fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
+    val title = d.ref
+    val counts = d.seasons.map { s -> SeasonCount(s.toUInt(), d.episodesIn(s).size.toUInt()) }
+    if (title.kind != Kind.Series || counts.isEmpty()) return null
+    // Every known episode, so the one after the latest watched counts as unwatched, not unknown.
+    val marks = d.episodes.map { e ->
+        Mark(e.season.toUInt(), e.episode.toUInt(), library.progress[progressKey(title.id, e.season, e.episode)]?.watched == true)
+    }
+    val checkpoints = d.episodes.mapNotNull { e ->
+        library.progress[progressKey(title.id, e.season, e.episode)]
+            ?.takeIf { !it.watched && it.positionMs > 0 }
+            ?.let { Checkpoint(e.season.toUInt(), e.episode.toUInt(), it.updatedAt) }
+    }
+    return continueEpisode(marks, checkpoints, counts)
 }
 
 @Composable

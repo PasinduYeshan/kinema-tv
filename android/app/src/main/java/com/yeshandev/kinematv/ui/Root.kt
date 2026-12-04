@@ -63,7 +63,7 @@ import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleRef
 
-private enum class TopTab(val label: String) { Home("Home"), Shows("Shows"), Movies("Movies"), Library("My library"), Settings("Settings") }
+private enum class TopTab(val label: String) { Home("Home"), Shows("Shows"), Movies("Movies"), Library("Watchlist"), Settings("Settings") }
 
 private val tabs = TopTab.entries
 
@@ -159,11 +159,15 @@ fun KinemaRoot(app: KinemaApp) {
             else DetailScreen(app, ref, onPlay = openSources, onOpenTitle = openTitle)
         }
         composable(Routes.SOURCES) { entry ->
-            val target = entry.arguments?.getString("key")?.let(Handoff::target)
+            val key = entry.arguments?.getString("key")
+            val target = key?.let(Handoff::target)
+            val auto = remember(key) { key != null && Handoff.autoPlay == key }
+            if (auto) Handoff.autoPlay = null
             if (target == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
             else SourcesScreen(
                 app,
                 target,
+                autoPlay = auto,
                 onPlay = { request ->
                     nav.navigate(Routes.player(Handoff.play(request))) {
                         popUpTo(Routes.SOURCES) { inclusive = true }
@@ -188,10 +192,12 @@ fun KinemaRoot(app: KinemaApp) {
                     key?.let(Handoff::dropPlay)
                     nav.popBackStack()
                 },
-                onNext = { next ->
+                onNext = { next, auto ->
                     key?.let(Handoff::dropPlay)
                     nav.popBackStack()
-                    openSources(next)
+                    val target = Handoff.target(next)
+                    if (auto) Handoff.autoPlay = target
+                    nav.navigate(Routes.sources(target))
                 },
             )
         }
