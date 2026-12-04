@@ -121,8 +121,10 @@ are kept.
    download more than a few files a day.
 4. Pick a title, choose a source, and play.
 
-Typing a long token with a remote is slow. A keyboard app on your phone (such
-as the Google TV app) can type into the TV's text field.
+Typing a long token with a remote is slow. Open **Settings → From your
+phone** instead: scan the QR code with your phone and paste your keys into
+the page it opens. The page runs on the TV itself, only while that screen is
+open, at an address that changes each time; use it on your home network.
 
 ## Remote control
 
@@ -231,7 +233,8 @@ Behaviour carried over from Kinema:
 - **Short-lived caches.** Prepared torrents (5 min) and links (4 min) are kept
   in memory only and cleared whenever a debrid token changes.
 - **Your own tokens only.** Nothing is backed up or sent anywhere except the
-  service it belongs to.
+  service it belongs to. Keys entered from a phone go straight to the TV over
+  your home network and are stored the same way.
 
 One deliberate difference: Kinema rejects a whole catalog page when one row is
 invalid. Here a bad catalog row is skipped instead, so one odd title can't
