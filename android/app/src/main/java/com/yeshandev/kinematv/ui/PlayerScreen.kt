@@ -49,10 +49,14 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -469,6 +473,36 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 overlay == Overlay.Search -> Unit
                 else -> rootFocus.requestFocus()
             }
+        }
+    }
+
+    // Keep the TV awake while a video plays. Without this the TV's idle timer keeps
+    // running during a film: its "no activity" notice or screensaver covers the
+    // player, and the TV may switch itself off.
+    val view = LocalView.current
+    DisposableEffect(view, playing) {
+        view.keepScreenOn = playing
+        onDispose { view.keepScreenOn = false }
+    }
+
+    // Leaving the app (Home, or the TV going to sleep) pauses, so the film doesn't
+    // play on unseen and the position is saved.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        player.pause()
+        save()
+    }
+
+    // When something covered the player (a system notice, the screensaver, another
+    // app), some TVs leave the video layer black on return while the sound goes on,
+    // as with the first frame. Showing the controls redraws the screen.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    var covered by remember { mutableStateOf(false) }
+    LaunchedEffect(windowFocused) {
+        if (!windowFocused) {
+            if (firstFrameShown) covered = true
+        } else if (covered) {
+            covered = false
+            if (overlay == Overlay.None && !finished) showControls()
         }
     }
 
