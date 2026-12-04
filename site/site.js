@@ -39,3 +39,51 @@
     })
     .catch(function () {});
 })();
+
+/* Up-next sequence: steps through the frames; a press picks one and stops the tour. */
+(function () {
+  var seq = document.querySelector("[data-seq]");
+  if (!seq) return;
+  var frames = seq.querySelectorAll("[data-frame]");
+  var tabs = seq.querySelectorAll('[role="tab"]');
+  var STEP_MS = 5000;
+  var i = 0, timer = null;
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  seq.style.setProperty("--step", STEP_MS / 1000 + "s");
+  function show(n) {
+    i = n;
+    frames.forEach(function (f, k) { f.classList.toggle("on", k === n); });
+    tabs.forEach(function (t, k) {
+      t.setAttribute("aria-selected", k === n ? "true" : "false");
+      t.tabIndex = k === n ? 0 : -1;
+      var bar = t.querySelector(".bar i");
+      if (bar) { bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = ""; }
+    });
+  }
+  function stop() { clearInterval(timer); timer = null; seq.classList.remove("run"); }
+  function start() {
+    if (still || timer) return;
+    seq.classList.add("run");
+    timer = setInterval(function () { show((i + 1) % frames.length); }, STEP_MS);
+  }
+  tabs.forEach(function (t, k) {
+    t.addEventListener("click", function () { stop(); show(k); });
+    t.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault(); stop();
+      var n = (i + d + tabs.length) % tabs.length;
+      show(n); tabs[n].focus();
+    });
+  });
+  show(0);
+  /* Start the tour only when the sequence is on screen. */
+  if ("IntersectionObserver" in window) {
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { start(); seen.disconnect(); } });
+    }, { threshold: 0.4 });
+    seen.observe(seq);
+  } else {
+    start();
+  }
+})();
