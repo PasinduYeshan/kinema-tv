@@ -122,8 +122,9 @@ are kept.
 4. Pick a title, choose a source, and play.
 
 Typing a long token with a remote is slow. Open **Settings → From your
-phone** instead: scan the QR code with your phone and paste your keys into
-the page it opens. The page runs on the TV itself, only while that screen is
+phone** instead: it lists the keys Kinema uses and which are set. Scan the
+QR code with your phone, paste your keys into the page it opens, and the TV
+checks each one and shows the result on both screens. The page runs on the TV itself, only while that screen is
 open, at an address that changes each time; use it on your home network.
 
 ## Remote control
