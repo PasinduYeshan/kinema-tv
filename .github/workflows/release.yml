@@ -84,6 +84,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          # checkout stores the tag as a plain ref to the commit; fetch the annotated tag itself.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | sed '/-----BEGIN PGP SIGNATURE-----/,$d' > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" \
             "dist/kinema-tv-$VERSION.apk" "dist/kinema-tv-$VERSION.apk.sha256" dist/kinema-tv.apk \
