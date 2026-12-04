@@ -1,11 +1,14 @@
 package com.yeshandev.kinematv.ui
 
 import androidx.compose.ui.draw.alpha
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.data.episodeLabel
@@ -84,7 +87,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
@@ -107,6 +112,10 @@ import com.yeshandev.kinematv.data.subtitleMime
 import com.yeshandev.kinematv.providers.SubtitleQuery
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleDetail
+import com.yeshandev.kinematv.data.SkipMode
+import com.yeshandev.kinematv.model.Segment
+import com.yeshandev.kinematv.model.SegmentKind
+import com.yeshandev.kinematv.model.SkipRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -125,12 +134,18 @@ import uniffi.kinema_tv_core.trackLabels
 import uniffi.kinema_tv_core.qualifiesWatched
 
 /** What is drawn over the video. */
-private enum class Overlay { None, Controls, Info, Tracks, Search, UpNext }
+/** Skip: a skip button over the video. Skipped: the note after a part was skipped automatically. */
+private enum class Overlay { None, Controls, Info, Tracks, Search, UpNext, Skip, Skipped }
 
 private const val SEEK_STEP_MS = 10_000L
 private const val CONTROLS_TIMEOUT_MS = 5_000L
-/** The next-episode card shows this long before the end, and counts down from [UP_NEXT_SECONDS]. */
+/**
+ * Without known credit times, the next-episode card shows this long before the end.
+ * Either way it counts down from [UP_NEXT_SECONDS].
+ */
 private const val UP_NEXT_BEFORE_END_MS = 30_000L
+/** How long the "Intro skipped" note stays. */
+private const val SKIPPED_NOTE_MS = 6_000L
 private const val UP_NEXT_SECONDS = 10
 /** Downloaded subtitle files, under the app cache; cleared when the player closes. */
 private const val SUBTITLE_DIR = "subtitles"
@@ -175,6 +190,15 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     var pendingAdded by remember { mutableStateOf<String?>(null) }
     var firstFrameShown by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
+    // Skip times from IntroDB, the one playing now, and what was done with them.
+    var segments by remember { mutableStateOf<List<Segment>>(emptyList()) }
+    var active by remember { mutableStateOf<Segment?>(null) }
+    var skipShownFor by remember { mutableStateOf<Segment?>(null) }
+    // Skipped automatically once: if played again (Watch intro, or seeking back), it gets a button instead.
+    var autoSkipped by remember { mutableStateOf<Set<Segment>>(emptySet()) }
+    var creditsDismissed by remember { mutableStateOf(false) }
+    // Bumped when the position jumps (a seek), so the active segment is worked out again.
+    var positionJumps by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { Handoff.carriedTracks = null }
 
     val rootFocus = remember { FocusRequester() }
@@ -184,6 +208,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     val tracksFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
     val upNextFocus = remember { FocusRequester() }
+    val skipFocus = remember { FocusRequester() }
 
     val player = remember {
         // Network through OkHttp; added subtitle files are read from app storage.
@@ -400,6 +425,10 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 playing = isPlaying
             }
 
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                positionJumps++
+            }
+
             override fun onTracksChanged(t: Tracks) {
                 val list = playerTracks(t)
                 tracks = list
@@ -484,7 +513,8 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         while (true) {
             val d = player.duration
             val nearEnd = d != C.TIME_UNSET && d > UP_NEXT_BEFORE_END_MS * 4 && d - player.currentPosition <= UP_NEXT_BEFORE_END_MS
-            if (nearEnd && player.isPlaying && overlay == Overlay.None) {
+            val credits = active?.kind == SegmentKind.Credits
+            if ((credits || nearEnd) && player.isPlaying && (overlay == Overlay.None || overlay == Overlay.Skip)) {
                 upNextLeft = UP_NEXT_SECONDS
                 overlay = Overlay.UpNext
                 return@LaunchedEffect
@@ -496,11 +526,87 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     // The countdown runs while the video plays (it stops if paused), then plays the next episode.
     LaunchedEffect(overlay) {
         if (overlay != Overlay.UpNext) return@LaunchedEffect
+        // The next episode's skip times, ready before it starts.
+        next?.let { n -> if (prefs.skipMode != SkipMode.Off) launch { fetchSegments(app, n) } }
         while (upNextLeft > 0) {
             delay(1_000)
             if (player.isPlaying && upNextLeft > 0) upNextLeft--
         }
         next?.let { goNext(it, auto = true) }
+    }
+
+    // Skip times for this film or episode. They arrive in the background while it plays;
+    // without them (none known, no IMDb ID, IntroDB slow or down) nothing changes.
+    LaunchedEffect(target, prefs.skipMode == SkipMode.Off) {
+        segments = if (prefs.skipMode == SkipMode.Off) emptyList() else fetchSegments(app, target)
+    }
+
+    // Which segment is playing. Rather than checking on a timer, this wakes at the
+    // next start or end (at most 30 s apart), and again after a seek, pause or play.
+    LaunchedEffect(segments, playing, positionJumps) {
+        if (segments.isEmpty()) {
+            active = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            val d = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+            if (d == null) {
+                delay(500)
+                continue
+            }
+            val usable = SkipRule.usable(segments, d)
+            val p = player.currentPosition
+            active = SkipRule.activeAt(usable, p)
+            if (!player.isPlaying) return@LaunchedEffect
+            val at = SkipRule.nextChange(usable, p) ?: return@LaunchedEffect
+            delay((at - p).coerceIn(100, 30_000))
+        }
+    }
+
+    // What a segment shows: a skip button, or for credits the next-episode card
+    // (started by its own effect above). In Skip automatically, an intro or recap
+    // is skipped the first time it plays, with a note offering to watch it.
+    LaunchedEffect(active, overlay, ended, error) {
+        val s = active
+        if (overlay == Overlay.Skip && skipShownFor != s) {
+            overlay = Overlay.None
+            return@LaunchedEffect
+        }
+        if (s == null || ended || error != null) return@LaunchedEffect
+        if (s.kind == SegmentKind.Credits) {
+            if (overlay != Overlay.None || creditsDismissed) return@LaunchedEffect
+            if (next != null && prefs.autoplayNext && !upNextDismissed) return@LaunchedEffect
+            skipShownFor = s
+            overlay = Overlay.Skip
+            return@LaunchedEffect
+        }
+        val auto = prefs.skipMode == SkipMode.Auto && s !in autoSkipped
+        if (auto && (overlay == Overlay.None || overlay == Overlay.Controls)) {
+            autoSkipped = autoSkipped + s
+            skipShownFor = s
+            player.seekTo(s.endMs)
+            overlay = Overlay.Skipped
+        } else if (overlay == Overlay.None) {
+            skipShownFor = s
+            overlay = Overlay.Skip
+        }
+    }
+
+    LaunchedEffect(overlay) {
+        if (overlay != Overlay.Skipped) return@LaunchedEffect
+        delay(SKIPPED_NOTE_MS)
+        overlay = Overlay.None
+    }
+
+    fun skip(s: Segment) {
+        if (s.kind == SegmentKind.Credits) {
+            // To the end: the finished screen, as if the credits had played.
+            player.seekTo(player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: s.endMs)
+        } else {
+            player.seekTo(s.endMs)
+        }
+        overlay = Overlay.None
+        player.play()
     }
 
     // Controls hide themselves after a few seconds of playback with no key presses.
@@ -520,6 +626,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 overlay == Overlay.Info -> infoFocus.requestFocus()
                 overlay == Overlay.Tracks -> tracksFocus.requestWhenComposed()
                 overlay == Overlay.UpNext -> upNextFocus.requestWhenComposed()
+                overlay == Overlay.Skip || overlay == Overlay.Skipped -> skipFocus.requestWhenComposed()
                 overlay == Overlay.Search -> Unit
                 else -> rootFocus.requestFocus()
             }
@@ -572,7 +679,8 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 upNextDismissed = true
                 overlay = Overlay.None
             }
-            overlay == Overlay.None -> openInfo()
+            overlay == Overlay.None || overlay == Overlay.Skip -> openInfo()
+            overlay == Overlay.Skipped -> overlay = Overlay.None
             else -> onExit()
         }
     }
@@ -604,6 +712,18 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                         false
                     }
                     Overlay.Info, Overlay.Tracks, Overlay.Search, Overlay.UpNext -> false
+                    // One button (OK presses it): Left/Right still seek and Up/Down show the
+                    // controls. The credits' two buttons take Left/Right to move between them.
+                    Overlay.Skip, Overlay.Skipped -> {
+                        if (overlay == Overlay.Skip && active?.kind == SegmentKind.Credits) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.DirectionLeft -> { seekBy(-SEEK_STEP_MS); showControls() }
+                            Key.DirectionRight -> { seekBy(SEEK_STEP_MS); showControls() }
+                            Key.DirectionUp, Key.DirectionDown -> showControls()
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        true
+                    }
                     Overlay.None -> {
                         when (event.key) {
                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -641,7 +761,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         AndroidView(
             factory = { ctx -> SubtitleView(ctx).also { subtitles = it } },
             update = { view ->
-                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lifted = overlay == Overlay.Controls || overlay == Overlay.UpNext)
+                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lifted = overlay == Overlay.Controls || overlay == Overlay.UpNext || overlay == Overlay.Skip || overlay == Overlay.Skipped)
                 // The title panel has its own text where subtitles would sit.
                 view.visibility = if (overlay == Overlay.Info) android.view.View.INVISIBLE else android.view.View.VISIBLE
             },
@@ -662,6 +782,8 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 onHide = { overlay = Overlay.None },
                 onTracks = { overlay = Overlay.Tracks },
                 onNext = ::goNext,
+                skip = active?.takeIf { it.kind != SegmentKind.Credits },
+                onSkip = ::skip,
             )
             Overlay.Tracks -> {
                 val episodeName = detail?.episodes?.firstOrNull { it.season == target.season && it.episode == target.episode }?.title
@@ -727,9 +849,33 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                     onPlay = { goNext(n, auto = true) },
                     onCredits = {
                         upNextDismissed = true
+                        creditsDismissed = true
                         overlay = Overlay.None
                     },
                 )
+            }
+            Overlay.Skip -> skipShownFor?.let { s ->
+                if (s.kind == SegmentKind.Credits) {
+                    val n = next
+                    CreditsChoice(
+                        nextLabel = if (n != null) "Next episode" else s.kind.skipLabel,
+                        firstFocus = skipFocus,
+                        onNext = { if (n != null) goNext(n) else skip(s) },
+                        onCredits = {
+                            creditsDismissed = true
+                            overlay = Overlay.None
+                        },
+                    )
+                } else {
+                    SkipButton(s.kind.skipLabel, skipFocus) { skip(s) }
+                }
+            }
+            Overlay.Skipped -> skipShownFor?.let { s ->
+                SkippedNote(s.kind, skipFocus) {
+                    player.seekTo(s.startMs)
+                    overlay = Overlay.None
+                    player.play()
+                }
             }
             Overlay.None -> Unit
         }
@@ -932,7 +1078,7 @@ private fun formatTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-/** Bottom right, over the credits: the next episode, a countdown ring, Play now and Watch credits. */
+/** Bottom right, over the credits: the next episode, Watch credits, and Next episode filling up as the seconds run out. */
 @Composable
 private fun BoxScope.UpNextCard(
     next: PlayTarget,
@@ -942,70 +1088,124 @@ private fun BoxScope.UpNextCard(
     onPlay: () -> Unit,
     onCredits: () -> Unit,
 ) {
+    // Smooth between the once-a-second steps; it holds still while paused.
+    val filled by animateFloatAsState(
+        targetValue = 1f - secondsLeft.toFloat() / UP_NEXT_SECONDS,
+        animationSpec = tween(durationMillis = 1_000, easing = LinearEasing),
+        label = "up next",
+    )
     Column(
-        Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 40.dp, bottom = 40.dp)
-            .width(360.dp)
-            .background(Palette.panel.copy(alpha = 0.95f), RoundedCornerShape(16.dp))
-            .border(1.dp, Palette.hairline, RoundedCornerShape(16.dp))
-            .padding(16.dp),
+        Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp),
+        horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(width = 128.dp, height = 72.dp).background(Palette.surfaceHigh, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                episode?.thumbnail?.let {
-                    AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)))
-                }
-                CountdownRing(secondsLeft)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    if (secondsLeft == 1) "Next episode in 1 second" else "Next episode in $secondsLeft seconds",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Palette.accent,
-                )
-                Text(episodeLabel(next.season, next.episode).orEmpty(), style = MaterialTheme.typography.titleMedium, color = Palette.text)
-                episode?.title?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Up next  ·  ${episodeLabel(next.season, next.episode).orEmpty()}", style = MaterialTheme.typography.labelLarge, color = Palette.muted)
+            episode?.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Both labels centred in their half of the card.
-            Button(onClick = onPlay, modifier = Modifier.weight(1f).focusRequester(firstFocus)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Play now")
-                }
-            }
-            OutlinedButton(onClick = onCredits, modifier = Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { Text("Watch credits") }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("Watch credits", null, primary = false, onClick = onCredits)
+            PillButton("Next episode", R.drawable.ic_play, fill = filled, modifier = Modifier.focusRequester(firstFocus), onClick = onPlay)
         }
     }
 }
 
-/** The seconds left, in a ring that empties as they run out. */
+/** Bottom right during an intro or recap; already focused, so OK skips. */
 @Composable
-private fun CountdownRing(secondsLeft: Int) {
-    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.matchParentSize()) {
-            val stroke = 3.dp.toPx()
-            drawCircle(Color.Black.copy(alpha = 0.6f))
-            drawCircle(Palette.outline, style = Stroke(stroke))
-            drawArc(
-                Palette.accent,
-                startAngle = -90f,
-                sweepAngle = 360f * secondsLeft / UP_NEXT_SECONDS,
-                useCenter = false,
-                topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        Text("$secondsLeft", style = MaterialTheme.typography.labelLarge, color = Palette.text)
+private fun BoxScope.SkipButton(label: String, focus: FocusRequester, onClick: () -> Unit) {
+    PillButton(
+        label,
+        R.drawable.ic_forward,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp).focusRequester(focus),
+        onClick = onClick,
+    )
+}
+
+/** Over the credits of a film or last episode, or when the next episode doesn't play by itself. */
+@Composable
+private fun BoxScope.CreditsChoice(nextLabel: String, firstFocus: FocusRequester, onNext: () -> Unit, onCredits: () -> Unit) {
+    Row(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PillButton("Watch credits", null, primary = false, onClick = onCredits)
+        PillButton(nextLabel, R.drawable.ic_forward, modifier = Modifier.focusRequester(firstFocus), onClick = onNext)
     }
 }
+
+/** After an intro or recap was skipped automatically: say so, and offer to go back to it. */
+@Composable
+private fun BoxScope.SkippedNote(kind: SegmentKind, focus: FocusRequester, onWatch: () -> Unit) {
+    Row(
+        Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 48.dp, bottom = 48.dp)
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(kind.doneLabel, style = MaterialTheme.typography.labelLarge, color = Palette.text)
+        PillButton(kind.watchLabel, R.drawable.ic_restart, modifier = Modifier.focusRequester(focus), onClick = onWatch)
+    }
+}
+
+/**
+ * A compact button for the player, small enough to sit over the video without
+ * covering it: a slightly rounded rectangle, dark and see-through with a thin
+ * light border at rest, solid white with dark text when focused. [fill], from 0
+ * to 1, draws white across it left to right (the next-episode countdown).
+ */
+@Composable
+private fun PillButton(
+    label: String,
+    icon: Int?,
+    modifier: Modifier = Modifier,
+    primary: Boolean = true,
+    fill: Float? = null,
+    onClick: () -> Unit,
+) {
+    val light = Palette.text
+    val shape = RoundedCornerShape(6.dp)
+    // Not focused, the text stays white, so the countdown fill is faint behind it.
+    var focused by remember { mutableStateOf(false) }
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(38.dp).onFocusChanged { focused = it.isFocused },
+        shape = ButtonDefaults.shape(shape),
+        scale = ButtonDefaults.scale(focusedScale = 1.06f),
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.colors(
+            containerColor = Color.Black.copy(alpha = 0.55f),
+            contentColor = light,
+            focusedContainerColor = if (fill != null) Color(0xFF8A8C92) else light,
+            focusedContentColor = Palette.background,
+        ),
+        border = ButtonDefaults.border(
+            border = Border(BorderStroke(1.dp, light.copy(alpha = if (primary) 0.8f else 0.45f)), shape = shape),
+            focusedBorder = Border(BorderStroke(1.dp, light), shape = shape),
+        ),
+    ) {
+        Row(
+            Modifier
+                .fillMaxHeight()
+                .drawBehind { if (fill != null) drawRect(if (focused) light else light.copy(alpha = 0.28f), size = size.copy(width = size.width * fill.coerceIn(0f, 1f))) }
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null) Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(14.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** The skip times, or none when IntroDB can't be reached: playback never waits on it. */
+private suspend fun fetchSegments(app: KinemaApp, t: PlayTarget): List<Segment> =
+    try {
+        app.introDb.segments(t.title, t.season, t.episode)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyList()
+    }
 
 /** Bottom controls: title, a seek bar (Left/Right seek, OK pauses), play/pause and next episode. */
 @Composable
@@ -1022,6 +1222,8 @@ private fun Controls(
     onHide: () -> Unit,
     onTracks: () -> Unit,
     onNext: (PlayTarget) -> Unit,
+    skip: Segment?,
+    onSkip: (Segment) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -1045,6 +1247,13 @@ private fun Controls(
                 ControlButton(R.drawable.ic_rewind, "Back 10 seconds") { onSeek(-SEEK_STEP_MS) }
                 ControlButton(R.drawable.ic_forward, "Forward 10 seconds") { onSeek(SEEK_STEP_MS) }
                 ControlButton(R.drawable.ic_captions, "Subtitles and audio", onTracks)
+                if (skip != null) {
+                    OutlinedButton(onClick = { onSkip(skip) }) {
+                        Icon(painterResource(R.drawable.ic_forward), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(skip.kind.skipLabel)
+                    }
+                }
                 if (next != null) {
                     OutlinedButton(onClick = { onNext(next) }) {
                         Icon(painterResource(R.drawable.ic_skip_next), contentDescription = null, modifier = Modifier.size(18.dp))

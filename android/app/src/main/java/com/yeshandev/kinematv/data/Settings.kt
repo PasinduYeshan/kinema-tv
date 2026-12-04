@@ -10,6 +10,8 @@ enum class Indexer(val label: String) { Torrentio("Torrentio"), Peerflix("Peerfl
 /** How subtitles are drawn: white text with a soft shadow, or on a black box. */
 enum class SubtitleStyle(val label: String) { Shadow("Soft shadow"), Box("Black box") }
 enum class SubtitleSize(val label: String, val scale: Float) { Small("Small", 0.85f), Medium("Medium", 1f), Large("Large", 1.2f) }
+/** What happens when an intro or recap starts. */
+enum class SkipMode(val label: String) { Button("Show a button"), Auto("Skip automatically"), Off("Off") }
 enum class DebridService(val label: String) { RealDebrid("Real-Debrid"), AllDebrid("AllDebrid") }
 
 data class Prefs(
@@ -21,6 +23,8 @@ data class Prefs(
     val externalPlayer: Boolean = false,
     /** Count down to the next episode when the credits start, then play it. */
     val autoplayNext: Boolean = true,
+    /** Skip intros and recaps, using times from IntroDB; Off also stops asking it. */
+    val skipMode: SkipMode = SkipMode.Button,
     /** ISO 639-1 codes, most wanted first; never empty. Used for subtitles and their search. */
     val subtitleLanguages: List<String> = listOf("en"),
     /** Turn on subtitles in the first available listed language when playback starts. */
@@ -49,6 +53,7 @@ class Settings(context: Context) {
             debrid = DebridService.entries.find { it.name == prefs.getString("debrid", null) } ?: defaults.debrid,
             externalPlayer = prefs.getBoolean("external_player", defaults.externalPlayer),
             autoplayNext = prefs.getBoolean("autoplay_next", defaults.autoplayNext),
+            skipMode = SkipMode.entries.find { it.name == prefs.getString("skip_mode", null) } ?: defaults.skipMode,
             subtitleLanguages = prefs.getString("subtitle_languages", null)
                 ?.split(',')?.filter { it.isNotBlank() }?.ifEmpty { null } ?: defaults.subtitleLanguages,
             autoSubtitles = prefs.getBoolean("subtitles_on", defaults.autoSubtitles),
@@ -66,6 +71,7 @@ class Settings(context: Context) {
             .putString("debrid", next.debrid.name)
             .putBoolean("external_player", next.externalPlayer)
             .putBoolean("autoplay_next", next.autoplayNext)
+            .putString("skip_mode", next.skipMode.name)
             .putString("subtitle_languages", next.subtitleLanguages.joinToString(","))
             .putBoolean("subtitles_on", next.autoSubtitles)
             .putString("audio_language", next.audioLanguage)

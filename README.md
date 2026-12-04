@@ -68,8 +68,15 @@ language. No account with us, no ads, no tracking.
 
 Tested on a TV, where it played episodes 2 to 6 of a show back to back.
 
-- **The next episode, automatically.** Thirty seconds before an episode ends,
-  a card shows the next one with a 10-second countdown. Then the next episode
+- **Skip intros, recaps and credits.** A small *Skip intro* or *Skip recap*
+  button shows while one plays; OK skips it. Settings → Playback can skip them
+  automatically instead, or turn this off. Times come from
+  [IntroDB](https://introdb.app), a shared list kept by viewers: Kinema sends
+  it the IMDb ID, season and episode you play, in the background, so playback
+  never waits on it. An episode nobody has timed plays as before.
+- **The next episode, automatically.** When the credits start (or thirty
+  seconds before the end, if their time isn't known), the next one shows with
+  a 10-second countdown. Then the next episode
   starts in the same version you were watching, with no source list; if that
   version isn't there, the source list opens. The countdown waits while the
   video is paused, *Watch credits* keeps you on the credits, and
