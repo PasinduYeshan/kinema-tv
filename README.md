@@ -189,9 +189,13 @@ app is several times slower there (250 ms per frame in debug against 8 to
 the release build is signed with your local debug key.
 
 ```sh
-adb install -r android/app/build/outputs/apk/release/app-release.apk
-adb shell cmd package compile -m speed -f com.yeshandev.kinematv
+scripts/tv-install.sh 192.168.1.20   # your TV's address; builds, installs, opens the app
 ```
+
+It builds the core first if it's missing (`--core` rebuilds it), keeps the
+app's data, and stops with a clear message if the TV has Kinema signed with a
+different key rather than uninstalling it. `KINEMA_TV_ADDRESS` saves typing the
+address each time.
 
 Tests:
 
