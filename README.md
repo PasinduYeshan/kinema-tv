@@ -44,9 +44,10 @@ account with us, no ads, no tracking.
 - **Catalog from Cinemeta or TMDB.** Popular rows and genre rows for movies
   and series, series seasons and episodes, ratings and descriptions. TMDB is
   optional and uses your own API token.
-- **Sources from Torrentio and Peerflix**, ranked by Kinema's rules, with
-  size, seeders, codec and language hints. The release like the one you last
-  played is listed first.
+- **Sources from Torrentio and Peerflix**, ranked by Kinema's rules, in
+  columns for quality, size and seeders. Labels show Dolby Vision and HDR10+,
+  audio, codec, source and languages, and filters narrow the list to one
+  quality. The release like the one you last played is listed first.
 - **Plays through your debrid account.** Real-Debrid and AllDebrid. Tokens
   stay on the TV, encrypted with an Android Keystore key.
 - **Built-in player (Media3 / ExoPlayer).** OK pauses, Left and Right seek,
@@ -69,12 +70,14 @@ account with us, no ads, no tracking.
 | Home | Title page |
 | --- | --- |
 | ![Home tab with Continue watching and the library](docs/screenshots/home.jpg) | ![A series page with seasons and episodes](docs/screenshots/detail.jpg) |
-| **Player controls, subtitles lifted above them** | **Title panel (Back while playing)** |
-| ![Player controls with the seek bar, the captions button and Next episode, and a subtitle shown above them](docs/screenshots/controls.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
-| **Subtitles and audio while playing** | **Subtitles and audio settings** |
-| ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) | ![Settings for subtitles on or off, preferred languages, audio language and subtitle style](docs/screenshots/subtitle-settings.jpg) |
-| **Search** | **Settings** |
-| ![Search results for movies and shows](docs/screenshots/search.jpg) | ![Settings with the debrid account connected](docs/screenshots/settings.jpg) |
+| **Sources, filtered by quality** | **Player controls, subtitles lifted above them** |
+| ![Sources for an episode in columns for quality, release, size and seeders, with Dolby Vision, HDR10+, audio and codec labels and quality filters at the top](docs/screenshots/sources.jpg) | ![Player controls with the seek bar, the captions button and Next episode, and a subtitle shown above them](docs/screenshots/controls.jpg) |
+| **Title panel (Back while playing)** | **Subtitles and audio while playing** |
+| ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) | ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) |
+| **Subtitles and audio settings** | **Search** |
+| ![Settings for subtitles on or off, preferred languages, audio language and subtitle style](docs/screenshots/subtitle-settings.jpg) | ![Search results for movies and shows](docs/screenshots/search.jpg) |
+| **Settings** | |
+| ![Settings with the debrid account connected](docs/screenshots/settings.jpg) | |
 
 ## Install
 
