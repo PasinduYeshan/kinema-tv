@@ -6,13 +6,15 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20for%20TV-7F52FF?logo=kotlin&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-kinema--core-000000?logo=rust)
 
-Website: [kinematv.yeshandev.com](https://kinematv.yeshandev.com)
-
 **A free, open-source Android TV and Google TV app for movies and series that
 plays through your own Real-Debrid or AllDebrid account.** Browse a catalog,
 pick a source, and watch in a built-in player made for the TV remote, with
 subtitles from the video or OpenSubtitles. No
 account with us, no ads, no tracking.
+
+**[Download the APK](https://github.com/PasinduYeshan/kinema-tv/releases/latest)**
+· [Website](https://kinematv.yeshandev.com)
+· [Install guide](#install)
 
 > Based on **[Kinema](https://github.com/ThilinaTLM/kinema)** by
 > [ThilinaTLM](https://github.com/ThilinaTLM), a Rust desktop app for movies
@@ -24,6 +26,7 @@ account with us, no ads, no tracking.
 ## Contents
 
 - [Features](#features)
+- [What it doesn't do](#what-it-doesnt-do)
 - [Screenshots](#screenshots)
 - [Install](#install)
 - [Getting started](#getting-started)
@@ -65,6 +68,19 @@ account with us, no ads, no tracking.
 - **Fast on cheap TVs.** Rows and searches are cached in memory, and the
   release build runs at 8 to 20 ms per frame on a 32-bit TCL Google TV.
 
+## What it doesn't do
+
+- **No debrid account, no playback.** It does not stream torrents on the TV;
+  every stream goes through Real-Debrid or AllDebrid.
+- **No Play Store.** You sideload the APK (see [Install](#install)).
+- **No sync.** Your library and tokens stay on one TV and are not backed up.
+- **No touch UI.** It may install on a phone, but it is built for the remote.
+- **No DTS or TrueHD in the built-in player** on TVs that can't decode them.
+  Use an external player such as VLC or Kodi for those.
+
+Early release (0.3). Most testing is on one TCL Google TV, so reports from
+other models help.
+
 ## Screenshots
 
 | Home | Title page |
@@ -72,12 +88,19 @@ account with us, no ads, no tracking.
 | ![Home tab with Continue watching and the library](docs/screenshots/home.jpg) | ![A series page with seasons and episodes](docs/screenshots/detail.jpg) |
 | **Sources, filtered by quality** | **Player controls, subtitles lifted above them** |
 | ![Sources for an episode in columns for quality, release, size and seeders, with Dolby Vision, HDR10+, audio and codec labels and quality filters at the top](docs/screenshots/sources.jpg) | ![Player controls with the seek bar, the captions button and Next episode, and a subtitle shown above them](docs/screenshots/controls.jpg) |
+
+<details>
+<summary>More screenshots</summary>
+
 | **Title panel (Back while playing)** | **Subtitles and audio while playing** |
+| --- | --- |
 | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) | ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) |
 | **Subtitles and audio settings** | **Search** |
 | ![Settings for subtitles on or off, preferred languages, audio language and subtitle style](docs/screenshots/subtitle-settings.jpg) | ![Search results for movies and shows](docs/screenshots/search.jpg) |
 | **Settings** | |
 | ![Settings with the debrid account connected](docs/screenshots/settings.jpg) | |
+
+</details>
 
 ## Install
 
@@ -141,12 +164,6 @@ Media keys (play, pause, fast forward, rewind) work too.
 
 ## FAQ
 
-**Do I need a debrid account?** Yes. Kinema plays only through Real-Debrid
-or AllDebrid; it does not stream torrents on the TV.
-
-**Is it on the Play Store?** No. Sideload the APK from Releases (see
-[Install](#install)).
-
 **A source says "try another stream".** Kinema never guesses which file in a
 torrent to play. When it cannot tell, it stops instead of playing the wrong
 episode. Pick another source.
@@ -164,9 +181,6 @@ Subtitles in Settings → Subtitles and audio.
 
 **Is it the same as Stremio?** No. It uses some of the same public addons
 (Cinemeta, Torrentio) but is a separate app with its own library and player.
-
-**Does it work on a phone?** It is built for TV screens and the remote. It
-may install on a phone, but it is not designed for touch.
 
 ## Build from source
 
