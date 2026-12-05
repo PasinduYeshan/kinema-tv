@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -150,11 +151,12 @@ fun PhoneSetupGroup(app: KinemaApp) {
         onDispose { server.stop() }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Add your keys from your phone", style = MaterialTheme.typography.headlineSmall, color = Palette.text)
             Text(
-                "Scan the code with your phone's camera. Paste the keys there and they appear here.",
+                "Scan the code with your phone's camera and paste the keys; they appear here. " +
+                    "Works on your home network while this screen is open.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Palette.muted,
             )
@@ -188,25 +190,12 @@ fun PhoneSetupGroup(app: KinemaApp) {
                 }
             }
 
+            // One short line per key, so all of them fit beside the code without scrolling.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Section("Needed to play")
-                statuses.filter { it.group.required }.forEach { KeyRow(it) }
-                Section("Optional", Modifier.padding(top = 8.dp))
-                statuses.filter { !it.group.required }.forEach { KeyRow(it) }
+                statuses.forEach { KeyRow(it) }
             }
         }
-
-        Text(
-            "Works only while this screen is open, on your home network. The address changes each time.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Palette.muted,
-        )
     }
-}
-
-@Composable
-private fun Section(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = Palette.muted, modifier = modifier)
 }
 
 /** One key: a status dot, its name and what it does (or why its check failed), and its state. */
@@ -220,7 +209,7 @@ private fun KeyRow(status: KeyStatus) {
         KeyState.Failed -> Palette.error to "Check failed"
     }
     Row(
-        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -230,10 +219,11 @@ private fun KeyRow(status: KeyStatus) {
             Text(status.label, style = MaterialTheme.typography.titleSmall, color = Palette.text)
             val failure = status.detail.takeIf { status.state == KeyState.Failed }
             Text(
-                failure ?: status.group.purpose,
+                failure ?: status.group.brief,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failure != null) Palette.error else Palette.muted,
-                maxLines = 2,
+                maxLines = if (failure != null) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Text(word, style = MaterialTheme.typography.labelLarge, color = if (status.state == KeyState.NotSet) Palette.muted else color)

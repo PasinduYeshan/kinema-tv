@@ -63,7 +63,7 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
-import androidx.tv.material3.ListItem
+import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
@@ -82,11 +82,11 @@ import uniffi.kinema_tv_core.languageName
 private enum class Group(val label: String, val icon: Int) {
     Phone("From your phone", R.drawable.ic_phone),
     Debrid("Debrid account", R.drawable.ic_key),
+    Trakt("Trakt", R.drawable.ic_sync),
     Sources("Sources", R.drawable.ic_sources),
     Catalog("Catalog", R.drawable.ic_catalog),
     Playback("Playback", R.drawable.ic_play),
     Subtitles("Subtitles and audio", R.drawable.ic_captions),
-    Trakt("Trakt", R.drawable.ic_sync),
     About("About", R.drawable.ic_info),
 }
 
@@ -105,9 +105,10 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(32.dp),
     ) {
-        Column(Modifier.width(230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Compact rows, so every category fits on the screen without scrolling.
+        Column(Modifier.width(230.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Group.entries.forEach { g ->
-                ListItem(
+                DenseListItem(
                     selected = g == group,
                     // Moving through the rail shows each category; OK steps into it.
                     onClick = { focus.moveFocus(FocusDirection.Right) },
@@ -414,7 +415,7 @@ private fun SubtitlesGroup(app: KinemaApp) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
 }
 
@@ -750,7 +751,7 @@ internal fun AccountCard(
 
 /** A masked token box with Save and check, Show and Cancel. It takes focus when it opens. */
 @Composable
-private fun TokenEntry(label: String, noun: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
+internal fun TokenEntry(label: String, noun: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }

@@ -44,46 +44,127 @@ import com.yeshandev.kinematv.providers.TraktDeviceCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** Settings › Trakt: the app's Client ID, the account, and the sync switch with what it sends. */
+private const val SENT =
+    "Kinema sends Trakt the IMDb ID, season and episode of what you play, how far you got, and what you mark watched. " +
+        "Movies and episodes watched elsewhere come back marked as watched."
+
+/**
+ * Settings › Trakt. Signed out: two steps, the Trakt app's Client ID and
+ * Sign in (one step when the build carries a Client ID). Signed in: the
+ * account and the sync switch.
+ */
 @Composable
 internal fun TraktGroup(app: KinemaApp) {
     val prefs by app.settings.state.collectAsState()
     val status by app.trakt.status.collectAsState()
     var hasClient by remember { mutableStateOf(app.trakt.clientId() != null) }
+    val builtIn = app.trakt.hasBuiltInClientId
     val scope = rememberCoroutineScope()
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Header("Trakt", "Keep what you watch in step with your Trakt account. Optional.")
-        if (!app.trakt.hasBuiltInClientId) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Trakt app")
-                AccountCard(
-                    app,
-                    Secret.TraktClientId,
-                    check = { app.trakt.checkClientId() },
-                    onChanged = {
-                        hasClient = app.trakt.clientId() != null
-                        if (!hasClient && app.trakt.status.value.signedIn) app.trakt.signOut()
-                    },
-                    help = "Create an app at app.trakt.tv/settings/apps (any redirect URI works), " +
-                        "then add its Client ID here or from your phone.",
-                    noun = "Client ID",
-                )
+        if (status.signedIn) {
+            AccountRow(app, status)
+            SwitchRow("Sync with Trakt", "$SENT Off stops both.", prefs.traktSync) { on ->
+                app.settings.update { it.copy(traktSync = on) }
+                if (on) scope.launch { app.trakt.sync() }
+            }
+        } else {
+            if (!builtIn) ClientIdStep(app, hasClient) { hasClient = it }
+            SignInStep(app, status, number = if (builtIn) null else 2, enabled = hasClient)
+            if (!hasClient) {
+                Hint("No Trakt app yet? Create one at app.trakt.tv/settings/apps (any redirect URI works), then add its Client ID here or from your phone.")
+            }
+            Text("Once you sign in, $SENT", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+    }
+}
+
+/** A numbered step: its number, a title and one line, and its buttons. */
+@Composable
+private fun Step(number: Int?, done: Boolean, active: Boolean, title: String, detail: String, detailColor: Color = Palette.muted, buttons: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (number != null) {
+            val (fill, ink) = when {
+                done -> Palette.ok to Palette.background
+                active -> Palette.accent to Palette.onAccent
+                else -> Palette.surfaceHigh to Palette.muted
+            }
+            Box(Modifier.size(26.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$number", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ink)
             }
         }
-        if (hasClient) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Account")
-                TraktAccount(app, status)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = detailColor, maxLines = 2)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) { buttons() }
+    }
+}
+
+@Composable
+private fun ClientIdStep(app: KinemaApp, saved: Boolean, onSaved: (Boolean) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val button = remember { FocusRequester() }
+
+    LaunchedEffect(saved, attempt) {
+        problem = null
+        if (!saved) return@LaunchedEffect
+        checking = true
+        problem = try {
+            app.trakt.checkClientId()
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.message ?: "Trakt didn't accept it."
+        }
+        checking = false
+    }
+
+    val failure = problem
+    val detail = when {
+        !saved -> "Paste the Client ID of your Trakt app, here or from your phone."
+        checking -> "Checking the Client ID…"
+        failure != null -> failure
+        else -> "Client ID saved · checked just now"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Step(1, done = saved && failure == null && !checking, active = !saved, title = "Your Trakt app", detail = detail, detailColor = if (failure != null) Palette.error else Palette.muted) {
+            if (!editing) {
+                OutlinedButton(onClick = { editing = true }, modifier = Modifier.focusRequester(button)) { Text(if (saved) "Replace" else "Add Client ID") }
+                if (saved) {
+                    OutlinedButton(
+                        onClick = {
+                            app.secrets.set(Secret.TraktClientId, null)
+                            onSaved(app.trakt.clientId() != null)
+                        },
+                        colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Palette.error),
+                    ) { Text("Remove") }
+                }
             }
         }
-        SwitchRow(
-            "Sync with Trakt",
-            "Kinema sends Trakt the IMDb ID, season and episode of what you play, how far you got, and what you mark watched. " +
-                "Movies and episodes watched elsewhere come back marked as watched. Off stops both.",
-            prefs.traktSync,
-        ) { on ->
-            app.settings.update { it.copy(traktSync = on) }
-            if (on) scope.launch { app.trakt.sync() }
+        if (editing) {
+            TokenEntry(
+                label = Secret.TraktClientId.label,
+                noun = "Client ID",
+                onSave = { id ->
+                    app.secrets.set(Secret.TraktClientId, id)
+                    editing = false
+                    if (saved) attempt++ else onSaved(true)
+                    runCatching { button.requestFocus() }
+                },
+                onCancel = {
+                    editing = false
+                    runCatching { button.requestFocus() }
+                },
+            )
         }
     }
 }
@@ -95,12 +176,10 @@ private sealed interface SignIn {
 }
 
 @Composable
-private fun TraktAccount(app: KinemaApp, status: TraktStatus) {
+private fun SignInStep(app: KinemaApp, status: TraktStatus, number: Int?, enabled: Boolean) {
     var attempt by remember { mutableIntStateOf(0) }
     var signIn by remember { mutableStateOf<SignIn?>(null) }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val mainButton = remember { FocusRequester() }
+    val button = remember { FocusRequester() }
 
     // A sign-in runs while its attempt is current; Cancel (or leaving) stops the polling.
     LaunchedEffect(attempt) {
@@ -115,49 +194,19 @@ private fun TraktAccount(app: KinemaApp, status: TraktStatus) {
             return@LaunchedEffect
         }
         signIn = SignIn.Code(code)
-        val problem = app.trakt.finishSignIn(code)
-        signIn = problem?.let { SignIn.Failed(it) }
-        if (problem == null) runCatching { mainButton.requestFocus() }
+        signIn = app.trakt.finishSignIn(code)?.let { SignIn.Failed(it) }
     }
 
-    val (dot, title, detail) = when {
-        status.signedIn -> Triple(
-            if (status.problem != null) Palette.error else Palette.ok,
-            status.username?.let { "Signed in as $it" } ?: "Signed in",
-            when {
-                status.syncing -> "Syncing…"
-                status.problem != null -> status.problem
-                status.lastSync != null -> "Watched marks synced ${historyDay(status.lastSync, System.currentTimeMillis()).lowercaseDay()} at ${historyTime(status.lastSync)}"
-                else -> "Watched marks sync soon."
-            },
-        )
-        else -> Triple(Palette.muted, "Not signed in", status.problem ?: "Sign in with a code on your phone.")
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(Modifier.size(10.dp).background(dot, CircleShape))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 2)
-            }
-            if (status.signedIn) {
-                OutlinedButton(onClick = { scope.launch { app.trakt.sync(force = true) } }, enabled = !status.syncing, modifier = Modifier.focusRequester(mainButton)) {
-                    Text("Sync now")
-                }
-                OutlinedButton(
-                    onClick = { confirmSignOut = true },
-                    colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Palette.error),
-                ) { Text("Sign out") }
-            } else {
-                OutlinedButton(onClick = { attempt++ }, modifier = Modifier.focusRequester(mainButton)) { Text("Sign in") }
-            }
-        }
-        (signIn as? SignIn.Failed)?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = Palette.error) }
+    val failed = (signIn as? SignIn.Failed)?.message ?: status.problem
+    Step(
+        number,
+        done = false,
+        active = enabled,
+        title = "Sign in",
+        detail = failed ?: "A code appears here. Enter it on your phone at trakt.tv.",
+        detailColor = if (failed != null) Palette.error else Palette.muted,
+    ) {
+        OutlinedButton(onClick = { attempt++ }, enabled = enabled, modifier = Modifier.focusRequester(button)) { Text("Sign in") }
     }
 
     val pending = signIn
@@ -167,9 +216,58 @@ private fun TraktAccount(app: KinemaApp, status: TraktStatus) {
             onCancel = {
                 attempt = 0
                 signIn = null
-                runCatching { mainButton.requestFocus() }
+                runCatching { button.requestFocus() }
             },
         )
+    }
+}
+
+/** Signed in: who, when marks last came back, Sync now and Sign out. */
+@Composable
+private fun AccountRow(app: KinemaApp, status: TraktStatus) {
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val syncButton = remember { FocusRequester() }
+    // Arriving here from the sign-in dialog, focus lands on the account, not the tabs.
+    LaunchedEffect(Unit) { runCatching { syncButton.requestFocus() } }
+
+    val problem = status.problem
+    val last = status.lastSync
+    val detail = when {
+        status.syncing -> "Syncing…"
+        problem != null -> problem
+        last != null -> {
+            val day = historyDay(last, System.currentTimeMillis())
+            val on = if (day == "Today" || day == "Yesterday") day.lowercase() else "on $day"
+            "Watched marks synced $on at ${historyTime(last)}"
+        }
+        else -> "Watched marks sync in a moment."
+    }
+    val name = status.username
+    Row(
+        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(36.dp).background(Palette.surfaceHigh, CircleShape), contentAlignment = Alignment.Center) {
+            Text(name?.firstOrNull()?.uppercase() ?: "T", fontWeight = FontWeight.Bold, color = Palette.text)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(name?.let { "Signed in as $it" } ?: "Signed in", style = MaterialTheme.typography.titleSmall, color = Palette.text)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(7.dp).background(if (problem != null) Palette.error else Palette.ok, CircleShape))
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 2)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
+            OutlinedButton(onClick = { scope.launch { app.trakt.sync(force = true) } }, enabled = !status.syncing, modifier = Modifier.focusRequester(syncButton)) {
+                Text("Sync now")
+            }
+            OutlinedButton(
+                onClick = { confirmSignOut = true },
+                colors = ButtonDefaults.colors(containerColor = Color.Transparent, contentColor = Palette.error),
+            ) { Text("Sign out") }
+        }
     }
 
     if (confirmSignOut) {
@@ -183,7 +281,6 @@ private fun TraktAccount(app: KinemaApp, status: TraktStatus) {
             onSecond = {
                 confirmSignOut = false
                 app.trakt.signOut()
-                runCatching { mainButton.requestFocus() }
             },
             onDismiss = { confirmSignOut = false },
         )
@@ -197,7 +294,7 @@ private fun SignInDialog(code: TraktDeviceCode?, onCancel: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
     Dialog(onDismissRequest = onCancel) {
         Column(
-            Modifier.background(Palette.panel, RoundedCornerShape(20.dp)).padding(32.dp),
+            Modifier.background(Palette.panel, RoundedCornerShape(18.dp)).padding(horizontal = 32.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -206,23 +303,25 @@ private fun SignInDialog(code: TraktDeviceCode?, onCancel: () -> Unit) {
                 Text("Getting a code…", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
             } else {
                 val site = code.verificationUrl.removePrefix("https://").removePrefix("http://").trimEnd('/')
-                Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(26.dp), verticalAlignment = Alignment.CenterVertically) {
                     val qr = remember(code.verificationUrl) { qrBitmap(code.verificationUrl) }
                     Box(Modifier.background(Color.White, RoundedCornerShape(10.dp)).padding(10.dp)) {
-                        Image(qr, contentDescription = "QR code for $site", filterQuality = FilterQuality.None, modifier = Modifier.size(150.dp))
+                        Image(qr, contentDescription = "QR code for $site", filterQuality = FilterQuality.None, modifier = Modifier.size(130.dp))
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("On your phone, open", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                         Text(site, style = MaterialTheme.typography.titleMedium, color = Palette.text)
                         Text("and enter", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-                        Text(code.userCode, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Palette.text)
+                        Text(code.userCode, fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = Palette.text)
                     }
                 }
-                Text("Waiting for Trakt…", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(8.dp).background(Palette.accent, CircleShape))
+                    val minutes = (code.expiresIn + 59) / 60
+                    Text("Waiting for Trakt · the code works for $minutes minutes", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                }
             }
             OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancel)) { Text("Cancel") }
         }
     }
 }
-
-private fun String.lowercaseDay(): String = if (this == "Today" || this == "Yesterday") lowercase() else "on $this"

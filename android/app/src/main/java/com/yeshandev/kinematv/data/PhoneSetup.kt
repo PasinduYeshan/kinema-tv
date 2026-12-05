@@ -18,11 +18,11 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** The kinds of key Kinema uses, as the TV checklist and the phone page show them. */
-enum class KeyGroup(val title: String, val required: Boolean, val purpose: String) {
-    Debrid("Debrid account", true, "Plays sources through your own account"),
-    Tmdb("TMDB", false, "Richer details, posters and episode names"),
-    OpenSubtitles("OpenSubtitles", false, "Finds subtitles when a video has none in your language"),
-    Trakt("Trakt", false, "Syncs what you watch with your Trakt account"),
+enum class KeyGroup(val title: String, val required: Boolean, val purpose: String, val brief: String) {
+    Debrid("Debrid account", true, "Plays sources through your own account", "Needed to play"),
+    Tmdb("TMDB", false, "Richer details, posters and episode names", "Optional · richer details"),
+    OpenSubtitles("OpenSubtitles", false, "Finds subtitles when a video has none in your language", "Optional · finds missing subtitles"),
+    Trakt("Trakt", false, "Syncs what you watch with your Trakt account", "Optional · syncs what you watch"),
 }
 
 enum class KeyState { NotSet, Saved, Checking, Connected, Failed }
