@@ -3,7 +3,9 @@ package com.yeshandev.kinematv.providers
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
+import mockwebserver3.RecordedRequest
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,8 +38,16 @@ class TmdbDetailTest {
         assertTrue(d.episodes.isEmpty())
         assertEquals(1, server.requestCount)
 
-        reply("""{"episodes":[{"episode_number":1,"name":"One"},{"episode_number":2,"name":"Two"}]}""")
-        reply("""{"episodes":[{"episode_number":1,"name":"Three"}]}""")
+        // Seasons load in parallel, so each reply goes by path rather than by order.
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse.Builder().code(200).body(
+                when (request.url.encodedPath) {
+                    "/tv/7/season/1" -> """{"episodes":[{"episode_number":1,"name":"One"},{"episode_number":2,"name":"Two"}]}"""
+                    "/tv/7/season/2" -> """{"episodes":[{"episode_number":1,"name":"Three"}]}"""
+                    else -> "{}"
+                },
+            ).build()
+        }
         val episodes = tmdb.episodes(ref)
         assertEquals(setOf(1 to 1, 1 to 2, 2 to 1), episodes.map { it.season to it.episode }.toSet())
         // Two season requests; the title itself isn't asked for again, and the empty season is skipped.
