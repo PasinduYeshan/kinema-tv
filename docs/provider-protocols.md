@@ -940,3 +940,39 @@ Code: `crates/kinema-desktop/src/app.rs` (`AppAction::Prepare`,
   "take the first". RD `selectFiles` returns 204 with no body (do not parse
   JSON) and `addMagnet` returns 201 (accept any 2xx). AD `isPremium` must be a
   JSON boolean, and AD upload must return exactly one magnet.
+
+## 10. Trakt (optional sync)
+
+Kotlin only (`providers/Trakt.kt`, `data/TraktSync.kt`). Sign-in on
+`https://auth.trakt.tv`, everything else on `https://api.trakt.tv`. Every
+request carries `trakt-api-version: 2`, `trakt-api-key: <Client ID>` and a
+`KinemaTV/<version>` User-Agent; account calls add `Authorization: Bearer`.
+The Client ID is the user's own (Settings › Trakt or the phone page), or one
+a build carries through the `kinema.traktClientId` Gradle property. No client
+secret is used.
+
+| Step | Request | Notes |
+| --- | --- | --- |
+| Sign in | `POST /oauth/device/code` `{client_id}` | Shows `user_code` and `verification_url` with a QR code. |
+| Wait | `POST /oauth/device/token` `{code, client_id}` every `interval` s | 400 pending, 429 slower (+1 s), 404/409/410 code ended, 418 declined. |
+| Refresh | `POST /oauth/token` `grant_type=refresh_token` | A day before the 7-day token ends. Each refresh token works once; a refused one signs out. |
+| Sign out | `POST /oauth/revoke` `{token, client_id}` | Best effort. |
+| Episode ID | `GET /shows/{imdb}/seasons/{s}/episodes/{e}` | Scrobbling names an episode by its Trakt ID only; cached in memory (200). |
+| Playing | `POST /scrobble/{start,pause,stop}` | Movie by IMDb ID with title and year; episode by Trakt ID. 409 (just sent) and 422 (under 1%) are fine. |
+| Hand marks | `POST /sync/history`, `/sync/history/remove` | Shows by IMDb ID with season and episode numbers. |
+| Changes | `GET /sync/last_activities` | `movies.watched_at`, `episodes.watched_at`; unchanged means nothing to fetch. |
+| Watched | `GET /sync/watched/movies`, `/sync/watched/shows` | Up to 24 MB each; parsed off the main thread. |
+
+Rules:
+
+- Player events wait 2 s and collapse: only the last event per item counts,
+  a repeat of what was last sent is dropped, writes go one a second. A stop
+  says watched exactly when Kinema does (at least 90%, else at most 79%), so
+  Trakt's 80% rule agrees with the TV.
+- Watched marks from Trakt live in `trakt-watched.json`, not in
+  `library.json`, so the saves made every 10 s while playing stay small.
+  In memory they are laid over local progress: a mark newer than the
+  playback here wins; a playback or unmark here since then stays.
+- Sync runs 6 s after start, when the app returns after 6 hours, after
+  sign-in, and from *Sync now*. *Sync with Trakt* off stops sending and
+  fetching; sign-out drops the marks that came from Trakt.

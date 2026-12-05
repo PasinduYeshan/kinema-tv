@@ -18,10 +18,11 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /** The kinds of key Kinema uses, as the TV checklist and the phone page show them. */
-enum class KeyGroup(val title: String, val required: Boolean, val purpose: String) {
-    Debrid("Debrid account", true, "Plays sources through your own account"),
-    Tmdb("TMDB", false, "Richer details, posters and episode names"),
-    OpenSubtitles("OpenSubtitles", false, "Finds subtitles when a video has none in your language"),
+enum class KeyGroup(val title: String, val required: Boolean, val purpose: String, val brief: String) {
+    Debrid("Debrid account", true, "Plays sources through your own account", "Needed to play"),
+    Tmdb("TMDB", false, "Richer details, posters and episode names", "Optional · richer details"),
+    OpenSubtitles("OpenSubtitles", false, "Finds subtitles when a video has none in your language", "Optional · finds missing subtitles"),
+    Trakt("Trakt", false, "Syncs what you watch with your Trakt account", "Optional · syncs what you watch"),
 }
 
 enum class KeyState { NotSet, Saved, Checking, Connected, Failed }
@@ -149,6 +150,7 @@ class PhoneSetupServer(
                 "opensubtitles_key" to Secret.OpenSubtitlesKey,
                 "opensubtitles_user" to Secret.OpenSubtitlesUser,
                 "opensubtitles_password" to Secret.OpenSubtitlesPassword,
+                "trakt_client_id" to Secret.TraktClientId,
             )
             val keys = fields.mapNotNull { (field, secret) -> form[field]?.trim()?.takeIf { it.isNotEmpty() }?.let { secret to it } }.toMap()
             return PhoneSubmission(service, keys)
