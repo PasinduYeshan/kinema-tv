@@ -69,7 +69,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
-import com.yeshandev.kinematv.BuildConfig
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.data.DebridService
@@ -603,32 +602,6 @@ private fun EntryField(value: String, onChange: (String) -> Unit, placeholder: S
             inner()
         },
     )
-}
-
-@Composable
-private fun AboutGroup() {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Header("About", null)
-        Column(
-            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("Kinema for Android TV", style = MaterialTheme.typography.titleMedium, color = Palette.text)
-            Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-            Text("Developed by Pasindu Yeshan  ·  yeshandev.com", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
-            Text("Free and open source: github.com/PasinduYeshan/kinema-tv", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("Based on")
-            Text("Kinema by ThilinaTLM, the desktop app whose rules this TV app reuses (github.com/ThilinaTLM/kinema). Apache License 2.0.", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("Credits")
-            Hint("Catalog from Cinemeta and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.")
-            Hint("Subtitle search by OpenSubtitles.com.")
-            Hint("Icons by Lucide. Player by Media3.")
-        }
-    }
 }
 
 @Composable
