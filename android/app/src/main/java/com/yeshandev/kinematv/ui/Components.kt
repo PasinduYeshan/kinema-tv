@@ -16,6 +16,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -39,6 +47,12 @@ val POSTER_ROW_HEIGHT = 262.dp
 
 val ScreenPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp)
 
+/**
+ * Called when a poster has had focus for a moment, to start loading its title
+ * so opening it is quick. Provided by the root; does nothing in previews.
+ */
+val LocalPrefetch = staticCompositionLocalOf<(TitleRef) -> Unit> { {} }
+
 /** What a poster shows about watching it: a bar for how far, a corner badge, and the line under the name. */
 data class PosterInfo(val progress: Float? = null, val badge: String? = null, val caption: String? = null, val highlight: Boolean = false)
 
@@ -54,10 +68,19 @@ fun PosterCard(
     info: PosterInfo = PosterInfo(),
 ) {
     val progress = info.progress
+    val prefetch = LocalPrefetch.current
+    var focused by remember { mutableStateOf(false) }
+    // Resting on a poster, not passing over it on the way along the row.
+    LaunchedEffect(focused) {
+        if (focused) {
+            delay(PREFETCH_AFTER_MS)
+            prefetch(title)
+        }
+    }
     Column(modifier.width(132.dp)) {
         Card(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).onFocusChanged { focused = it.isFocused },
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
             scale = CardDefaults.scale(focusedScale = 1.06f),
         ) {
@@ -114,6 +137,8 @@ fun PosterCard(
         )
     }
 }
+
+private const val PREFETCH_AFTER_MS = 400L
 
 /** A titled row of posters. */
 @Composable

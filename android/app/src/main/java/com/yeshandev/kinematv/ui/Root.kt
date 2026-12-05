@@ -57,6 +57,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.model.Kind
@@ -80,6 +84,17 @@ fun KinemaRoot(app: KinemaApp) {
     val openTitle: (TitleRef) -> Unit = { nav.navigate(Routes.detail(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
 
+    // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
+    val context = LocalContext.current
+    val prefetch: (TitleRef) -> Unit = remember(app) {
+        { ref ->
+            app.catalog.prefetch(ref) { d ->
+                d.background?.let { SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build()) }
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalPrefetch provides prefetch) {
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             var barFocused by remember { mutableStateOf(false) }
@@ -201,6 +216,7 @@ fun KinemaRoot(app: KinemaApp) {
                 },
             )
         }
+    }
     }
 }
 

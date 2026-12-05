@@ -8,8 +8,17 @@ import com.yeshandev.kinematv.providers.Cinemeta
 import com.yeshandev.kinematv.providers.MetadataSource
 import com.yeshandev.kinematv.providers.Tmdb
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -77,43 +86,56 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
         return result
     }
 
-    /** Primary detail first, then each other provider fills only missing fields. Enrichment failures are quiet. */
-    suspend fun detail(ref: TitleRef): TitleDetail {
-        details[ref.id]?.let { return it }
-        val providers = ordered().ifEmpty { listOf(cinemeta) }
-        var base: TitleDetail? = null
-        var firstError: Exception? = null
-        for (p in providers) {
-            try {
-                base = p.detail(base?.ref ?: ref) ?: continue
-                break
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (firstError == null) firstError = e
-            }
+    /** A title's page as far as it has loaded: the full detail, else the first provider's answer. */
+    fun knownDetail(ref: TitleRef): TitleDetail? = details[ref.id] ?: loads[ref.id]?.state?.value
+
+    /** True once [detail] would return at once. */
+    fun hasDetail(ref: TitleRef): Boolean = details.containsKey(ref.id)
+
+    /** The full detail: every provider merged. */
+    suspend fun detail(ref: TitleRef): TitleDetail = details[ref.id] ?: load(ref).job.await()
+
+    /**
+     * The detail as it arrives: the primary provider's answer first, so the page
+     * can draw, then the merged one. Ends after the merged one; fails only when
+     * no provider knows the title.
+     */
+    fun detailUpdates(ref: TitleRef): Flow<TitleDetail> = channelFlow {
+        details[ref.id]?.let { send(it); return@channelFlow }
+        val load = load(ref)
+        val partial = launch { load.state.collect { if (it != null) send(it) } }
+        val full = load.job.await()
+        partial.cancel()
+        send(full)
+    }
+
+    /**
+     * Starts loading a title in the background, such as when its card has focus
+     * for a moment, and hands the result to [loaded] (to fetch its backdrop, say).
+     */
+    fun prefetch(ref: TitleRef, loaded: (TitleDetail) -> Unit = {}) {
+        if (details.containsKey(ref.id)) return
+        val load = load(ref)
+        scope.launch { runCatching { load.job.await() }.getOrNull()?.let(loaded) }
+    }
+
+    private class Load(val state: MutableStateFlow<TitleDetail?>, val job: Deferred<TitleDetail>)
+
+    /** One load per title at a time, shared by the page, the player and prefetching. */
+    private val loads = ConcurrentHashMap<String, Load>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun load(ref: TitleRef): Load = loads.computeIfAbsent(ref.id) {
+        val state = MutableStateFlow<TitleDetail?>(null)
+        val job = scope.async(start = CoroutineStart.LAZY) { merged(ref) { state.value = it } }
+        Load(state, job).also { l ->
+            job.invokeOnCompletion { loads.remove(ref.id, l) }
+            job.start()
         }
-        var merged = base ?: throw (firstError ?: ProviderException.Service(primaryName, "this title wasn't found"))
-        for (p in providers) {
-            if (p.name in merged.sources) continue
-            // A cancelled load must not be cached as a title without its other sources.
-            val extra = try { p.detail(merged.ref) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } ?: continue
-            if (extra.ref.imdbId != null && merged.ref.imdbId != null && extra.ref.imdbId != merged.ref.imdbId) continue
-            merged = merged.copy(
-                ref = merged.ref.copy(
-                    id = merged.ref.imdbId ?: extra.ref.imdbId ?: merged.ref.id,
-                    poster = merged.ref.poster ?: extra.ref.poster,
-                    year = merged.ref.year ?: extra.ref.year,
-                ),
-                description = merged.description ?: extra.description,
-                background = merged.background ?: extra.background,
-                genres = merged.genres.ifEmpty { extra.genres },
-                runtime = merged.runtime ?: extra.runtime,
-                rating = merged.rating ?: extra.rating,
-                episodes = merged.episodes.ifEmpty { extra.episodes },
-                sources = merged.sources + p.name,
-            )
-        }
+    }
+
+    private suspend fun merged(ref: TitleRef, first: (TitleDetail) -> Unit): TitleDetail {
+        val merged = mergeDetail(ordered().ifEmpty { listOf(cinemeta) }, ref, primaryName, first)
         details[ref.id] = merged
         details[merged.ref.id] = merged
         return merged
@@ -125,4 +147,71 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
         const val ROW_TTL_MS = 30 * 60 * 1000L
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
     }
+}
+
+/**
+ * Primary detail first, then each other provider fills only missing fields.
+ * Enrichment and the episode list load in parallel, after [first] has the
+ * primary answer; their failures are quiet.
+ */
+internal suspend fun mergeDetail(
+    providers: List<MetadataSource>,
+    ref: TitleRef,
+    primaryName: String,
+    first: (TitleDetail) -> Unit = {},
+): TitleDetail = coroutineScope {
+    var base: TitleDetail? = null
+    var from: MetadataSource? = null
+    var firstError: Exception? = null
+    for (p in providers) {
+        try {
+            base = p.detail(base?.ref ?: ref, episodes = false) ?: continue
+            from = p
+            break
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (firstError == null) firstError = e
+        }
+    }
+    val primary = base ?: throw (firstError ?: ProviderException.Service(primaryName, "this title wasn't found"))
+    first(primary)
+
+    suspend fun <T> quiet(block: suspend () -> T): T? =
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
+    val others = providers.filter { it !== from && it.name !in primary.sources }
+    // The primary's own episodes first; another provider's only if it has none.
+    val ownEpisodes = async {
+        if (primary.ref.kind == Kind.Series && primary.episodes.isEmpty()) quiet { from!!.episodes(primary.ref) }.orEmpty() else primary.episodes
+    }
+    val extras = others.map { p -> p to async { quiet { p.detail(primary.ref, episodes = false) } } }
+
+    var merged = primary
+    for ((p, pending) in extras) {
+        val extra = pending.await() ?: continue
+        if (extra.ref.imdbId != null && merged.ref.imdbId != null && extra.ref.imdbId != merged.ref.imdbId) continue
+        merged = merged.copy(
+            ref = merged.ref.copy(
+                id = merged.ref.imdbId ?: extra.ref.imdbId ?: merged.ref.id,
+                poster = merged.ref.poster ?: extra.ref.poster,
+                year = merged.ref.year ?: extra.ref.year,
+            ),
+            description = merged.description ?: extra.description,
+            background = merged.background ?: extra.background,
+            genres = merged.genres.ifEmpty { extra.genres },
+            runtime = merged.runtime ?: extra.runtime,
+            rating = merged.rating ?: extra.rating,
+            episodes = merged.episodes.ifEmpty { extra.episodes },
+            sources = merged.sources + p.name,
+        )
+    }
+    var episodes = ownEpisodes.await().ifEmpty { merged.episodes }
+    if (merged.ref.kind == Kind.Series && episodes.isEmpty()) {
+        for ((p, _) in extras) {
+            episodes = quiet { p.episodes(merged.ref) }.orEmpty()
+            if (episodes.isNotEmpty()) break
+        }
+    }
+    merged.copy(episodes = episodes)
 }

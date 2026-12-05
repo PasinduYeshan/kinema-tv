@@ -47,7 +47,7 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
         return parseMetas(body, kind)
     }
 
-    override suspend fun detail(ref: TitleRef): TitleDetail? {
+    override suspend fun detail(ref: TitleRef, episodes: Boolean): TitleDetail? {
         val imdb = ref.imdbId ?: return null
         val body = try {
             Http.getJson(get("meta", type(ref.kind), "$imdb.json"), name, CAP, Http.catalog)

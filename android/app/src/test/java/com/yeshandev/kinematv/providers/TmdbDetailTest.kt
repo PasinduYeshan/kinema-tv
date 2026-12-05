@@ -1,0 +1,49 @@
+package com.yeshandev.kinematv.providers
+
+import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.TitleRef
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class TmdbDetailTest {
+    private lateinit var server: MockWebServer
+
+    @Before fun start() {
+        server = MockWebServer()
+        server.start()
+    }
+
+    @After fun stop() = server.close()
+
+    private fun reply(body: String) = server.enqueue(MockResponse.Builder().code(200).body(body).build())
+
+    private val show = """{"id":7,"name":"Show","imdb_id":null,"external_ids":{"imdb_id":"tt1234567"},
+        "seasons":[{"season_number":1,"episode_count":2},{"season_number":2,"episode_count":1},{"season_number":3,"episode_count":0}]}"""
+
+    @Test
+    fun detailWithoutEpisodesIsOneRequestAndEpisodesLoadOnlyTheSeasons() = runBlocking {
+        val tmdb = Tmdb({ "token" }, server.url("/"))
+        val ref = TitleRef("tmdb:tv:7", Kind.Series, "Show")
+        reply(show)
+        val d = tmdb.detail(ref, episodes = false)!!
+        assertEquals("tt1234567", d.ref.id)
+        assertTrue(d.episodes.isEmpty())
+        assertEquals(1, server.requestCount)
+
+        reply("""{"episodes":[{"episode_number":1,"name":"One"},{"episode_number":2,"name":"Two"}]}""")
+        reply("""{"episodes":[{"episode_number":1,"name":"Three"}]}""")
+        val episodes = tmdb.episodes(ref)
+        assertEquals(setOf(1 to 1, 1 to 2, 2 to 1), episodes.map { it.season to it.episode }.toSet())
+        // Two season requests; the title itself isn't asked for again, and the empty season is skipped.
+        assertEquals(3, server.requestCount)
+        val paths = listOf(server.takeRequest(), server.takeRequest(), server.takeRequest()).map { it.url.encodedPath }
+        assertEquals("/tv/7", paths[0])
+        assertEquals(setOf("/tv/7/season/1", "/tv/7/season/2"), paths.drop(1).toSet())
+    }
+}
