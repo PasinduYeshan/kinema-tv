@@ -672,7 +672,8 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     fun back() {
         when {
             finished -> onExit()
-            overlay == Overlay.Controls -> overlay = Overlay.None
+            // One Back opens the title panel, controls showing or not; its Resume returns.
+            overlay == Overlay.Controls -> openInfo()
             overlay == Overlay.Tracks -> overlay = Overlay.None
             overlay == Overlay.Search -> overlay = Overlay.Tracks
             overlay == Overlay.UpNext -> {
@@ -753,7 +754,20 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             val a = aspect
             if (a != null) {
                 AndroidView(
-                    factory = { ctx -> SurfaceView(ctx).also { player.setVideoSurfaceView(it) } },
+                    factory = { ctx ->
+                        SurfaceView(ctx).also { view ->
+                            player.setVideoSurfaceView(view)
+                            // Leaving the app takes the surface away. A paused video draws nothing on
+                            // the new one until it plays, so seeking to where it is shows the frame again.
+                            view.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                                override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                                    if (firstFrameShown && !player.playWhenReady) player.seekTo(player.currentPosition)
+                                }
+                                override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+                                override fun surfaceDestroyed(holder: android.view.SurfaceHolder) = Unit
+                            })
+                        }
+                    },
                     modifier = Modifier.aspectRatio(a),
                 )
             }

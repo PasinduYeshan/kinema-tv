@@ -101,11 +101,24 @@ class Tmdb(
         }
     }
 
-    override suspend fun detail(ref: TitleRef): TitleDetail? {
+    /** IMDb ID to TMDB ID and a series' season numbers, so loading episodes later needs no repeat. */
+    private val ids = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val seasonNumbers = java.util.concurrent.ConcurrentHashMap<Long, List<Int>>()
+
+    private suspend fun tmdbId(ref: TitleRef): Long? =
+        ref.id.removePrefix("tmdb:${kindPath(ref.kind)}:").toLongOrNull()
+            ?: ref.imdbId?.let { imdb -> ids["${ref.kind}|$imdb"] ?: find(imdb, ref.kind)?.also { ids["${ref.kind}|$imdb"] = it } }
+
+    override suspend fun episodes(ref: TitleRef): List<EpisodeInfo> {
+        if (!active || ref.kind != Kind.Series) return emptyList()
+        val id = tmdbId(ref) ?: return emptyList()
+        val numbers = seasonNumbers[id] ?: return detail(ref, episodes = true)?.episodes.orEmpty()
+        return seasons(id, numbers)
+    }
+
+    override suspend fun detail(ref: TitleRef, episodes: Boolean): TitleDetail? {
         if (!active) return null
-        val tmdbId = ref.id.removePrefix("tmdb:${kindPath(ref.kind)}:").toLongOrNull()
-            ?: ref.imdbId?.let { find(it, ref.kind) }
-            ?: return null
+        val tmdbId = tmdbId(ref) ?: return null
         val kind = kindPath(ref.kind)
         val body = call("$kind/$tmdbId", "append_to_response" to "external_ids")
         val top = body["imdb_id"].text()
@@ -118,7 +131,12 @@ class Tmdb(
         val date = (if (ref.kind == Kind.Movie) body["release_date"] else body["first_air_date"]).text()
         val runtime = (body["runtime"].long() ?: body["episode_run_time"].arr()?.firstNotNullOfOrNull { it.long()?.takeIf { m -> m > 0 } })
             ?.takeIf { it > 0 }?.let { "$it min" }
-        val episodes = if (ref.kind == Kind.Series) seasons(tmdbId, body) else emptyList()
+        val list = if (ref.kind == Kind.Series) {
+            val numbers = seasonList(body).also { seasonNumbers[tmdbId] = it }
+            if (episodes) seasons(tmdbId, numbers) else emptyList()
+        } else {
+            emptyList()
+        }
         return TitleDetail(
             ref = ref.copy(
                 id = imdb ?: ref.imdbId ?: ref.id,
@@ -131,17 +149,19 @@ class Tmdb(
             genres = body["genres"].arr().orEmpty().mapNotNull { it["name"].text() }.take(8),
             runtime = runtime,
             rating = body["vote_average"].toString().toDoubleOrNull()?.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) },
-            episodes = episodes,
+            episodes = list,
             sources = listOf(name),
         )
     }
 
-    private suspend fun seasons(tvId: Long, body: JsonElement): List<EpisodeInfo> = coroutineScope {
-        val numbers = body["seasons"].arr().orEmpty()
-            .mapNotNull { s -> s["season_number"].long()?.toInt()?.takeIf { (s["episode_count"].long() ?: 0) > 0 } }
-            .filter { it in 0..1000 }
-            .distinct()
-        val gate = Semaphore(4)
+    private fun seasonList(body: JsonElement): List<Int> = body["seasons"].arr().orEmpty()
+        .mapNotNull { s -> s["season_number"].long()?.toInt()?.takeIf { (s["episode_count"].long() ?: 0) > 0 } }
+        .filter { it in 0..1000 }
+        .distinct()
+
+    private suspend fun seasons(tvId: Long, numbers: List<Int>): List<EpisodeInfo> = coroutineScope {
+        // Six at a time: a long show's seasons arrive in two rounds instead of four.
+        val gate = Semaphore(6)
         numbers.map { n ->
             async {
                 gate.withPermit {

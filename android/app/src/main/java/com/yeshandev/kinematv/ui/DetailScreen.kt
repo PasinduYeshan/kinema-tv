@@ -86,15 +86,20 @@ import uniffi.kinema_tv_core.defaultSeason
 /** Detail: decide to watch this title (or episode). */
 @Composable
 fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, onOpenTitle: (TitleRef) -> Unit) {
-    var detail by remember { mutableStateOf<TitleDetail?>(null) }
+    // What is already known draws on the first frame: a title opened before, or one
+    // prefetched while its card had focus.
+    var detail by remember { mutableStateOf(app.catalog.knownDetail(ref)) }
+    var complete by remember { mutableStateOf(app.catalog.hasDetail(ref)) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     val library by app.library.state.collectAsState()
 
     LaunchedEffect(ref.id, attempt) {
+        if (complete) return@LaunchedEffect
         error = null
         try {
-            detail = app.catalog.detail(ref)
+            app.catalog.detailUpdates(ref).collect { detail = it }
+            complete = true
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -105,15 +110,28 @@ fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, on
     val d = detail
     when {
         error != null && d == null -> Message("Couldn't load ${ref.name}", error, action = "Try again", onAction = { attempt++ })
-        d == null -> Loading("Loading ${ref.name}…")
-        else -> DetailBody(app, d, library, onPlay)
+        d == null -> DetailPlaceholder(ref)
+        else -> DetailBody(app, d, complete, library, onPlay)
+    }
+}
+
+/** The card's own title and year where the page will be, while the first provider answers. */
+@Composable
+private fun DetailPlaceholder(ref: TitleRef) {
+    Column(
+        Modifier.fillMaxSize().background(Palette.background).padding(start = 48.dp, end = 48.dp, top = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(ref.name, style = MaterialTheme.typography.displaySmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
+        Text(listOfNotNull(ref.year, "Loading…").joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
     }
 }
 
 @Composable
-private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onPlay: (PlayTarget) -> Unit) {
+private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, library: LibraryData, onPlay: (PlayTarget) -> Unit) {
     val title = d.ref
     val playFocus = remember { FocusRequester() }
+    var playFocusedOnce by remember { mutableStateOf(false) }
     val moreFocus = remember { FocusRequester() }
     val inLibrary = library.titles.any { it.title.id == title.id }
     val seasons = d.seasons
@@ -123,7 +141,8 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
     var showMore by remember { mutableStateOf(false) }
 
     val continueAt = remember(d, library) { continuePoint(d, library) }
-    var season by remember(d) {
+    // Kept while the rest of the title loads: only a new season list resets it.
+    var season by remember(title.id, seasons) {
         mutableStateOf(defaultSeason(null, continueAt, counts)?.toInt() ?: seasons.firstOrNull())
     }
 
@@ -145,9 +164,14 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
     val primaryFraction = primaryProgress?.takeIf { resuming }?.durationMs?.takeIf { it > 0 }?.let { (primaryProgress.positionMs.toFloat() / it).coerceIn(0f, 1f) }
     val primaryLeft = primaryProgress?.takeIf { resuming }?.durationMs?.let { timeLeft((it - primaryProgress.positionMs).coerceAtLeast(0)) }
 
-    LaunchedEffect(d.ref.id) {
-        app.library.touch(title)
-        runCatching { playFocus.requestFocus() }
+    LaunchedEffect(d.ref.id) { app.library.touch(title) }
+    // Focus starts on the first button, and moves to Play when the episodes arrive and
+    // name one, if it is still on the button row.
+    var buttonsFocused by remember { mutableStateOf(false) }
+    val hasPlay = primaryTarget != null
+    LaunchedEffect(d.ref.id, hasPlay) {
+        if (!playFocusedOnce || buttonsFocused) runCatching { playFocus.requestFocus() }
+        playFocusedOnce = true
     }
     BackHandler(enabled = showMore) { showMore = false }
     // Back from More info: focus returns to its button (not on first show, where Play has it).
@@ -158,7 +182,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
 
     val episodes = remember(d, season) { season?.let { d.episodesIn(it) }.orEmpty() }
     // The episode the details under the row describe: the focused card, else where you'd continue.
-    var focusedEpisode by remember(d, season) {
+    var focusedEpisode by remember(episodes) {
         mutableStateOf(episodes.firstOrNull { it.season == primaryTarget?.season && it.episode == primaryTarget?.episode } ?: episodes.firstOrNull())
     }
     val showEpisodes = title.kind == Kind.Series && seasons.isNotEmpty() && title.imdbId != null
@@ -234,7 +258,8 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                         horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
                         verticalAlignment = Alignment.CenterVertically,
                         // The buttons may run past the text column (a film has four).
-                        modifier = Modifier.padding(top = 8.dp).moveTo(Key.DirectionDown, seasonTab.takeIf { showEpisodes }),
+                        modifier = Modifier.padding(top = 8.dp).onFocusChanged { buttonsFocused = it.hasFocus }
+                            .moveTo(Key.DirectionDown, seasonTab.takeIf { showEpisodes }),
                     ) {
                         if (primaryTarget != null && primaryLabel != null) {
                             Button(onClick = { onPlay(primaryTarget) }, modifier = Modifier.focusRequester(playFocus)) {
@@ -264,6 +289,11 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                     if (title.imdbId == null) {
                         Text("No IMDb ID is known for this title, so sources can't be looked up.", color = Palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+            }
+            if (!showEpisodes && !complete && title.kind == Kind.Series) {
+                item {
+                    Text("Loading episodes…", color = Palette.muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 48.dp, top = 28.dp))
                 }
             }
             if (showEpisodes) {
