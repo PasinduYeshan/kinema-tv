@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,8 +58,19 @@ import com.yeshandev.kinematv.data.timeLeft
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.CancellationException
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.tv.material3.Icon
+import androidx.tv.material3.IconButton
+import com.yeshandev.kinematv.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,6 +81,11 @@ fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListStat
     val library by app.library.state.collectAsState()
     val continuing = remember(library) { app.library.continueWatching(library) }
     val saved = remember(library) { library.titles.map { it.title } }
+    val prefs by app.settings.state.collectAsState()
+    // Trending and Top rated need a provider that has them (TMDB). Without one they are left
+    // out of the list, not drawn empty: an empty row would stop Down from reaching the rows below.
+    val trending = remember(prefs.providers) { app.catalog.listingSource(Listing.Trending) != null }
+    val topRated = remember(prefs.providers) { app.catalog.listingSource(Listing.TopRated) != null }
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(vertical = 16.dp),
@@ -72,18 +96,29 @@ fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListStat
             item(key = "continue") { Shelf("Continue watching", continuing, open, info = { resumeInfo(library, it) }) }
         }
         if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }) }
+        if (trending) {
+            item(key = "trending-series") { CatalogShelf(app, "Trending shows", Kind.Series, null, open, listing = Listing.Trending) }
+            item(key = "trending-movies") { CatalogShelf(app, "Trending movies", Kind.Movie, null, open, listing = Listing.Trending) }
+        }
         item(key = "series") { CatalogShelf(app, "Popular shows", Kind.Series, null, open) }
         item(key = "movies") { CatalogShelf(app, "Popular movies", Kind.Movie, null, open) }
+        if (topRated) {
+            item(key = "top-series") { CatalogShelf(app, "Top rated shows", Kind.Series, null, open, listing = Listing.TopRated) }
+            item(key = "top-movies") { CatalogShelf(app, "Top rated movies", Kind.Movie, null, open, listing = Listing.TopRated) }
+        }
         item(key = "credit") { CatalogCredit(app) }
     }
 }
 
-/** Shows or Movies: popular titles, then one row per genre. Rows load as they scroll into view. */
+/** Shows or Movies: popular, trending and top rated titles, then one row per genre. Rows load as they scroll into view. */
 @Composable
 fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState: LazyListState) {
     val noun = if (kind == Kind.Movie) "movies" else "shows"
     val genres = remember(kind) { Genre.rows(kind) }
     // Genre rows leave out what the Popular row already shows, so rows don't repeat.
+    val prefs by app.settings.state.collectAsState()
+    val trending = remember(prefs.providers) { app.catalog.listingSource(Listing.Trending) != null }
+    val topRated = remember(prefs.providers) { app.catalog.listingSource(Listing.TopRated) != null }
     var popularIds by remember(kind) { mutableStateOf(app.catalog.cachedRow(kind)?.map { it.id }?.toSet().orEmpty()) }
     LazyColumn(
         state = listState,
@@ -94,6 +129,8 @@ fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState
         item(key = "popular") {
             CatalogShelf(app, "Popular $noun", kind, null, open, onLoaded = { list -> popularIds = list.map { it.id }.toSet() })
         }
+        if (trending) item(key = "trending") { CatalogShelf(app, "Trending $noun", kind, null, open, listing = Listing.Trending) }
+        if (topRated) item(key = "top") { CatalogShelf(app, "Top rated $noun", kind, null, open, listing = Listing.TopRated) }
         items(genres, key = { it.name }) { genre -> CatalogShelf(app, genre.label, kind, genre, open, exclude = popularIds) }
         item(key = "credit") { CatalogCredit(app) }
     }
@@ -112,17 +149,23 @@ private fun CatalogShelf(
     open: (TitleRef) -> Unit,
     exclude: Set<String> = emptySet(),
     onLoaded: (List<TitleRef>) -> Unit = {},
+    listing: Listing? = null,
 ) {
     val prefs by app.settings.state.collectAsState()
     val library by app.library.state.collectAsState()
-    var items by remember(prefs.providers) { mutableStateOf(app.catalog.cachedRow(kind, genre)) }
+    // A list no active provider offers is left out, not filled with something else.
+    val source = listing?.let { app.catalog.listingSource(it) }
+    if (listing != null && source == null) return
+    var items by remember(prefs.providers, source) {
+        mutableStateOf(if (listing != null) app.catalog.cachedListing(kind, listing) else app.catalog.cachedRow(kind, genre))
+    }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(prefs.providers, attempt) {
+    LaunchedEffect(prefs.providers, source, attempt) {
         if (items != null) return@LaunchedEffect
         error = null
         try {
-            items = app.catalog.row(kind, genre).also(onLoaded)
+            items = (if (listing != null) app.catalog.listing(kind, listing) else app.catalog.row(kind, genre)).also(onLoaded)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -149,8 +192,10 @@ private fun CatalogShelf(
 
 @Composable
 private fun CatalogCredit(app: KinemaApp) {
+    val primary = app.catalog.primaryName
+    val lists = app.catalog.listingSource(Listing.Trending)?.takeIf { it != primary }
     Text(
-        "Catalog from ${app.catalog.primaryName}",
+        "Catalog from $primary" + (lists?.let { "  ·  Trending and Top rated from $it" } ?: ""),
         style = MaterialTheme.typography.labelSmall,
         color = Palette.muted,
         modifier = Modifier.padding(horizontal = 48.dp),
@@ -207,6 +252,29 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
     val scope = rememberCoroutineScope()
     val fieldFocus = remember { FocusRequester() }
     var searchJob by remember { mutableStateOf<Job?>(null) }
+    val recent by app.recentSearches.state.collectAsState()
+    val firstRecent = remember { FocusRequester() }
+    val micFocus = remember { FocusRequester() }
+    val showRecent = results == null && query.isBlank() && recent.isNotEmpty()
+    // A search that led to a title is kept, so it is one press next time.
+    val openResult: (TitleRef) -> Unit = { app.recentSearches.add(query); open(it) }
+
+    // Voice search through the system's speech input, when the TV has one.
+    val context = LocalContext.current
+    val voiceIntent = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a movie or show")
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+    }
+    val canSpeak = remember { voiceIntent.resolveActivity(context.packageManager) != null }
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == Activity.RESULT_OK && !heard.isNullOrEmpty()) query = heard.take(200)
+    }
+    fun listen() {
+        if (canSpeak) runCatching { voice.launch(voiceIntent) }
+    }
 
     LaunchedEffect(Unit) {
         // Opened from the search icon with nothing typed: go straight to the box.
@@ -245,6 +313,7 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
             Column(Modifier.padding(horizontal = 48.dp)) {
                 Text("Search", style = MaterialTheme.typography.headlineSmall, color = Palette.text, modifier = Modifier.padding(bottom = 16.dp))
                 Text("Title", style = MaterialTheme.typography.labelMedium, color = Palette.muted)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it.take(200) },
@@ -257,6 +326,17 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
                     modifier = Modifier
                         .padding(top = 6.dp)
                         .fillMaxWidth(0.6f)
+                        // Down goes to the newest search, not to whichever chip is nearest (Clear, often).
+                        .focusProperties { if (showRecent) down = firstRecent }
+                        // Right goes to the microphone; the on-screen keyboard has its own arrows for the text.
+                        .onPreviewKeyEvent {
+                            if (canSpeak && it.key == Key.DirectionRight && it.type == KeyEventType.KeyDown) {
+                                runCatching { micFocus.requestFocus() }
+                                true
+                            } else {
+                                false
+                            }
+                        }
                         .focusRequester(fieldFocus)
                         .dpadExit()
                         .onFocusChanged { focused = it.isFocused }
@@ -267,23 +347,51 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
                         inner()
                     },
                 )
+                if (canSpeak) {
+                    IconButton(onClick = { listen() }, modifier = Modifier.padding(top = 6.dp).focusRequester(micFocus)) {
+                        Icon(painterResource(R.drawable.ic_mic), contentDescription = "Voice search")
+                    }
+                }
+                }
             }
         }
         val r = results
         when {
             error != null -> item { Message("Search failed", error) }
             busy && r == null -> item { Loading("Searching…") }
+            showRecent -> item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Recent searches", style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(horizontal = 48.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), contentPadding = PaddingValues(horizontal = 48.dp)) {
+                        itemsIndexed(recent) { i, q ->
+                            FilterChip(
+                                selected = false,
+                                // Focus waits on the microphone, not the box, so the keyboard stays shut
+                                // and Down goes to the results.
+                                onClick = { query = q; runCatching { (if (canSpeak) micFocus else fieldFocus).requestFocus() } },
+                                colors = chipColors(),
+                                modifier = if (i == 0) Modifier.focusRequester(firstRecent) else Modifier,
+                            ) { Text(q, maxLines = 1) }
+                        }
+                        item {
+                            FilterChip(selected = false, onClick = { app.recentSearches.clear(); runCatching { fieldFocus.requestFocus() } }, colors = chipColors()) {
+                                Text("Clear")
+                            }
+                        }
+                    }
+                }
+            }
             r == null -> item {
                 Text(
-                    "Type at least two letters.",
+                    if (canSpeak) "Type at least two letters, or press the microphone." else "Type at least two letters.",
                     color = Palette.muted,
                     modifier = Modifier.padding(horizontal = 48.dp),
                 )
             }
             r.first.isEmpty() && r.second.isEmpty() -> item { Message("No titles match \"${query.trim()}\"", "Check the spelling or try a shorter name.") }
             else -> {
-                if (r.first.isNotEmpty()) item { Shelf("Movies", r.first, open) }
-                if (r.second.isNotEmpty()) item { Shelf("Shows", r.second, open) }
+                if (r.first.isNotEmpty()) item { Shelf("Movies", r.first, openResult) }
+                if (r.second.isNotEmpty()) item { Shelf("Shows", r.second, openResult) }
             }
         }
     }

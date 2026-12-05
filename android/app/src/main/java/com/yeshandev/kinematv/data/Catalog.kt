@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.data
 
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import com.yeshandev.kinematv.providers.Cinemeta
@@ -59,6 +60,23 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     }
 
     private fun rowKey(kind: Kind, genre: Genre?) = "$primaryName|$kind|${genre?.name ?: "popular"}"
+
+    /** The provider that gives [listing]: the primary if it can, else the first other active one. Null hides the row. */
+    fun listingSource(listing: Listing): String? = ordered().firstOrNull { it.offers(listing) }?.name
+
+    fun cachedListing(kind: Kind, listing: Listing): List<TitleRef>? =
+        listingKey(kind, listing)?.let { key -> rows[key]?.takeIf { now() - it.first < ROW_TTL_MS }?.second }
+
+    /** Trending or Top rated; empty when no active provider offers it. */
+    suspend fun listing(kind: Kind, listing: Listing): List<TitleRef> {
+        cachedListing(kind, listing)?.let { return it }
+        val source = ordered().firstOrNull { it.offers(listing) } ?: return emptyList()
+        val list = source.listing(kind, listing)
+        rows["${source.name}|$kind|${listing.name}"] = now() to list
+        return list
+    }
+
+    private fun listingKey(kind: Kind, listing: Listing) = listingSource(listing)?.let { "$it|$kind|${listing.name}" }
 
     private fun now() = android.os.SystemClock.elapsedRealtime()
 

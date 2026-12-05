@@ -10,6 +10,7 @@ import com.yeshandev.kinematv.data.text
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.async
@@ -62,6 +63,24 @@ class Tmdb(
         val id = (if (kind == Kind.Movie) genre.tmdbMovie else genre.tmdbTv) ?: return emptyList()
         return results(
             call("discover/${kindPath(kind)}", "with_genres" to id.toString(), "sort_by" to "popularity.desc", "include_adult" to "false", "page" to "1"),
+            kind,
+        )
+    }
+
+    override fun offers(listing: Listing): Boolean = active
+
+    override suspend fun listing(kind: Kind, listing: Listing): List<TitleRef> = when (listing) {
+        Listing.Trending -> results(call("trending/${kindPath(kind)}/week"), kind)
+        // Highest rated with enough votes to mean it: TMDB's own top list lets a new
+        // title with a few hundred votes lead.
+        Listing.TopRated -> results(
+            call(
+                "discover/${kindPath(kind)}",
+                "sort_by" to "vote_average.desc",
+                "vote_count.gte" to if (kind == Kind.Movie) "5000" else "2000",
+                "include_adult" to "false",
+                "page" to "1",
+            ),
             kind,
         )
     }
