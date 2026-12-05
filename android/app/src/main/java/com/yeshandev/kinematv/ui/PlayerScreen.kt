@@ -17,6 +17,11 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,6 +176,9 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var overlay by remember { mutableStateOf(Overlay.None) }
+    // The top edge of what the current overlay shows along the bottom, so subtitles
+    // rise just above it and no further. Tagged with its overlay, so a stale edge is ignored.
+    var overlayTop by remember { mutableStateOf<Pair<Overlay, Float>?>(null) }
     // The next-episode card: seconds left before it plays, and whether it was turned away.
     var upNextLeft by remember { mutableIntStateOf(UP_NEXT_SECONDS) }
     var upNextDismissed by remember { mutableStateOf(false) }
@@ -775,13 +783,21 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         AndroidView(
             factory = { ctx -> SubtitleView(ctx).also { subtitles = it } },
             update = { view ->
-                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lifted = overlay == Overlay.Controls || overlay == Overlay.UpNext || overlay == Overlay.Skip || overlay == Overlay.Skipped)
+                val top = overlayTop?.takeIf { it.first == overlay }?.second
+                val lift = if (top != null && view.height > 0) {
+                    ((view.height - top + SUBTITLE_GAP_DP * view.resources.displayMetrics.density) / view.height).coerceIn(0f, 0.5f)
+                } else {
+                    null
+                }
+                styleSubtitles(view, prefs.subtitleStyle, prefs.subtitleSize, lift)
                 // The title panel has its own text where subtitles would sit.
                 view.visibility = if (overlay == Overlay.Info) android.view.View.INVISIBLE else android.view.View.VISIBLE
             },
             modifier = Modifier.fillMaxSize(),
         )
 
+        val current = overlay
+        CompositionLocalProvider(LocalReportTop provides { top -> if (overlayTop != (current to top)) overlayTop = current to top }) {
         when (overlay) {
             Overlay.Controls -> Controls(
                 title = target.title.name,
@@ -892,6 +908,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 }
             }
             Overlay.None -> Unit
+        }
         }
 
         val message = error
@@ -1038,7 +1055,8 @@ private fun FinishedScreen(target: PlayTarget, detail: TitleDetail?, firstFocus:
  * so every video looks the same. While the controls show, the lines move above them.
  */
 @OptIn(UnstableApi::class)
-private fun styleSubtitles(view: SubtitleView, style: SubtitleStyle, size: SubtitleSize, lifted: Boolean) {
+/** [lift]: the bottom padding, as a fraction of the height, that clears an overlay; null for none. */
+private fun styleSubtitles(view: SubtitleView, style: SubtitleStyle, size: SubtitleSize, lift: Float?) {
     view.setApplyEmbeddedStyles(false)
     view.setApplyEmbeddedFontSizes(false)
     view.setStyle(
@@ -1062,7 +1080,18 @@ private fun styleSubtitles(view: SubtitleView, style: SubtitleStyle, size: Subti
         },
     )
     view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size.scale)
-    view.setBottomPaddingFraction(if (lifted) 0.36f else SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
+    view.setBottomPaddingFraction(maxOf(lift ?: 0f, SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION))
+}
+
+/** Space between the subtitles and an overlay under them. */
+private const val SUBTITLE_GAP_DP = 12
+
+/** Set by the player: a bottom overlay reports its top edge so subtitles can sit just above it. */
+private val LocalReportTop = staticCompositionLocalOf<(Float) -> Unit> { {} }
+
+private fun Modifier.reportsTop(): Modifier = composed {
+    val report = LocalReportTop.current
+    onGloballyPositioned { report(it.boundsInRoot().top) }
 }
 
 /** "S1:E3 · Episode title" for an episode, null for a movie. */
@@ -1109,7 +1138,7 @@ private fun BoxScope.UpNextCard(
         label = "up next",
     )
     Column(
-        Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp),
+        Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp).reportsTop(),
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -1130,7 +1159,7 @@ private fun BoxScope.SkipButton(label: String, focus: FocusRequester, onClick: (
     PillButton(
         label,
         R.drawable.ic_forward,
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp).focusRequester(focus),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp).reportsTop().focusRequester(focus),
         onClick = onClick,
     )
 }
@@ -1138,7 +1167,7 @@ private fun BoxScope.SkipButton(label: String, focus: FocusRequester, onClick: (
 /** Over the credits of a film or last episode, or when the next episode doesn't play by itself. */
 @Composable
 private fun BoxScope.CreditsChoice(nextLabel: String, firstFocus: FocusRequester, onNext: () -> Unit, onCredits: () -> Unit) {
-    Row(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
+    Row(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp).reportsTop(), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
         PillButton("Watch credits", null, primary = false, onClick = onCredits)
         PillButton(nextLabel, R.drawable.ic_forward, modifier = Modifier.focusRequester(firstFocus), onClick = onNext)
     }
@@ -1151,6 +1180,7 @@ private fun BoxScope.SkippedNote(kind: SegmentKind, focus: FocusRequester, onWat
         Modifier
             .align(Alignment.BottomEnd)
             .padding(end = 48.dp, bottom = 48.dp)
+            .reportsTop()
             .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
             .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1248,7 +1278,7 @@ private fun Controls(
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))),
         )
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 48.dp, end = 48.dp, bottom = 28.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 48.dp, end = 48.dp, bottom = 28.dp).reportsTop(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
