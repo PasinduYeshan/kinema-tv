@@ -33,6 +33,9 @@ enum class Genre(val label: String, val cinemeta: String, val tmdbMovie: Int?, v
     }
 }
 
+/** A ready-made list some providers offer besides Popular. Never stood in for by another list. */
+enum class Listing(val label: String) { Trending("Trending"), TopRated("Top rated") }
+
 /**
  * A title as shown on a card. `id` is the IMDb ID (`tt…`) whenever one is
  * known; sources can only be looked up by IMDb ID. A TMDB-only title uses

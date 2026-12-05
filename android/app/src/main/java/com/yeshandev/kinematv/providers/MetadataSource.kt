@@ -3,6 +3,7 @@ package com.yeshandev.kinematv.providers
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 
@@ -14,6 +15,12 @@ interface MetadataSource {
     /** Popular titles of one genre; empty when this provider has no such genre for [kind]. */
     suspend fun genre(kind: Kind, genre: Genre): List<TitleRef>
     suspend fun search(kind: Kind, query: String): List<TitleRef>
+
+    /** Whether this provider can give [listing] now. Most offer none. */
+    fun offers(listing: Listing): Boolean = false
+
+    /** The titles of [listing]; only called when [offers] says so. */
+    suspend fun listing(kind: Kind, listing: Listing): List<TitleRef> = emptyList()
     /**
      * Null when this provider doesn't know the title. With [episodes] false a
      * provider that needs extra requests for them may leave them out; get them
