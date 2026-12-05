@@ -256,7 +256,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         val p = player.currentPosition
         val d = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
         if (p <= 0 && d == null) return
-        app.library.record(target.title.id, target.season, target.episode, p, d, watched = qualifiesWatched(p, d))
+        app.library.record(target.title, target.season, target.episode, p, d, watched = qualifiesWatched(p, d))
     }
 
     fun refreshTime() {
@@ -463,7 +463,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
                     save()
-                    app.library.record(target.title.id, target.season, target.episode, player.duration.coerceAtLeast(0), player.duration.takeIf { it > 0 }, watched = true)
+                    app.library.record(target.title, target.season, target.episode, player.duration.coerceAtLeast(0), player.duration.takeIf { it > 0 }, watched = true)
                     // The card is counting down: play the next episode now instead of the end screen.
                     if (overlay == Overlay.UpNext) {
                         upNextLeft = 0

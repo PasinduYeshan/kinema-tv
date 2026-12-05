@@ -1,30 +1,13 @@
 package com.yeshandev.kinematv.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.tv.material3.ButtonDefaults
-import androidx.tv.material3.Border
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.window.Dialog
-import androidx.tv.material3.Button
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -222,58 +205,13 @@ fun KinemaRoot(app: KinemaApp) {
 
 /** Asks before leaving the app. "Keep watching" has focus, so a stray OK doesn't exit. */
 @Composable
-private fun ExitDialog(onExit: () -> Unit, onStay: () -> Unit) {
-    val stayFocus = remember { FocusRequester() }
-    Dialog(onDismissRequest = onStay, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier
-                .width(400.dp)
-                .background(Palette.surface, RoundedCornerShape(20.dp))
-                .border(1.dp, Palette.hairline, RoundedCornerShape(20.dp))
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                Modifier.size(56.dp).background(Palette.accent.copy(alpha = 0.14f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_logout), contentDescription = null, tint = Palette.accent, modifier = Modifier.size(26.dp))
-            }
-            Text("Leave Kinema?", style = MaterialTheme.typography.headlineSmall, color = Palette.text, modifier = Modifier.padding(top = 4.dp))
-            Text(
-                "Your place in anything you were watching is saved.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Palette.muted,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(12.dp))
-            DialogButton("Keep watching", onStay, Modifier.focusRequester(stayFocus))
-            DialogButton("Exit", onExit)
-        }
-    }
-    LaunchedEffect(Unit) { runCatching { stayFocus.requestFocus() } }
-}
-
-/** A full-width pill: outlined at rest, filled with the accent when focused. */
-@Composable
-private fun DialogButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(48.dp),
-        shape = ButtonDefaults.shape(CircleShape),
-        scale = ButtonDefaults.scale(focusedScale = 1f),
-        colors = ButtonDefaults.colors(
-            containerColor = Palette.raised,
-            contentColor = Palette.text,
-            focusedContainerColor = Palette.accent,
-            focusedContentColor = Palette.onAccent,
-        ),
-        border = ButtonDefaults.border(
-            border = Border(BorderStroke(1.dp, Palette.outline), shape = CircleShape),
-            focusedBorder = Border(BorderStroke(2.dp, Palette.accent), inset = (-3).dp, shape = CircleShape),
-        ),
-    ) {
-        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    }
-}
+private fun ExitDialog(onExit: () -> Unit, onStay: () -> Unit) = ConfirmDialog(
+    icon = R.drawable.ic_logout,
+    title = "Leave Kinema?",
+    body = "Your place in anything you were watching is saved.",
+    first = "Keep watching",
+    onFirst = onStay,
+    second = "Exit",
+    onSecond = onExit,
+    onDismiss = onStay,
+)

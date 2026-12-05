@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -66,6 +68,7 @@ fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     info: PosterInfo = PosterInfo(),
+    onLongClick: (() -> Unit)? = null,
 ) {
     val progress = info.progress
     val prefetch = LocalPrefetch.current
@@ -80,6 +83,7 @@ fun PosterCard(
     Column(modifier.width(132.dp)) {
         Card(
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).onFocusChanged { focused = it.isFocused },
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
             scale = CardDefaults.scale(focusedScale = 1.06f),
@@ -140,7 +144,11 @@ fun PosterCard(
 
 private const val PREFETCH_AFTER_MS = 400L
 
-/** A titled row of posters. */
+/**
+ * A titled row of posters. With [onLongPress], a long press on a poster calls
+ * it. [focusAt] moves focus to that poster (the last one when the row is
+ * shorter), for after one is taken away; [onFocused] then clears it.
+ */
 @Composable
 fun Shelf(
     title: String,
@@ -148,7 +156,22 @@ fun Shelf(
     onOpen: (TitleRef) -> Unit,
     info: (TitleRef) -> PosterInfo = { PosterInfo() },
     firstFocus: FocusRequester? = null,
+    onLongPress: ((TitleRef) -> Unit)? = null,
+    focusAt: Int? = null,
+    onFocused: () -> Unit = {},
 ) {
+    val rowState = rememberLazyListState()
+    val requesters = remember { HashMap<String, FocusRequester>() }
+    LaunchedEffect(focusAt, items) {
+        val at = focusAt ?: return@LaunchedEffect
+        val index = at.coerceAtMost(items.lastIndex)
+        if (index >= 0) {
+            rowState.scrollToItem(index)
+            withFrameNanos { }
+            runCatching { requesters.getOrPut(items[index].id) { FocusRequester() }.requestFocus() }
+        }
+        onFocused()
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(
             title,
@@ -157,12 +180,20 @@ fun Shelf(
             modifier = Modifier.padding(start = 48.dp, bottom = 10.dp),
         )
         LazyRow(
+            state = rowState,
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             items(items, key = { it.id }) { item ->
-                val modifier = if (firstFocus != null && item == items.first()) Modifier.focusRequester(firstFocus) else Modifier
-                PosterCard(item, onClick = { onOpen(item) }, modifier = modifier, info = info(item))
+                var modifier = if (firstFocus != null && item == items.first()) Modifier.focusRequester(firstFocus) else Modifier
+                if (onLongPress != null) modifier = modifier.focusRequester(requesters.getOrPut(item.id) { FocusRequester() })
+                PosterCard(
+                    item,
+                    onClick = { onOpen(item) },
+                    modifier = modifier,
+                    info = info(item),
+                    onLongClick = onLongPress?.let { { it(item) } },
+                )
             }
         }
     }
