@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide · Kinema for Android TV</title>
+<meta name="description" content="How to set up Kinema for Android TV and what each setting does: your debrid account, sources, catalog, playback, skipping intros, subtitles and audio.">
+<link rel="canonical" href="https://kinematv.yeshandev.com/guide/">
+<meta name="theme-color" content="#0b0b0d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kinema for Android TV">
+<meta property="og:title" content="Kinema for Android TV: guide">
+<meta property="og:description" content="Set up Kinema in a few minutes, and what each setting does.">
+<meta property="og:url" content="https://kinematv.yeshandev.com/guide/">
+<meta property="og:image" content="https://kinematv.yeshandev.com/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Kinema for Android TV, home"><b>Kinema</b><span>for Android TV</span></a>
+    <nav class="nav" aria-label="Site">
+      <a href="/features/">Features</a>
+      <a href="/guide/" aria-current="page">Guide</a>
+      <a href="/roadmap/">Roadmap</a>
+      <a href="https://github.com/PasinduYeshan/kinema-tv">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.2-3.1-.1-.4-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.2 1.9 1.2 3.1 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+        <span class="label">GitHub</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="page-head">
+    <div class="wrap">
+      <h1>Set up once, then just watch.</h1>
+      <p class="lede">What you need to start, and what each part of Settings does. Every setting is kept on the TV.</p>
+      <nav class="toc" aria-label="Sections">
+        <a href="#start">Get started</a>
+        <a href="#phone">From your phone</a>
+        <a href="#debrid">Debrid account</a>
+        <a href="#sources">Sources</a>
+        <a href="#catalog">Catalog</a>
+        <a href="#playback">Playback</a>
+        <a href="#subtitles">Subtitles and audio</a>
+      </nav>
+    </div>
+  </section>
+
+  <section class="group" id="start" aria-labelledby="start-title">
+    <div class="wrap">
+      <h2 id="start-title">Get started</h2>
+      <div class="items">
+        <div class="item wide">
+          <ol>
+            <li><a href="/#install">Install the APK</a> on your TV and open Kinema.</li>
+            <li>Go to <b>Settings › From your phone</b>, scan the QR code, and paste your Real-Debrid or AllDebrid token on your phone. That is the only key you need.</li>
+            <li>Pick a title, then a source. Kinema remembers that version for the next episode.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="group" id="settings" aria-label="Settings">
+    <div class="wrap">
+      <div class="items">
+        <div class="item" id="phone">
+          <h3>From your phone</h3>
+          <p>Shows which keys are set. Scan the QR code to type them on your phone instead of the remote; the TV checks each one and ticks it off on both screens. The page runs on the TV only while this screen is open, so use it on your home network.</p>
+        </div>
+        <div class="item" id="debrid">
+          <h3>Debrid account</h3>
+          <p>Choose Real-Debrid or AllDebrid and add its token (from <i>real-debrid.com/apitoken</i> or <i>alldebrid.com/apikeys</i>). Every stream plays through this account. Kinema shows <i>Connected</i> once the token works.</p>
+        </div>
+        <div class="item" id="sources">
+          <h3>Sources</h3>
+          <p>The indexer asked for streams: Torrentio or Peerflix. No account details are sent to it. Try the other one if a title has few sources.</p>
+        </div>
+        <div class="item" id="catalog">
+          <h3>Catalog</h3>
+          <p>Browse and search with Cinemeta (no key) or TMDB first; the other only fills in missing details. TMDB needs your own <i>API Read Access Token</i> from themoviedb.org/settings/api.</p>
+        </div>
+        <div class="item" id="playback">
+          <h3>Playback</h3>
+          <p><b>Play the next episode</b>: when the credits start, a 10-second countdown plays the next one in the same version. <i>Watch credits</i> stays.</p>
+          <p><b>Skip intros and recaps</b>: <i>Show a button</i> (press OK to skip), <i>Skip automatically</i>, or <i>Off</i>. Times come from <a href="https://introdb.app">IntroDB</a>, which gets the IMDb ID, season and episode you play.</p>
+          <p><b>External player</b>: opens sources in an app such as VLC, for formats the TV can't play. That app gets the stream link, and Kinema can't track your progress there.</p>
+        </div>
+        <div class="item" id="subtitles">
+          <h3>Subtitles and audio</h3>
+          <p><b>Subtitles</b> on when available, in your languages, most wanted first. Forced subtitles for foreign dialogue always show.</p>
+          <p><b>Audio language</b>, or the video's default. <b>Subtitle style</b>: a soft shadow or a black box, in three sizes.</p>
+          <p><b>OpenSubtitles</b> (optional): with your free API key, the player's captions button can search online when a video has nothing in your language. Signing in raises the daily download limit.</p>
+        </div>
+      </div>
+      <p style="margin-top:24px">The keys in the player are on the <a href="/features/#player">features page</a>. Something not working? <a href="https://github.com/PasinduYeshan/kinema-tv/issues">Open an issue</a> with your TV model.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div>
+      <p><b style="color:var(--fg)">Kinema for Android TV</b> is free and open source under the Apache 2.0 licence, made by <a href="https://yeshandev.com">Yeshan</a>. It is an unofficial client that reuses the rules of <a href="https://github.com/ThilinaTLM/kinema">Kinema</a> by ThilinaTLM.</p>
+      <p>Catalog data from Cinemeta and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Subtitle search by OpenSubtitles.com.</p>
+    </div>
+    <div>
+      <h2>Kinema</h2>
+      <ul><li><a href="/features/">Features</a></li><li><a href="/guide/">Guide</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="/#install">Install</a></li></ul>
+    </div>
+    <div>
+      <h2>Open source</h2>
+      <ul><li><a href="https://github.com/PasinduYeshan/kinema-tv">GitHub</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/releases">Releases</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/issues">Issues</a></li><li><a href="https://github.com/PasinduYeshan/kinema-tv/blob/main/LICENSE">Licence</a></li></ul>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
