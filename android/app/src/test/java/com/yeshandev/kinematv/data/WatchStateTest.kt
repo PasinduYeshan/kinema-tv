@@ -134,7 +134,10 @@ class TraktMarksTest {
         val data = LibraryData(traktWatched = mapOf("tt2:1:1" to 100L))
         assertEquals(true, data.entry("tt2", 1, 1)?.watched)
         assertEquals(true, data.lastPlayed("tt2")?.watched)
-        assertTrue(json.encodeToString(LibraryData.serializer(), data).contains("traktWatched").not())
+        // Only what was played here is written; the marks and the views over them stay in memory.
+        val saved = json.encodeToString(LibraryData.serializer(), data)
+        listOf("traktWatched", "effective", "byTitle").forEach { assertFalse(saved.contains(it)) }
+        assertEquals(LibraryData(), json.decodeFromString(LibraryData.serializer(), saved))
     }
 
     @Test
