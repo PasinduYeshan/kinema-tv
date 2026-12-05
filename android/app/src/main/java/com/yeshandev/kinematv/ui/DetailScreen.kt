@@ -1,6 +1,31 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import com.yeshandev.kinematv.data.episodeLabel
+import com.yeshandev.kinematv.data.timeLeft
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +44,11 @@ import com.yeshandev.kinematv.R
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,7 +57,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -36,8 +64,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
-import androidx.tv.material3.FilterChip
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
@@ -88,9 +114,13 @@ fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, on
 private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onPlay: (PlayTarget) -> Unit) {
     val title = d.ref
     val playFocus = remember { FocusRequester() }
+    val moreFocus = remember { FocusRequester() }
     val inLibrary = library.titles.any { it.title.id == title.id }
     val seasons = d.seasons
     val counts = remember(d) { seasons.map { s -> SeasonCount(s.toUInt(), d.episodesIn(s).size.toUInt()) } }
+    val scope = rememberCoroutineScope()
+    val page = rememberLazyListState()
+    var showMore by remember { mutableStateOf(false) }
 
     val continueAt = remember(d, library) { continuePoint(d, library) }
     var season by remember(d) {
@@ -104,44 +134,114 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
         else -> d.episodes.filter { it.season > 0 }.minWithOrNull(compareBy({ it.season }, { it.episode }))
             ?.let { PlayTarget(title, it.season, it.episode) }
     }
+    val primaryProgress = primaryTarget?.let { library.progress[progressKey(title.id, it.season, it.episode)] }
+    val resuming = primaryProgress != null && !primaryProgress.watched && primaryProgress.positionMs > 0
     val primaryLabel = when {
         primaryTarget == null -> null
-        title.kind == Kind.Movie -> if ((library.progress[title.id]?.positionMs ?: 0) > 0 && library.progress[title.id]?.watched != true) "Resume" else "Play"
-        continueAt != null -> "Continue ${primaryTarget.label}"
-        else -> "Play ${primaryTarget.label}"
+        title.kind == Kind.Movie -> if (resuming) "Resume" else "Play"
+        continueAt != null -> "Continue ${episodeLabel(primaryTarget.season, primaryTarget.episode)}"
+        else -> "Play ${episodeLabel(primaryTarget.season, primaryTarget.episode)}"
     }
+    val primaryFraction = primaryProgress?.takeIf { resuming }?.durationMs?.takeIf { it > 0 }?.let { (primaryProgress.positionMs.toFloat() / it).coerceIn(0f, 1f) }
+    val primaryLeft = primaryProgress?.takeIf { resuming }?.durationMs?.let { timeLeft((it - primaryProgress.positionMs).coerceAtLeast(0)) }
 
     LaunchedEffect(d.ref.id) {
         app.library.touch(title)
         runCatching { playFocus.requestFocus() }
     }
+    BackHandler(enabled = showMore) { showMore = false }
+    // Back from More info: focus returns to its button (not on first show, where Play has it).
+    var moreOpened by remember { mutableStateOf(false) }
+    LaunchedEffect(showMore) {
+        if (showMore) moreOpened = true else if (moreOpened) runCatching { moreFocus.requestFocus() }
+    }
 
-    Box(Modifier.fillMaxSize()) {
+    val episodes = remember(d, season) { season?.let { d.episodesIn(it) }.orEmpty() }
+    // The episode the details under the row describe: the focused card, else where you'd continue.
+    var focusedEpisode by remember(d, season) {
+        mutableStateOf(episodes.firstOrNull { it.season == primaryTarget?.season && it.episode == primaryTarget?.episode } ?: episodes.firstOrNull())
+    }
+    val showEpisodes = title.kind == Kind.Series && seasons.isNotEmpty() && title.imdbId != null
+    // Up from the episodes and Down from the buttons land on the season shown, not on
+    // whichever tab is nearest: tabs switch season on focus, so passing one would switch it.
+    val tabFocus = remember(seasons) { seasons.associateWith { FocusRequester() } }
+    val seasonTab = season?.let { tabFocus[it] }
+
+    Box(Modifier.fillMaxSize().background(Palette.background)) {
+        // The backdrop stays still while you move around the page: changing a full-screen
+        // image on every key press is what makes TV pages stutter.
         if (d.background != null) {
-            AsyncImage(
-                model = d.background,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().alpha(0.35f),
-            )
+            // Drawn once into its own layer: the image and both fades are then a single
+            // texture each frame, instead of three large fills the TV's GPU redoes while
+            // the episode row scrolls.
+            Box(
+                Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).fillMaxHeight(0.72f)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+            ) {
+                AsyncImage(
+                    model = d.background,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(0f to Palette.background, 0.35f to Palette.background.copy(alpha = 0.55f), 0.7f to Color.Transparent),
+                    ),
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(0.55f to Color.Transparent, 1f to Palette.background),
+                    ),
+                )
+            }
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(listOf(Palette.background, Palette.background.copy(alpha = 0.85f), Palette.background.copy(alpha = 0.2f))),
-            ),
-        )
-        LazyColumn(contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 36.dp, bottom = 36.dp)) {
+        // The page scrolls itself (to the hero or to the episodes), so a focus move only
+        // scrolls when the focused item is off screen. The episode row keeps the TV default.
+        val rowSpec = LocalBringIntoViewSpec.current
+        CompositionLocalProvider(LocalBringIntoViewSpec provides OnlyWhenHidden) {
+        LazyColumn(state = page, contentPadding = PaddingValues(bottom = 36.dp)) {
             item {
-                Column(Modifier.fillMaxWidth(0.62f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(title.name, style = MaterialTheme.typography.displaySmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val facts = listOfNotNull(title.year, d.runtime, d.rating, d.genres.take(3).joinToString(", ").ifEmpty { null })
+                Column(
+                    Modifier.padding(start = 48.dp, end = 48.dp, top = 48.dp).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(0) } },
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(title.name, style = MaterialTheme.typography.displaySmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
+                    val facts = listOfNotNull(
+                        title.year,
+                        if (title.kind == Kind.Series && seasons.any { it > 0 }) seasons.count { it > 0 }.let { if (it == 1) "1 season" else "$it seasons" } else d.runtime,
+                        d.rating,
+                        d.genres.take(3).joinToString(", ").ifEmpty { null },
+                    )
                     Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                     d.description?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    // How far in, on its own line above the buttons: the buttons carry one label each.
+                    if (primaryFraction != null && primaryLeft != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                            ProgressLine(primaryFraction, Modifier.width(160.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                listOfNotNull(episodeLabel(primaryTarget?.season, primaryTarget?.episode), primaryLeft).joinToString("  ·  "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Palette.muted,
+                            )
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
+                        verticalAlignment = Alignment.CenterVertically,
+                        // The buttons may run past the text column (a film has four).
+                        modifier = Modifier.padding(top = 8.dp).moveTo(Key.DirectionDown, seasonTab.takeIf { showEpisodes }),
+                    ) {
                         if (primaryTarget != null && primaryLabel != null) {
-                            Button(onClick = { onPlay(primaryTarget) }, modifier = Modifier.focusRequester(playFocus)) { Text(primaryLabel) }
+                            Button(onClick = { onPlay(primaryTarget) }, modifier = Modifier.focusRequester(playFocus)) {
+                                Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(primaryLabel)
+                            }
                         }
                         OutlinedButton(
                             onClick = { app.library.toggle(title) },
@@ -157,28 +257,41 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                                 Text(if (watched) "Mark unwatched" else "Mark watched")
                             }
                         }
+                        if (!d.description.isNullOrBlank()) {
+                            OutlinedButton(onClick = { showMore = true }, modifier = Modifier.focusRequester(moreFocus)) { Text("More info") }
+                        }
                     }
                     if (title.imdbId == null) {
                         Text("No IMDb ID is known for this title, so sources can't be looked up.", color = Palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            if (title.kind == Kind.Series && seasons.isNotEmpty() && title.imdbId != null) {
+            if (showEpisodes) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 28.dp, bottom = 8.dp)) {
-                        items(seasons) { s ->
-                            FilterChip(selected = s == season, onClick = { season = s }, colors = chipColors()) {
-                                Text(if (s == 0) "Specials" else "Season $s")
+                    // Moving down to the seasons or episodes brings them to the top of the screen.
+                    Column(
+                        Modifier.padding(top = 28.dp).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(1) } },
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), contentPadding = PaddingValues(horizontal = 40.dp)) {
+                            items(seasons) { s ->
+                                SeasonTab(if (s == 0) "Specials" else "Season $s", selected = s == season, focus = tabFocus.getValue(s)) { season = s }
                             }
                         }
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides rowSpec) {
+                        EpisodeRow(
+                            app = app,
+                            title = title,
+                            episodes = episodes,
+                            library = library,
+                            start = episodes.indexOfFirst { it.season == primaryTarget?.season && it.episode == primaryTarget?.episode }.coerceAtLeast(0),
+                            onFocus = { focusedEpisode = it },
+                            onPlay = onPlay,
+                            up = seasonTab,
+                        )
+                        }
+                        focusedEpisode?.let { EpisodeDetails(title, it, library) }
                     }
-                }
-                val episodes = season?.let { d.episodesIn(it) }.orEmpty()
-                items(episodes, key = { "${it.season}:${it.episode}" }) { e ->
-                    EpisodeRow(app, title, e, library, onPlay)
-                }
-                item {
-                    Text("Hold OK on an episode to mark it watched or unwatched.", color = Palette.muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 12.dp))
                 }
             }
             item {
@@ -186,9 +299,153 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, library: LibraryData, onP
                     "Data from " + d.sources.joinToString(" and "),
                     color = Palette.muted,
                     style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(top = 24.dp),
+                    modifier = Modifier.padding(start = 48.dp, top = 24.dp),
                 )
             }
+        }
+        }
+        if (showMore) MoreInfo(d) { showMore = false }
+    }
+}
+
+/** A season name; moving onto it shows its episodes, as TV tab rows do. */
+@Composable
+private fun SeasonTab(label: String, selected: Boolean, focus: FocusRequester, onSelect: () -> Unit) {
+    Surface(
+        onClick = onSelect,
+        modifier = Modifier.focusRequester(focus).onFocusChanged { if (it.isFocused && !selected) onSelect() },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = if (selected) Palette.text else Palette.muted,
+            focusedContainerColor = Color.White.copy(alpha = 0.12f),
+            focusedContentColor = Palette.text,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.width(28.dp).height(3.dp).background(if (selected) Palette.accent else Color.Transparent, RoundedCornerShape(2.dp)))
+        }
+    }
+}
+
+/**
+ * The season's episodes in a row, opened at [start] (the episode you'd continue)
+ * so moving down lands on it rather than on episode 1.
+ */
+@Composable
+private fun EpisodeRow(
+    app: KinemaApp,
+    title: TitleRef,
+    episodes: List<EpisodeInfo>,
+    library: LibraryData,
+    start: Int,
+    onFocus: (EpisodeInfo) -> Unit,
+    onPlay: (PlayTarget) -> Unit,
+    up: FocusRequester?,
+) {
+    val row = rememberLazyListState()
+    LaunchedEffect(episodes) { row.scrollToItem(start.coerceIn(0, (episodes.size - 1).coerceAtLeast(0))) }
+    LazyRow(modifier = Modifier.moveTo(Key.DirectionUp, up), state = row, horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp)) {
+        items(episodes, key = { "${it.season}:${it.episode}" }) { e ->
+            EpisodeCard(app, title, e, library, onFocus, onPlay)
+        }
+    }
+}
+
+@Composable
+private fun EpisodeCard(
+    app: KinemaApp,
+    title: TitleRef,
+    e: EpisodeInfo,
+    library: LibraryData,
+    onFocus: (EpisodeInfo) -> Unit,
+    onPlay: (PlayTarget) -> Unit,
+) {
+    val p = library.progress[progressKey(title.id, e.season, e.episode)]
+    val fraction = p?.takeIf { !it.watched && it.positionMs > 0 }?.durationMs?.takeIf { it > 0 }?.let { (p.positionMs.toFloat() / it).coerceIn(0f, 1f) }
+    Column(Modifier.width(224.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Card(
+            onClick = { onPlay(PlayTarget(title, e.season, e.episode)) },
+            onLongClick = { app.library.setWatched(title.id, e.season, e.episode, p?.watched != true) },
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).onFocusChanged { if (it.isFocused) onFocus(e) },
+            shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
+            scale = CardDefaults.scale(focusedScale = 1.06f),
+        ) {
+            Box(Modifier.fillMaxSize().background(Palette.surfaceHigh)) {
+                if (e.thumbnail != null) {
+                    AsyncImage(model = e.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+                Text(
+                    "E${e.episode}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Palette.text,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                        .background(Palette.background.copy(alpha = 0.75f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                if (p?.watched == true) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).background(Palette.ok, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_check), contentDescription = "Watched", tint = Palette.background, modifier = Modifier.size(14.dp))
+                    }
+                }
+                if (fraction != null) ProgressLine(fraction, Modifier.align(Alignment.BottomStart).fillMaxWidth(), square = true)
+            }
+        }
+        Text(e.title, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Under the row: the focused episode's name, date, progress and story. */
+@Composable
+private fun EpisodeDetails(title: TitleRef, e: EpisodeInfo, library: LibraryData) {
+    val p = library.progress[progressKey(title.id, e.season, e.episode)]
+    val state = when {
+        p?.watched == true -> "Watched"
+        p != null && p.positionMs > 0 && p.durationMs != null -> timeLeft((p.durationMs - p.positionMs).coerceAtLeast(0))
+        else -> null
+    }
+    Column(Modifier.padding(horizontal = 48.dp).fillMaxWidth(0.7f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("E${e.episode}  ·  ${e.title}", style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val meta = listOfNotNull(e.released?.take(10)?.let { "Aired $it" }, state)
+        if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        e.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        Text("Hold OK on an episode to mark it watched or unwatched.", color = Palette.muted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** A thin bar showing how far in: accent over a faint track. */
+@Composable
+internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, square: Boolean = false) {
+    val shape = if (square) RoundedCornerShape(0.dp) else RoundedCornerShape(2.dp)
+    Box(modifier.height(4.dp).background(Color.White.copy(alpha = 0.3f), shape)) {
+        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Palette.accent, shape))
+    }
+}
+
+/** The whole story and facts, over the page; Back or Close returns. */
+@Composable
+private fun MoreInfo(d: TitleDetail, onClose: () -> Unit) {
+    val close = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
+    // Arrows stay here, so focus can't wander to the page underneath.
+    Box(
+        Modifier.fillMaxSize().background(Palette.background.copy(alpha = 0.94f)).onPreviewKeyEvent {
+            it.key == Key.DirectionUp || it.key == Key.DirectionDown || it.key == Key.DirectionLeft || it.key == Key.DirectionRight
+        },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Column(Modifier.padding(horizontal = 96.dp).fillMaxWidth(0.75f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(d.ref.name, style = MaterialTheme.typography.headlineMedium, color = Palette.text)
+            val facts = listOfNotNull(d.ref.year, d.runtime, d.rating)
+            if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            if (d.genres.isNotEmpty()) Text(d.genres.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+            d.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Palette.text) }
+            Button(onClick = onClose, modifier = Modifier.padding(top = 8.dp).focusRequester(close)) { Text("Close") }
         }
     }
 }
@@ -219,36 +476,22 @@ fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
     return Episode(next.season.toUInt(), next.episode.toUInt())
 }
 
-@Composable
-private fun EpisodeRow(app: KinemaApp, title: TitleRef, e: EpisodeInfo, library: LibraryData, onPlay: (PlayTarget) -> Unit) {
-    val p = library.progress[progressKey(title.id, e.season, e.episode)]
-    val status = when {
-        p?.watched == true -> "Watched"
-        p != null && p.positionMs > 0 && p.durationMs != null -> "${(p.positionMs * 100 / p.durationMs)}% watched"
-        else -> null
+/** Sends one D-pad direction from anywhere inside to [target], when there is one. */
+private fun Modifier.moveTo(direction: Key, target: FocusRequester?): Modifier =
+    if (target == null) this else onPreviewKeyEvent { event ->
+        if (event.key != direction) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown) runCatching { target.requestFocus() }
+        true
     }
-    ListItem(
-        selected = false,
-        onClick = { onPlay(PlayTarget(title, e.season, e.episode)) },
-        onLongClick = { app.library.setWatched(title.id, e.season, e.episode, p?.watched != true) },
-        modifier = Modifier.fillMaxWidth(0.7f),
-        headlineContent = { Text("${e.episode}. ${e.title}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = e.overview?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End) {
-                status?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.accent) }
-                e.released?.let { Text(it.take(10), style = MaterialTheme.typography.labelSmall) }
-            }
-        },
-        leadingContent = if (e.thumbnail != null) {
-            {
-                AsyncImage(
-                    model = e.thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.width(112.dp).height(63.dp),
-                )
-            }
-        } else null,
-    )
+
+/** Scrolls only as far as needed to show the focused item, and not at all when it is already on screen. */
+private val OnlyWhenHidden = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val end = offset + size
+        return when {
+            offset >= 0f && end <= containerSize -> 0f
+            offset < 0f || size > containerSize -> offset
+            else -> end - containerSize
+        }
+    }
 }

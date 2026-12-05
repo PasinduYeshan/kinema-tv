@@ -21,7 +21,7 @@ language. No account with us, no ads, no tracking.
 > and series. This is an unofficial Android TV client that reuses Kinema's
 > `kinema-core` rules. Please report issues with this app here, not upstream.
 
-![Kinema on Android TV: the Shows tab with popular series and genre rows](docs/screenshots/shows.jpg)
+![Kinema on Android TV: a show's page with its backdrop, Continue S2 E7 with 47 min left, the seasons, and the episodes in a row that moves with the remote](docs/media/title-page.gif)
 
 ## Contents
 
@@ -55,18 +55,14 @@ language. No account with us, no ads, no tracking.
   hash, so subtitles made for that exact file can be found.
 - **Keys from your phone.** Scan a QR code on the TV, paste your keys on your
   phone, and the TV checks each one and ticks it off on both screens.
-- **Smooth on the TV you already have.** 8 to 20 ms a frame for the release
-  build on a 32-bit TCL Google TV.
+- **Smooth on the TV you already have.** 8 to 20 ms a frame in the release
+  build, on a 32-bit TV too.
 
-| Sources, with the version you picked last time on top | Subtitles and audio while playing |
+| Skip the recap with one press | Sources, with the version you picked last time on top |
 | --- | --- |
-| ![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg) | ![Track panel with the audio track, the subtitle tracks, Find more online and Style](docs/screenshots/tracks.jpg) |
-| **Keys from your phone** | **Title panel (Back while playing)** |
-| ![From your phone: a QR code beside a checklist with the debrid account Connected and TMDB and OpenSubtitles Not set](docs/screenshots/phone-setup.jpg) | ![Title panel with Resume, Play from beginning and Next episode](docs/screenshots/panel.jpg) |
+| ![A recap plays with a small Skip recap button in the corner; OK jumps past it to the episode](docs/media/skip-recap.gif) | ![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg) |
 
 ## New in 1.0
-
-Tested on a TV, where it played episodes 2 to 6 of a show back to back.
 
 - **Skip intros, recaps and credits.** A small *Skip intro* or *Skip recap*
   button shows while one plays; OK skips it. Settings → Playback can skip them
@@ -90,14 +86,9 @@ Tested on a TV, where it played episodes 2 to 6 of a show back to back.
   and a Watchlist tab with All, Shows and Movies filters. Each show says
   *Next: S4 E6*, and one with an episode out in the last 14 days gets a
   *New episode* badge.
-- **Continue, not start over.** After an episode, the show's page offers
-  *Continue S01E02*.
-
-| The next episode, counting down | Up next, after the credits |
-| --- | --- |
-| ![End credits with a card in the corner: Next episode in 5 seconds, S1 E7, The Eye, a countdown ring, Play now and Watch credits](docs/screenshots/up-next-card.jpg) | ![Up next screen after S1 E1: a still from S1 E2, Adrift, its overview, Play S1 E2 and Back to the show](docs/screenshots/up-next-screen.jpg) |
-| **Progress on every poster** | **Watchlist** |
-| ![Continue watching on Home: posters with S2 E4 and S3 E1 badges, progress bars, and the time left under each name](docs/screenshots/continue-watching.jpg) | ![Watchlist tab with All, Shows and Movies filters and posters marked Next: S4 E6, S2 E4 · 19 min left, Not started and Watched](docs/screenshots/watchlist.jpg) |
+- **A page for every title.** The backdrop, *Continue S2 E7* with how far you
+  got, and the seasons with their episodes in a row: move along it to read
+  each episode's story, and hold OK to mark one watched.
 
 ## Also in the app
 
@@ -127,8 +118,8 @@ Tested on a TV, where it played episodes 2 to 6 of a show back to back.
 - **No DTS or TrueHD in the built-in player** on TVs that can't decode them.
   Use an external player such as VLC or Kodi for those.
 
-Version 1.0. Most testing is on one TCL Google TV, so reports from
-other models help.
+Version 1.0. If something doesn't work on your TV,
+[open an issue](https://github.com/PasinduYeshan/kinema-tv/issues) with its model.
 
 ## Install
 

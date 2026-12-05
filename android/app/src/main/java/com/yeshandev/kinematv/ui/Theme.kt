@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
@@ -21,6 +22,17 @@ object Palette {
     val raised = Color(0xFF1F2229)
     val outline = Color(0xFF3A3E49)
     val hairline = Color(0xFF2C2F38)
+}
+
+/**
+ * Shared gaps: the same kind of thing is spaced the same on every screen.
+ * Use these instead of a number in a new row of buttons or chips.
+ */
+object Spacing {
+    /** Between buttons in a row. A focused button grows, so this keeps it clear of its neighbour. */
+    val buttons = 16.dp
+    /** Between chips and tabs, which barely grow when focused. */
+    val chips = 10.dp
 }
 
 @Composable

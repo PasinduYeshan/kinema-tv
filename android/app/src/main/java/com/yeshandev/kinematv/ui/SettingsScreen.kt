@@ -296,7 +296,7 @@ private fun SubtitlesGroup(app: KinemaApp) {
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Subtitle languages, most wanted first")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
                 codes.forEachIndexed { i, code ->
                     FilterChip(
                         selected = editing == code,
@@ -314,7 +314,7 @@ private fun SubtitlesGroup(app: KinemaApp) {
             }
             val e = editing?.takeIf { it in codes }
             if (e != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                     val i = codes.indexOf(e)
                     if (i > 0) {
                         OutlinedButton(onClick = {
@@ -355,7 +355,7 @@ private fun SubtitlesGroup(app: KinemaApp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Audio language")
             val shown = listOf<String?>(null) + (codes + listOfNotNull(prefs.audioLanguage)).distinct()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
                 shown.forEach { code ->
                     FilterChip(
                         selected = prefs.audioLanguage == code,
@@ -384,7 +384,7 @@ private fun SubtitlesGroup(app: KinemaApp) {
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Subtitle style")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 SubtitleStyle.entries.forEach { style ->
                     StyleTile(style, selected = prefs.subtitleStyle == style) { app.settings.update { it.copy(subtitleStyle = style) } }
                 }
@@ -464,7 +464,7 @@ private fun LanguageGrid(options: List<Pair<String, String>>, onPick: (String) -
         Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
             options.forEachIndexed { index, (code, label) ->
                 FilterChip(
                     selected = false,
@@ -568,7 +568,7 @@ private fun LoginEntry(onSave: (String, String) -> Unit, onCancel: () -> Unit) {
         EntryField(user, { user = it.trim().take(256); error = null }, "Username", masked = false, modifier = Modifier.focusRequester(first))
         Label("OpenSubtitles password")
         EntryField(password, { password = it.take(256); error = null }, "Password", masked = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
             OutlinedButton(onClick = {
                 if (user.isBlank() || password.isBlank()) error = "Type both the username and the password." else onSave(user, password)
             }) { Text("Sign in") }
@@ -630,7 +630,7 @@ private fun AboutGroup() {
 
 @Composable
 private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
         options.forEach { option ->
             FilterChip(selected = option == selected, onClick = { onSelect(option) }, colors = chipColors()) { Text(label(option)) }
         }
@@ -779,7 +779,7 @@ private fun TokenEntry(label: String, onSave: (String) -> Unit, onCancel: () -> 
                 inner()
             },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
             OutlinedButton(onClick = { if (draft.isBlank()) error = "Type the token first." else onSave(draft) }) { Text("Save and check") }
             OutlinedButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Show") }
             OutlinedButton(onClick = onCancel) { Text("Cancel") }

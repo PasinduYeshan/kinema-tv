@@ -958,7 +958,7 @@ private fun UpNextScreen(
             Text(show, style = MaterialTheme.typography.headlineSmall, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(label, episode?.title).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Palette.text)
             episode?.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 Button(onClick = onPlay, modifier = Modifier.focusRequester(firstFocus)) {
                     Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
@@ -1006,7 +1006,7 @@ private fun FinishedScreen(target: PlayTarget, detail: TitleDetail?, firstFocus:
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
                 )
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                     Button(onClick = onBack, modifier = Modifier.focusRequester(firstFocus)) { Text(if (episode != null) "Back to the show" else "Back") }
                     OutlinedButton(onClick = onAgain) {
                         Icon(painterResource(R.drawable.ic_restart), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1103,7 +1103,7 @@ private fun BoxScope.UpNextCard(
             Text("Up next  ·  ${episodeLabel(next.season, next.episode).orEmpty()}", style = MaterialTheme.typography.labelLarge, color = Palette.muted)
             episode?.title?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
             PillButton("Watch credits", null, primary = false, onClick = onCredits)
             PillButton("Next episode", R.drawable.ic_play, fill = filled, modifier = Modifier.focusRequester(firstFocus), onClick = onPlay)
         }
@@ -1124,7 +1124,7 @@ private fun BoxScope.SkipButton(label: String, focus: FocusRequester, onClick: (
 /** Over the credits of a film or last episode, or when the next episode doesn't play by itself. */
 @Composable
 private fun BoxScope.CreditsChoice(nextLabel: String, firstFocus: FocusRequester, onNext: () -> Unit, onCredits: () -> Unit) {
-    Row(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
         PillButton("Watch credits", null, primary = false, onClick = onCredits)
         PillButton(nextLabel, R.drawable.ic_forward, modifier = Modifier.focusRequester(firstFocus), onClick = onNext)
     }
@@ -1140,7 +1140,7 @@ private fun BoxScope.SkippedNote(kind: SegmentKind, focus: FocusRequester, onWat
             .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
             .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
     ) {
         Text(kind.doneLabel, style = MaterialTheme.typography.labelLarge, color = Palette.text)
         PillButton(kind.watchLabel, R.drawable.ic_restart, modifier = Modifier.focusRequester(focus), onClick = onWatch)
@@ -1242,7 +1242,7 @@ private fun Controls(
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 1)
             }
             SeekBar(position, duration, seekFocus, onSeek, onToggle, onHide)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 ControlButton(if (playing) R.drawable.ic_pause else R.drawable.ic_play, if (playing) "Pause" else "Play", onToggle)
                 ControlButton(R.drawable.ic_rewind, "Back 10 seconds") { onSeek(-SEEK_STEP_MS) }
                 ControlButton(R.drawable.ic_forward, "Forward 10 seconds") { onSeek(SEEK_STEP_MS) }
@@ -1367,7 +1367,15 @@ private fun InfoPanel(
             Spacer(Modifier.height(16.dp))
             val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
             val left = if (duration > 0) ((duration - position).coerceAtLeast(0) / 60_000).let { if (it < 1) "Under a minute left" else "$it min left" } else null
-            PanelAction(R.drawable.ic_play, "Resume playing", onResume, Modifier.focusRequester(firstFocus), progress = fraction, trailing = left)
+            // How far in, on its own line: the actions carry one label each.
+            if (fraction > 0f && left != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)) {
+                    ProgressLine(fraction, Modifier.width(160.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(left, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                }
+            }
+            PanelAction(R.drawable.ic_play, "Resume playing", onResume, Modifier.focusRequester(firstFocus))
             PanelAction(R.drawable.ic_restart, "Play from beginning", onRestart)
             if (next != null) PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${next.label}", { onNext(next) })
             PanelAction(R.drawable.ic_close, "Exit player", onExit)
@@ -1381,25 +1389,13 @@ private fun PanelAction(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    progress: Float? = null,
-    trailing: String? = null,
 ) {
     DenseListItem(
         selected = false,
         onClick = onClick,
         modifier = modifier.width(380.dp),
         leadingContent = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
-        headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (progress != null && progress > 0f) {
-                    Box(Modifier.width(64.dp).height(3.dp).background(Color.Gray.copy(alpha = 0.5f), CircleShape)) {
-                        Box(Modifier.fillMaxWidth(progress).height(3.dp).background(Palette.accent, CircleShape))
-                    }
-                }
-                if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelSmall)
-            }
-        },
+        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         shape = ListItemDefaults.shape(RoundedCornerShape(8.dp)),
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
