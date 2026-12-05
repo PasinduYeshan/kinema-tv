@@ -32,6 +32,10 @@ data class Progress(
 @Serializable
 data class SavedRelease(val name: String, val fileName: String? = null, val size: Long? = null)
 
+/** One movie or episode in the watch history, with when it was last played. */
+@Serializable
+data class HistoryEntry(val title: TitleRef, val season: Int? = null, val episode: Int? = null, val at: Long)
+
 @Serializable
 data class LibraryData(
     val titles: List<SavedTitle> = emptyList(),
@@ -40,6 +44,12 @@ data class LibraryData(
     /** Last title touched, for "Continue watching" when it is not in the library. */
     val recent: List<TitleRef> = emptyList(),
     val lastRelease: Map<String, SavedRelease> = emptyMap(),
+    /** Titles taken off Continue watching by ID. Playing one again puts it back. */
+    val hiddenFromContinue: Set<String> = emptySet(),
+    /** What was played and when, newest first: one entry per movie or episode. */
+    val history: List<HistoryEntry> = emptyList(),
+    /** False until the history was first filled from the progress saved before it existed. */
+    val historyStarted: Boolean = false,
 )
 
 fun progressKey(id: String, season: Int? = null, episode: Int? = null): String =
@@ -53,7 +63,7 @@ class Library(dir: File) {
     private val file = AtomicFile(File(dir, "library.json"))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
-    private val _state = MutableStateFlow(load())
+    private val _state = MutableStateFlow(load().let { if (it.historyStarted) it else it.copy(history = it.seededHistory(), historyStarted = true) })
     val state: StateFlow<LibraryData> = _state.asStateFlow()
 
     private fun load(): LibraryData = try {
@@ -96,13 +106,23 @@ class Library(dir: File) {
         data.copy(recent = (listOf(title) + data.recent.filterNot { it.id == title.id }).take(30))
     }
 
-    fun record(id: String, season: Int?, episode: Int?, positionMs: Long, durationMs: Long?, watched: Boolean) =
+    fun record(title: TitleRef, season: Int?, episode: Int?, positionMs: Long, durationMs: Long?, watched: Boolean) =
         change { data ->
-            val key = progressKey(id, season, episode)
+            val key = progressKey(title.id, season, episode)
             val wasWatched = data.progress[key]?.watched == true
-            val entry = Progress(positionMs, durationMs, watched || wasWatched, System.currentTimeMillis())
-            data.copy(progress = data.progress + (key to entry))
+            val now = System.currentTimeMillis()
+            val entry = Progress(positionMs, durationMs, watched || wasWatched, now)
+            data.copy(
+                progress = data.progress + (key to entry),
+                hiddenFromContinue = data.hiddenFromContinue - title.id,
+                history = data.historyAfterPlaying(title, season, episode, positionMs, watched, now),
+            )
         }
+
+    /** Takes a title off Continue watching. Its progress and watched episodes stay. */
+    fun hideFromContinue(id: String) = change { it.copy(hiddenFromContinue = it.hiddenFromContinue + id) }
+
+    fun clearHistory() = change { it.copy(history = emptyList()) }
 
     fun setWatched(id: String, season: Int?, episode: Int?, watched: Boolean) = change { data ->
         val key = progressKey(id, season, episode)
@@ -118,16 +138,7 @@ class Library(dir: File) {
         _state.value.progress[progressKey(id, season, episode)]
 
     /** Titles with an unfinished position, newest first. */
-    fun continueWatching(data: LibraryData = _state.value): List<TitleRef> {
-        val latest = HashMap<String, Long>()
-        for ((key, p) in data.progress) {
-            if (p.watched || p.positionMs <= 0) continue
-            val id = key.substringBefore(':')
-            latest[id] = maxOf(latest[id] ?: 0, p.updatedAt)
-        }
-        val known = (data.recent + data.titles.map { it.title }).associateBy { it.id }
-        return latest.entries.sortedByDescending { it.value }.mapNotNull { known[it.key] }
-    }
+    fun continueWatching(data: LibraryData = _state.value): List<TitleRef> = data.continueWatching()
 
     fun titles(kind: Kind? = null): List<TitleRef> =
         _state.value.titles.map { it.title }.filter { kind == null || it.kind == kind }

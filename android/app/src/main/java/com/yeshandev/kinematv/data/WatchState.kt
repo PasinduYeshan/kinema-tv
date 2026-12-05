@@ -1,6 +1,8 @@
 package com.yeshandev.kinematv.data
 
+import com.yeshandev.kinematv.model.TitleRef
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
@@ -40,6 +42,75 @@ fun LibraryData.resumePoint(id: String): TitleProgress? =
 /** The playback of a title touched last, finished or not; null when it was never played. */
 fun LibraryData.lastPlayed(id: String): TitleProgress? =
     playbacks(id).filter { it.first.unfinished || it.first.watched }.maxByOrNull { it.second }?.first
+
+/** Titles with an unfinished position, newest first, without the ones taken off the row. */
+fun LibraryData.continueWatching(): List<TitleRef> {
+    val latest = HashMap<String, Long>()
+    for ((key, p) in progress) {
+        if (p.watched || p.positionMs <= 0) continue
+        val id = key.substringBefore(':')
+        if (id in hiddenFromContinue) continue
+        latest[id] = maxOf(latest[id] ?: 0, p.updatedAt)
+    }
+    val known = (history.map { it.title } + recent + titles.map { it.title }).reversed().associateBy { it.id }
+    return latest.entries.sortedByDescending { it.value }.mapNotNull { known[it.key] }
+}
+
+/**
+ * The history after a save from the player: the movie or episode moves to the
+ * top with the time. A playback joins only once it has run a minute or
+ * finished, so opening one by mistake leaves no entry.
+ */
+fun LibraryData.historyAfterPlaying(title: TitleRef, season: Int?, episode: Int?, positionMs: Long, watched: Boolean, now: Long): List<HistoryEntry> {
+    val same = { e: HistoryEntry -> e.title.id == title.id && e.season == season && e.episode == episode }
+    if (history.none(same) && !watched && positionMs < HISTORY_AFTER_MS) return history
+    return (listOf(HistoryEntry(title, season, episode, now)) + history.filterNot(same)).take(HISTORY_MAX)
+}
+
+/**
+ * A first history from the progress saved before there was one: each movie or
+ * episode played for a minute or to the end, newest first. Episodes only
+ * marked watched (no position or length) and titles with no saved name are
+ * left out.
+ */
+fun LibraryData.seededHistory(): List<HistoryEntry> {
+    val known = (recent + titles.map { it.title }).reversed().associateBy { it.id }
+    return progress.mapNotNull { (key, p) ->
+        val played = p.positionMs >= HISTORY_AFTER_MS || (p.watched && p.durationMs != null)
+        if (!played) return@mapNotNull null
+        val parts = key.split(':')
+        val title = known[parts[0]] ?: return@mapNotNull null
+        HistoryEntry(title, parts.getOrNull(1)?.toIntOrNull(), parts.getOrNull(2)?.toIntOrNull(), p.updatedAt)
+    }.sortedByDescending { it.at }.take(HISTORY_MAX)
+}
+
+const val HISTORY_AFTER_MS = 60_000L
+const val HISTORY_MAX = 300
+
+/** Where a history entry stands now: "Watched", or the time left. */
+fun LibraryData.historyStatus(e: HistoryEntry): String? {
+    val p = progress[progressKey(e.title.id, e.season, e.episode)] ?: return null
+    if (p.watched) return "Watched"
+    val d = p.durationMs?.takeIf { it > 0 } ?: return null
+    return timeLeft((d - p.positionMs).coerceAtLeast(0))
+}
+
+/** A day heading for the history: "Today", "Yesterday", "Wednesday 3 December", or with the year when it isn't this one. */
+fun historyDay(at: Long, now: Long, zone: TimeZone = TimeZone.getDefault()): String {
+    fun day(ms: Long) = Calendar.getInstance(zone).apply { timeInMillis = ms }
+    val a = day(at)
+    val n = day(now)
+    val sameYear = a.get(Calendar.YEAR) == n.get(Calendar.YEAR)
+    if (sameYear && a.get(Calendar.DAY_OF_YEAR) == n.get(Calendar.DAY_OF_YEAR)) return "Today"
+    val y = day(now).apply { add(Calendar.DAY_OF_YEAR, -1) }
+    if (a.get(Calendar.YEAR) == y.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == y.get(Calendar.DAY_OF_YEAR)) return "Yesterday"
+    val pattern = if (sameYear) "EEEE d MMMM" else "d MMMM yyyy"
+    return SimpleDateFormat(pattern, Locale.UK).apply { timeZone = zone }.format(at)
+}
+
+/** The time of day in the TV's own style: "21:40" or "9:40 PM". */
+fun historyTime(at: Long, zone: TimeZone = TimeZone.getDefault(), locale: Locale = Locale.getDefault()): String =
+    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).apply { timeZone = zone }.format(at)
 
 /** "19 min left", "1 h 48 min left", "Under a minute left". */
 fun timeLeft(ms: Long): String {

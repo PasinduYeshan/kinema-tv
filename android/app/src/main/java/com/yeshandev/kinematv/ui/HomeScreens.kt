@@ -38,6 +38,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -50,6 +53,14 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.tv.material3.FilterChip
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.data.LibraryData
+import com.yeshandev.kinematv.data.HistoryEntry
+import com.yeshandev.kinematv.data.historyDay
+import com.yeshandev.kinematv.data.historyStatus
+import com.yeshandev.kinematv.data.historyTime
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import com.yeshandev.kinematv.data.episodeLabel
 import com.yeshandev.kinematv.data.lastPlayed
 import com.yeshandev.kinematv.data.releasedRecently
@@ -86,6 +97,18 @@ fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListStat
     // out of the list, not drawn empty: an empty row would stop Down from reaching the rows below.
     val trending = remember(prefs.providers) { app.catalog.listingSource(Listing.Trending) != null }
     val topRated = remember(prefs.providers) { app.catalog.listingSource(Listing.TopRated) != null }
+    // Long press on Continue watching asks to take a title off the row. Focus then goes to
+    // the poster that took its place, or to the next row when the row is gone.
+    var removing by remember { mutableStateOf<TitleRef?>(null) }
+    var refocus by remember { mutableStateOf<Int?>(null) }
+    var focusNextRow by remember { mutableStateOf(false) }
+    val nextRow = remember { FocusRequester() }
+    LaunchedEffect(focusNextRow) {
+        if (!focusNextRow) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { nextRow.requestFocus() }
+        focusNextRow = false
+    }
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(vertical = 16.dp),
@@ -93,20 +116,49 @@ fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListStat
         modifier = Modifier.fillMaxSize(),
     ) {
         if (continuing.isNotEmpty()) {
-            item(key = "continue") { Shelf("Continue watching", continuing, open, info = { resumeInfo(library, it) }) }
+            item(key = "continue") {
+                Shelf(
+                    "Continue watching",
+                    continuing,
+                    open,
+                    info = { resumeInfo(library, it) },
+                    onLongPress = { removing = it },
+                    focusAt = refocus,
+                    onFocused = { refocus = null },
+                )
+            }
         }
-        if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }) }
+        if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }, firstFocus = nextRow) }
+        val catalogFocus = if (saved.isEmpty()) nextRow else null
         if (trending) {
-            item(key = "trending-series") { CatalogShelf(app, "Trending shows", Kind.Series, null, open, listing = Listing.Trending) }
+            item(key = "trending-series") { CatalogShelf(app, "Trending shows", Kind.Series, null, open, listing = Listing.Trending, firstFocus = catalogFocus) }
             item(key = "trending-movies") { CatalogShelf(app, "Trending movies", Kind.Movie, null, open, listing = Listing.Trending) }
         }
-        item(key = "series") { CatalogShelf(app, "Popular shows", Kind.Series, null, open) }
+        item(key = "series") { CatalogShelf(app, "Popular shows", Kind.Series, null, open, firstFocus = catalogFocus.takeIf { !trending }) }
         item(key = "movies") { CatalogShelf(app, "Popular movies", Kind.Movie, null, open) }
         if (topRated) {
             item(key = "top-series") { CatalogShelf(app, "Top rated shows", Kind.Series, null, open, listing = Listing.TopRated) }
             item(key = "top-movies") { CatalogShelf(app, "Top rated movies", Kind.Movie, null, open, listing = Listing.TopRated) }
         }
         item(key = "credit") { CatalogCredit(app) }
+    }
+    removing?.let { title ->
+        val index = continuing.indexOfFirst { it.id == title.id }.coerceAtLeast(0)
+        val keep = { removing = null; refocus = index }
+        ConfirmDialog(
+            icon = R.drawable.ic_close,
+            title = "Remove from Continue watching?",
+            body = "${title.name} keeps its place and watched episodes, and comes back here when you play it again.",
+            first = "Remove",
+            onFirst = {
+                removing = null
+                if (continuing.size > 1) refocus = index else focusNextRow = true
+                app.library.hideFromContinue(title.id)
+            },
+            second = "Cancel",
+            onSecond = keep,
+            onDismiss = keep,
+        )
     }
 }
 
@@ -150,6 +202,7 @@ private fun CatalogShelf(
     exclude: Set<String> = emptySet(),
     onLoaded: (List<TitleRef>) -> Unit = {},
     listing: Listing? = null,
+    firstFocus: FocusRequester? = null,
 ) {
     val prefs by app.settings.state.collectAsState()
     val library by app.library.state.collectAsState()
@@ -174,7 +227,7 @@ private fun CatalogShelf(
     }
     val list = remember(items, exclude) { items?.filter { it.id !in exclude } }
     when {
-        list != null -> if (list.isNotEmpty()) Shelf(title, list, open, info = { resumeInfo(library, it) })
+        list != null -> if (list.isNotEmpty()) Shelf(title, list, open, info = { resumeInfo(library, it) }, firstFocus = firstFocus)
         error != null -> Column(Modifier.padding(horizontal = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Palette.text)
             Text("Couldn't load: $error", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
@@ -397,21 +450,25 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
     }
 }
 
-/** Watchlist: titles the user saved, with where each one stands. */
+private enum class LibraryView(val label: String, val kind: Kind?) { All("All", null), Shows("Shows", Kind.Series), Movies("Movies", Kind.Movie), History("History", null) }
+
+/** Watchlist: titles the user saved, with where each one stands, and the watch history. */
 @Composable
 fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit, listState: LazyListState) {
     val library by app.library.state.collectAsState()
     val saved = library.titles.map { it.title }
-    if (saved.isEmpty()) {
+    if (saved.isEmpty() && library.history.isEmpty()) {
         Message(
             "Your watchlist is empty",
-            "Open a title and press Watchlist to keep it here.",
+            "Open a title and press Watchlist to keep it here. What you watch is listed here too.",
             action = "Browse titles",
             onAction = onBrowse,
         )
         return
     }
-    var filter by rememberSaveable { mutableStateOf<Kind?>(null) }
+    var view by rememberSaveable { mutableStateOf(if (saved.isEmpty()) LibraryView.History else LibraryView.All) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // Show details give the next episode and its release date; usually cached.
     val details = remember { mutableStateMapOf<String, TitleDetail>() }
     val seriesIds = saved.filter { it.kind == Kind.Series }.map { it.id }
@@ -422,20 +479,44 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
         }
     }
     val now = remember { System.currentTimeMillis() }
-    val shown = saved.filter { filter == null || it.kind == filter }
-    LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item(key = "filters") {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), modifier = Modifier.padding(horizontal = 48.dp)) {
-                listOf(null to "All", Kind.Series to "Shows", Kind.Movie to "Movies").forEach { (kind, label) ->
-                    val count = saved.count { kind == null || it.kind == kind }
-                    FilterChip(selected = filter == kind, onClick = { filter = kind }, colors = chipColors()) { Text("$label · $count") }
+    val shown = saved.filter { view.kind == null || it.kind == view.kind }
+    // History lines sit close together under their day; poster rows need the room.
+    val gap = if (view == LibraryView.History) 2.dp else 20.dp
+    // Down from the tab bar lands on the selected chip, not on a poster below the tab.
+    val chipFocus = remember { LibraryView.entries.map { FocusRequester() } }
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(gap),
+        modifier = Modifier
+            .focusProperties {
+                onEnter = {
+                    if (requestedFocusDirection == FocusDirection.Down) runCatching { chipFocus[view.ordinal].requestFocus() }
                 }
             }
+            .focusGroup(),
+    ) {
+        item(key = "filters") {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 48.dp)) {
+                LibraryView.entries.forEach { v ->
+                    if (v == LibraryView.History) Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 24.dp).background(Palette.hairline))
+                    val label = if (v == LibraryView.History) v.label else "${v.label} · ${saved.count { v.kind == null || it.kind == v.kind }}"
+                    FilterChip(selected = view == v, onClick = { view = v }, colors = chipColors(), modifier = Modifier.focusRequester(chipFocus[v.ordinal])) { Text(label) }
+                }
+            }
+        }
+        if (view == LibraryView.History) {
+            historyItems(library, now, open, onClear = { confirmClear = true })
+            return@LazyColumn
         }
         if (shown.isEmpty()) {
             item(key = "none") {
                 Text(
-                    if (filter == Kind.Movie) "No movies in your watchlist yet." else "No shows in your watchlist yet.",
+                    when (view) {
+                        LibraryView.Movies -> "No movies in your watchlist yet."
+                        LibraryView.Shows -> "No shows in your watchlist yet."
+                        else -> "Your watchlist is empty. Open a title and press Watchlist to keep it here."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.muted,
                     modifier = Modifier.padding(horizontal = 48.dp),
@@ -448,6 +529,83 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
             }
         }
     }
+    if (confirmClear) {
+        ConfirmDialog(
+            icon = R.drawable.ic_close,
+            title = "Clear watch history?",
+            body = "The list is emptied. Where you are in each title, and what is marked watched, stay.",
+            first = "Cancel",
+            onFirst = { confirmClear = false },
+            second = "Clear history",
+            onSecond = {
+                confirmClear = false
+                app.library.clearHistory()
+                // The button is gone with the list: keep focus on the History chip.
+                scope.launch {
+                    withFrameNanos { }
+                    runCatching { chipFocus[LibraryView.History.ordinal].requestFocus() }
+                }
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
+}
+
+/** The watch history under its day headings, newest first, with Clear at the top. */
+private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
+    library: LibraryData,
+    now: Long,
+    open: (TitleRef) -> Unit,
+    onClear: () -> Unit,
+) {
+    if (library.history.isEmpty()) {
+        item(key = "history-none") {
+            Text(
+                "Nothing watched yet. Titles you play are listed here with the day and time.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.muted,
+                modifier = Modifier.padding(start = 48.dp, top = 18.dp),
+            )
+        }
+        return
+    }
+    item(key = "history-clear") {
+        OutlinedButton(onClick = onClear, modifier = Modifier.padding(start = 48.dp, top = 18.dp)) { Text("Clear history") }
+    }
+    library.history.groupBy { historyDay(it.at, now) }.forEach { (day, entries) ->
+        item(key = "day-$day") {
+            Text(day, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 6.dp))
+        }
+        items(entries, key = { "h-${it.title.id}:${it.season}:${it.episode}" }) { e -> HistoryRow(e, library, open) }
+    }
+}
+
+/** One history line: a small poster, the name and episode, where it stands, and the time. */
+@Composable
+private fun HistoryRow(e: HistoryEntry, library: LibraryData, open: (TitleRef) -> Unit) {
+    androidx.tv.material3.ListItem(
+        selected = false,
+        onClick = { open(e.title) },
+        modifier = Modifier.padding(horizontal = 40.dp).widthIn(max = 760.dp),
+        leadingContent = {
+            Box(Modifier.size(width = 40.dp, height = 60.dp).background(Palette.surfaceHigh, RoundedCornerShape(4.dp))) {
+                if (e.title.poster != null) {
+                    coil3.compose.AsyncImage(
+                        model = e.title.poster,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp)),
+                    )
+                }
+            }
+        },
+        headlineContent = { Text(e.title.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        supportingContent = {
+            val line = listOfNotNull(episodeLabel(e.season, e.episode), library.historyStatus(e)).joinToString(" · ")
+            if (line.isNotEmpty()) Text(line)
+        },
+        trailingContent = { Text(historyTime(e.at), style = MaterialTheme.typography.labelMedium) },
+    )
 }
 
 private const val WATCHLIST_COLUMNS = 6

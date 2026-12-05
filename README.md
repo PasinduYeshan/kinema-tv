@@ -86,6 +86,12 @@ language. No account with us, no ads, no tracking.
   and a Watchlist tab with All, Shows and Movies filters. Each show says
   *Next: S4 E6*, and one with an episode out in the last 14 days gets a
   *New episode* badge.
+- **Continue watching you can tidy.** Hold OK on a poster in *Continue
+  watching* to take it off the row; it keeps its place and comes back when
+  you play it again.
+- **Watch history.** *History* in the Watchlist tab lists each movie and
+  episode you played, by day, with the time and where it stands. *Clear
+  history* empties it. It stays on the TV.
 - **A page for every title.** The backdrop, *Continue S2 E7* with how far you
   got, and the seasons with their episodes in a row: move along it to read
   each episode's story, and hold OK to mark one watched.
