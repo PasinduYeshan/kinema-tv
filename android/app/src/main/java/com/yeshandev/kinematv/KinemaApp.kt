@@ -14,6 +14,7 @@ import com.yeshandev.kinematv.data.RecentSearches
 import com.yeshandev.kinematv.data.SecretStore
 import com.yeshandev.kinematv.data.Secret
 import com.yeshandev.kinematv.data.Settings
+import com.yeshandev.kinematv.data.TraktSync
 import com.yeshandev.kinematv.providers.IntroDb
 import com.yeshandev.kinematv.providers.OpenSubtitles
 
@@ -26,6 +27,7 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
     lateinit var recentSearches: RecentSearches
     lateinit var playback: Playback
     lateinit var openSubtitles: OpenSubtitles
+    lateinit var trakt: TraktSync
     val introDb = IntroDb()
 
     override fun onCreate() {
@@ -44,6 +46,8 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
                 if (user != null && password != null) user to password else null
             },
         )
+        trakt = TraktSync(secrets, settings, library, filesDir, BuildConfig.TRAKT_CLIENT_ID)
+        trakt.start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

@@ -70,7 +70,6 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.data.LibraryData
-import com.yeshandev.kinematv.data.progressKey
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
@@ -153,7 +152,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
         else -> d.episodes.filter { it.season > 0 }.minWithOrNull(compareBy({ it.season }, { it.episode }))
             ?.let { PlayTarget(title, it.season, it.episode) }
     }
-    val primaryProgress = primaryTarget?.let { library.progress[progressKey(title.id, it.season, it.episode)] }
+    val primaryProgress = primaryTarget?.let { library.entry(title.id, it.season, it.episode) }
     val resuming = primaryProgress != null && !primaryProgress.watched && primaryProgress.positionMs > 0
     val primaryLabel = when {
         primaryTarget == null -> null
@@ -277,8 +276,11 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                             Text(if (inLibrary) "In watchlist" else "Watchlist")
                         }
                         if (title.kind == Kind.Movie && primaryTarget != null) {
-                            val watched = library.progress[title.id]?.watched == true
-                            OutlinedButton(onClick = { app.library.setWatched(title.id, null, null, !watched) }) {
+                            val watched = library.entry(title.id)?.watched == true
+                            OutlinedButton(onClick = {
+                                app.library.setWatched(title.id, null, null, !watched)
+                                app.trakt.marked(title, null, null, !watched)
+                            }) {
                                 Text(if (watched) "Mark unwatched" else "Mark watched")
                             }
                         }
@@ -394,12 +396,15 @@ private fun EpisodeCard(
     onFocus: (EpisodeInfo) -> Unit,
     onPlay: (PlayTarget) -> Unit,
 ) {
-    val p = library.progress[progressKey(title.id, e.season, e.episode)]
+    val p = library.entry(title.id, e.season, e.episode)
     val fraction = p?.takeIf { !it.watched && it.positionMs > 0 }?.durationMs?.takeIf { it > 0 }?.let { (p.positionMs.toFloat() / it).coerceIn(0f, 1f) }
     Column(Modifier.width(224.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Card(
             onClick = { onPlay(PlayTarget(title, e.season, e.episode)) },
-            onLongClick = { app.library.setWatched(title.id, e.season, e.episode, p?.watched != true) },
+            onLongClick = {
+                app.library.setWatched(title.id, e.season, e.episode, p?.watched != true)
+                app.trakt.marked(title, e.season, e.episode, p?.watched != true)
+            },
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).onFocusChanged { if (it.isFocused) onFocus(e) },
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
             scale = CardDefaults.scale(focusedScale = 1.06f),
@@ -433,7 +438,7 @@ private fun EpisodeCard(
 /** Under the row: the focused episode's name, date, progress and story. */
 @Composable
 private fun EpisodeDetails(title: TitleRef, e: EpisodeInfo, library: LibraryData) {
-    val p = library.progress[progressKey(title.id, e.season, e.episode)]
+    val p = library.entry(title.id, e.season, e.episode)
     val state = when {
         p?.watched == true -> "Watched"
         p != null && p.positionMs > 0 && p.durationMs != null -> timeLeft((p.durationMs - p.positionMs).coerceAtLeast(0))
@@ -487,10 +492,10 @@ fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
     if (title.kind != Kind.Series || counts.isEmpty()) return null
     // Every known episode, so the one after the latest watched counts as unwatched, not unknown.
     val marks = d.episodes.map { e ->
-        Mark(e.season.toUInt(), e.episode.toUInt(), library.progress[progressKey(title.id, e.season, e.episode)]?.watched == true)
+        Mark(e.season.toUInt(), e.episode.toUInt(), library.entry(title.id, e.season, e.episode)?.watched == true)
     }
     val checkpoints = d.episodes.mapNotNull { e ->
-        library.progress[progressKey(title.id, e.season, e.episode)]
+        library.entry(title.id, e.season, e.episode)
             ?.takeIf { !it.watched && it.positionMs > 0 }
             ?.let { Checkpoint(e.season.toUInt(), e.episode.toUInt(), it.updatedAt) }
     }
@@ -499,7 +504,7 @@ fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
     // (absolute numbering, gaps), it can name one that doesn't exist: continue from the
     // real list instead, after the latest watched episode.
     if (d.episodes.any { it.season == point.season.toInt() && it.episode == point.episode.toInt() }) return point
-    fun watched(e: EpisodeInfo) = library.progress[progressKey(title.id, e.season, e.episode)]?.watched == true
+    fun watched(e: EpisodeInfo) = library.entry(title.id, e.season, e.episode)?.watched == true
     val regular = d.episodes.filter { it.season > 0 }.sortedWith(compareBy({ it.season }, { it.episode }))
     val last = regular.lastOrNull(::watched)
     val next = (if (last == null) regular.firstOrNull() else d.episodeAfter(last.season, last.episode)) ?: return null

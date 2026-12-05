@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.io.File
 
 @Serializable
@@ -50,7 +51,42 @@ data class LibraryData(
     val history: List<HistoryEntry> = emptyList(),
     /** False until the history was first filled from the progress saved before it existed. */
     val historyStarted: Boolean = false,
-)
+    /**
+     * Movies and episodes Trakt has as watched (key: [progressKey]) with when, kept
+     * in their own file so the saves made while playing stay small.
+     */
+    @Transient val traktWatched: Map<String, Long> = emptyMap(),
+) {
+    /**
+     * The progress to show: what was played here, with Trakt's watched marks laid
+     * over it. A mark newer than the playback here wins; one played or unmarked
+     * here since stays as it is. Built once per state, and only when read.
+     */
+    val effective: Map<String, Progress> by lazy { mergeWatched(progress, traktWatched) }
+
+    /** [effective] by title ID, so a poster's lookup doesn't scan every saved episode. */
+    internal val byTitle: Map<String, List<Map.Entry<String, Progress>>> by lazy {
+        effective.entries.groupBy { it.key.substringBefore(':') }
+    }
+
+    /** The progress to show for one movie or episode; see [effective]. */
+    fun entry(id: String, season: Int? = null, episode: Int? = null): Progress? =
+        effective[progressKey(id, season, episode)]
+}
+
+internal fun mergeWatched(local: Map<String, Progress>, trakt: Map<String, Long>): Map<String, Progress> {
+    if (trakt.isEmpty()) return local
+    val out = HashMap<String, Progress>(local.size + trakt.size)
+    out.putAll(local)
+    for ((key, at) in trakt) {
+        val here = local[key]
+        when {
+            here == null -> out[key] = Progress(positionMs = 0, watched = true, updatedAt = at)
+            !here.watched && at > here.updatedAt -> out[key] = here.copy(watched = true)
+        }
+    }
+    return out
+}
 
 fun progressKey(id: String, season: Int? = null, episode: Int? = null): String =
     if (season != null && episode != null) "$id:$season:$episode" else id
@@ -124,6 +160,9 @@ class Library(dir: File) {
 
     fun clearHistory() = change { it.copy(history = emptyList()) }
 
+    /** Replaces Trakt's watched marks. They aren't written to the library file. */
+    fun setTraktWatched(keys: Map<String, Long>) = _state.update { it.copy(traktWatched = keys) }
+
     fun setWatched(id: String, season: Int?, episode: Int?, watched: Boolean) = change { data ->
         val key = progressKey(id, season, episode)
         val entry = Progress(positionMs = 0, durationMs = null, watched = watched, updatedAt = System.currentTimeMillis())
@@ -135,7 +174,7 @@ class Library(dir: File) {
     }
 
     fun progress(id: String, season: Int? = null, episode: Int? = null): Progress? =
-        _state.value.progress[progressKey(id, season, episode)]
+        _state.value.entry(id, season, episode)
 
     /** Titles with an unfinished position, newest first. */
     fun continueWatching(data: LibraryData = _state.value): List<TitleRef> = data.continueWatching()

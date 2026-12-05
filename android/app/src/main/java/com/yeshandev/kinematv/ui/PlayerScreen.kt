@@ -104,6 +104,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
+import com.yeshandev.kinematv.providers.ScrobbleAction
 import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.data.ADDED_SUBTITLE
 import com.yeshandev.kinematv.data.Http
@@ -257,6 +258,14 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         val d = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
         if (p <= 0 && d == null) return
         app.library.record(target.title, target.season, target.episode, p, d, watched = qualifiesWatched(p, d))
+    }
+
+    // Tells Trakt, when signed in. Returns at once: the sending happens elsewhere.
+    fun scrobble(action: ScrobbleAction) {
+        val p = player.currentPosition
+        val d = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+        val watched = action == ScrobbleAction.Stop && (player.playbackState == Player.STATE_ENDED || qualifiesWatched(p, d))
+        app.trakt.playback(target.title, target.season, target.episode, action, p, d, watched)
     }
 
     fun refreshTime() {
@@ -431,6 +440,12 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                // Waiting for data isn't a pause: only a pause you chose (or leaving the app) is.
+                if (isPlaying) {
+                    scrobble(ScrobbleAction.Start)
+                } else if (!player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
+                    scrobble(ScrobbleAction.Pause)
+                }
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -463,6 +478,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
                     save()
+                    scrobble(ScrobbleAction.Stop)
                     app.library.record(target.title, target.season, target.episode, player.duration.coerceAtLeast(0), player.duration.takeIf { it > 0 }, watched = true)
                     // The card is counting down: play the next episode now instead of the end screen.
                     if (overlay == Overlay.UpNext) {
@@ -493,6 +509,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
         player.addListener(listener)
         onDispose {
             save()
+            if (player.playbackState != Player.STATE_ENDED) scrobble(ScrobbleAction.Stop)
             player.removeListener(listener)
             player.release()
             File(context.cacheDir, SUBTITLE_DIR).listFiles()?.forEach { it.delete() }

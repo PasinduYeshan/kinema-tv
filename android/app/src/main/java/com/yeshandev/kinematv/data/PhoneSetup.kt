@@ -22,6 +22,7 @@ enum class KeyGroup(val title: String, val required: Boolean, val purpose: Strin
     Debrid("Debrid account", true, "Plays sources through your own account"),
     Tmdb("TMDB", false, "Richer details, posters and episode names"),
     OpenSubtitles("OpenSubtitles", false, "Finds subtitles when a video has none in your language"),
+    Trakt("Trakt", false, "Syncs what you watch with your Trakt account"),
 }
 
 enum class KeyState { NotSet, Saved, Checking, Connected, Failed }
@@ -149,6 +150,7 @@ class PhoneSetupServer(
                 "opensubtitles_key" to Secret.OpenSubtitlesKey,
                 "opensubtitles_user" to Secret.OpenSubtitlesUser,
                 "opensubtitles_password" to Secret.OpenSubtitlesPassword,
+                "trakt_client_id" to Secret.TraktClientId,
             )
             val keys = fields.mapNotNull { (field, secret) -> form[field]?.trim()?.takeIf { it.isNotEmpty() }?.let { secret to it } }.toMap()
             return PhoneSubmission(service, keys)

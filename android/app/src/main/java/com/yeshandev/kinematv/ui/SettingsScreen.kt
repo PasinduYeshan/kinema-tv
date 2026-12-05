@@ -86,6 +86,7 @@ private enum class Group(val label: String, val icon: Int) {
     Catalog("Catalog", R.drawable.ic_catalog),
     Playback("Playback", R.drawable.ic_play),
     Subtitles("Subtitles and audio", R.drawable.ic_captions),
+    Trakt("Trakt", R.drawable.ic_sync),
     About("About", R.drawable.ic_info),
 }
 
@@ -141,6 +142,7 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
                 Group.Catalog -> item { CatalogGroup(app) }
                 Group.Playback -> item { PlaybackGroup(app) }
                 Group.Subtitles -> item { SubtitlesGroup(app) }
+                Group.Trakt -> item { TraktGroup(app) }
                 Group.About -> item { AboutGroup() }
             }
         }
@@ -148,7 +150,7 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
 }
 
 @Composable
-private fun Header(title: String, body: String?) {
+internal fun Header(title: String, body: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.text)
         if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
@@ -156,7 +158,7 @@ private fun Header(title: String, body: String?) {
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
 }
 
@@ -254,7 +256,7 @@ private fun PlaybackGroup(app: KinemaApp) {
 }
 
 @Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -649,12 +651,13 @@ private sealed interface Check {
  * saved token is never shown again.
  */
 @Composable
-private fun AccountCard(
+internal fun AccountCard(
     app: KinemaApp,
     secret: Secret,
     check: suspend () -> Unit,
     help: String,
     onChanged: () -> Unit = {},
+    noun: String = "token",
 ) {
     var saved by remember(secret) { mutableStateOf(app.secrets.has(secret)) }
     var result by remember(secret) { mutableStateOf<Check?>(null) }
@@ -689,11 +692,11 @@ private fun AccountCard(
 
     val r = result
     val (dot, title, detail) = when {
-        !saved -> Triple(Palette.muted, "Not connected", "No token on this TV yet.")
-        r == Check.Checking -> Triple(Palette.accent, "Checking…", "Token saved on this TV.")
-        r == Check.Ok -> Triple(Palette.ok, "Connected", "Token saved on this TV · checked just now")
+        !saved -> Triple(Palette.muted, "Not connected", "No $noun on this TV yet.")
+        r == Check.Checking -> Triple(Palette.accent, "Checking…", "${noun.cap()} saved on this TV.")
+        r == Check.Ok -> Triple(Palette.ok, "Connected", "${noun.cap()} saved on this TV · checked just now")
         r is Check.Failed -> Triple(Palette.error, "Check failed", r.message)
-        else -> Triple(Palette.accent, "Token saved", "Saved on this TV.")
+        else -> Triple(Palette.accent, "${noun.cap()} saved", "Saved on this TV.")
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -709,7 +712,7 @@ private fun AccountCard(
             }
             if (!editing) {
                 OutlinedButton(onClick = { editing = true }, modifier = Modifier.focusRequester(tokenButton)) {
-                    Text(if (saved) "Replace token" else "Add token")
+                    Text(if (saved) "Replace $noun" else "Add $noun")
                 }
                 if (r is Check.Failed) OutlinedButton(onClick = { attempt++ }) { Text("Check again") }
                 if (saved) {
@@ -727,6 +730,7 @@ private fun AccountCard(
         if (editing) {
             TokenEntry(
                 label = secret.label,
+                noun = noun,
                 onSave = { token ->
                     app.secrets.set(secret, token)
                     onChanged()
@@ -746,7 +750,7 @@ private fun AccountCard(
 
 /** A masked token box with Save and check, Show and Cancel. It takes focus when it opens. */
 @Composable
-private fun TokenEntry(label: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
+private fun TokenEntry(label: String, noun: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -775,15 +779,17 @@ private fun TokenEntry(label: String, onSave: (String) -> Unit, onCancel: () -> 
                 .border(2.dp, if (focused) Palette.accent else Palette.outline, RoundedCornerShape(8.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             decorationBox = { inner ->
-                if (draft.isEmpty()) Text("Paste or type the token", color = Palette.muted)
+                if (draft.isEmpty()) Text("Paste or type the $noun", color = Palette.muted)
                 inner()
             },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
-            OutlinedButton(onClick = { if (draft.isBlank()) error = "Type the token first." else onSave(draft) }) { Text("Save and check") }
+            OutlinedButton(onClick = { if (draft.isBlank()) error = "Type the $noun first." else onSave(draft) }) { Text("Save and check") }
             OutlinedButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Show") }
             OutlinedButton(onClick = onCancel) { Text("Cancel") }
         }
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.error) }
     }
 }
+
+private fun String.cap(): String = replaceFirstChar { it.uppercase() }
