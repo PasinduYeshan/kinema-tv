@@ -87,7 +87,6 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.CaptionStyleCompat
@@ -222,8 +221,9 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
     val player = remember {
         // Network through OkHttp; added subtitle files are read from app storage.
         val dataSource = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(Http.media))
-        // Prefer the TV's hardware decoders; fall back to software ones Media3 bundles.
-        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        // Prefer the TV's hardware decoders, then other decoders on the TV. Video starts on
+        // the player's own surface (see KinemaRenderersFactory).
+        val renderers = KinemaRenderersFactory(context).setEnableDecoderFallback(true)
         ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
             .setSeekBackIncrementMs(SEEK_STEP_MS)
