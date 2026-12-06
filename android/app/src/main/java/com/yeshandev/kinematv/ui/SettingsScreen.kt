@@ -69,7 +69,6 @@ import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
@@ -261,18 +260,62 @@ private fun PlaybackGroup(app: KinemaApp) {
     }
 }
 
+/**
+ * An on/off setting. The whole row takes focus and turns white, like a focused
+ * chip, and OK flips it. The word beside the switch says the state, so it reads
+ * the same with or without focus.
+ */
 @Composable
 internal fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    var focused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = { onChange(!checked) },
+        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.raised,
+            contentColor = Palette.text,
+            focusedContainerColor = Palette.text,
+            focusedContentColor = Palette.background,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
-            Text(body, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = if (focused) Palette.background else Palette.text)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = if (focused) Palette.outline else Palette.muted)
+            }
+            Text(
+                if (checked) "On" else "Off",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = when {
+                    focused -> Palette.background
+                    checked -> Palette.text
+                    else -> Palette.muted
+                },
+            )
+            SwitchMark(checked, focused)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** A drawn switch: amber with the knob right when on, grey with a white knob left when off. */
+@Composable
+private fun SwitchMark(checked: Boolean, focused: Boolean) {
+    val track = when {
+        checked -> Palette.accent
+        focused -> Color(0xFF8D919C)
+        else -> Palette.outline
+    }
+    Box(
+        Modifier.width(44.dp).height(26.dp).background(track, CircleShape).padding(3.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(Modifier.size(20.dp).background(if (checked) Palette.onAccent else Palette.text, CircleShape))
     }
 }
 
