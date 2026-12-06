@@ -60,7 +60,7 @@ language. No account with us, no ads, no tracking.
 
 | Skip the recap with one press | Sources, with the version you picked last time on top |
 | --- | --- |
-| ![A recap plays with a small Skip recap button in the corner; OK jumps past it to the episode](docs/media/skip-recap.gif) | ![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg) |
+| ![A small Skip recap button in the corner while the recap plays, then Skip intro as the intro starts; OK skips](docs/media/skip-recap.gif) | ![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg) |
 
 ## New in 1.0
 
