@@ -124,6 +124,60 @@ class WatchStateTest {
         // tt1:1:4 was only marked watched, tt10 has no saved name, tt1:1:2 ran under a minute but finished.
         assertEquals(listOf("tt1:1:3", "tt1:1:2", "tt2:null:null"), d.seededHistory().map { "${it.title.id}:${it.season}:${it.episode}" })
     }
+
+    // Titles found through TMDB have IDs with colons of their own; progress keys add ":season:episode" after them.
+    private val tmdbMovie = TitleRef("tmdb:movie:550", Kind.Movie, "A film")
+    private val tmdbShow = TitleRef("tmdb:series:1399", Kind.Series, "A show")
+    private val tmdbData = LibraryData(
+        titles = listOf(SavedTitle(tmdbMovie, 1), SavedTitle(tmdbShow, 1), SavedTitle(TitleRef("tt2", Kind.Movie, "Old"), 1)),
+        progress = mapOf(
+            progressKey(tmdbMovie.id) to p(1_200_000, 6_000_000, at = 40),
+            progressKey(tmdbShow.id, 2, 4) to p(1_000, 2_000, watched = true, at = 50),
+            progressKey(tmdbShow.id, 2, 5) to p(900_000, 3_600_000, at = 60),
+            progressKey(tmdbShow.id, 2, 6) to p(0, null, watched = true, at = 70),
+            "tt2" to p(3_000_000, 9_000_000, at = 5),
+        ),
+    )
+
+    @Test fun continueWatchingKeepsTmdbTitlesWhole() {
+        assertEquals(listOf("tmdb:series:1399", "tmdb:movie:550", "tt2"), tmdbData.continueWatching().map { it.id })
+        val hidden = tmdbData.copy(hiddenFromContinue = setOf("tmdb:movie:550"))
+        assertEquals(listOf("tmdb:series:1399", "tt2"), hidden.continueWatching().map { it.id })
+    }
+
+    @Test fun resumePointOfATmdbMovieAndEpisode() {
+        val movie = tmdbData.resumePoint("tmdb:movie:550")!!
+        assertNull(movie.episodeLabel)
+        assertEquals(1_200_000L, movie.positionMs)
+        val episode = tmdbData.resumePoint("tmdb:series:1399")!!
+        assertEquals("S2 E5", episode.episodeLabel)
+        assertEquals(0.25f, episode.fraction!!, 0.001f)
+        assertNull(tmdbData.resumePoint("tmdb:movie:551"))
+        assertNull(tmdbData.resumePoint("tmdb"))
+    }
+
+    @Test fun lastPlayedOfATmdbMovieAndEpisode() {
+        assertNull(tmdbData.lastPlayed("tmdb:movie:550")!!.episode)
+        val episode = tmdbData.lastPlayed("tmdb:series:1399")!!
+        assertEquals(2, episode.season)
+        assertEquals(6, episode.episode)
+        assertTrue(episode.watched)
+    }
+
+    @Test fun seededHistoryKeepsTmdbTitlesWhole() {
+        assertEquals(
+            listOf("tmdb:series:1399:2:5", "tmdb:series:1399:2:4", "tmdb:movie:550:null:null", "tt2:null:null"),
+            tmdbData.seededHistory().map { "${it.title.id}:${it.season}:${it.episode}" },
+        )
+    }
+
+    @Test fun progressKeysSplitBackIntoTheirParts() {
+        assertEquals(ProgressKeyParts("tt1", 1, 3), parseProgressKey(progressKey("tt1", 1, 3)))
+        assertEquals(ProgressKeyParts("tt2"), parseProgressKey(progressKey("tt2")))
+        assertEquals(ProgressKeyParts("tmdb:movie:550"), parseProgressKey(progressKey("tmdb:movie:550")))
+        assertEquals(ProgressKeyParts("tmdb:series:1399", 10, 12), parseProgressKey(progressKey("tmdb:series:1399", 10, 12)))
+        assertEquals(ProgressKeyParts("tmdb:series:1399"), parseProgressKey(progressKey("tmdb:series:1399")))
+    }
 }
 
 class LibraryViewsTest {

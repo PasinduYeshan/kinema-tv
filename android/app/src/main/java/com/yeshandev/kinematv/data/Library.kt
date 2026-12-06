@@ -54,7 +54,7 @@ data class LibraryData(
 ) {
     /** [progress] by title ID, so a poster's lookup doesn't scan every saved episode. Built once per state, when read. */
     internal val byTitle: Map<String, List<Map.Entry<String, Progress>>> by lazy {
-        progress.entries.groupBy { it.key.substringBefore(':') }
+        progress.entries.groupBy { parseProgressKey(it.key).id }
     }
 
     /** The saved progress of one movie or episode. */
@@ -64,6 +64,24 @@ data class LibraryData(
 
 fun progressKey(id: String, season: Int? = null, episode: Int? = null): String =
     if (season != null && episode != null) "$id:$season:$episode" else id
+
+/** A [progressKey] split back into its title ID, season and episode. */
+data class ProgressKeyParts(val id: String, val season: Int? = null, val episode: Int? = null)
+
+/**
+ * The parts of a [progressKey]. Only a trailing `:<season>:<episode>` is
+ * taken off, so a title ID with colons of its own (`tmdb:series:123`) stays
+ * whole.
+ */
+fun parseProgressKey(key: String): ProgressKeyParts {
+    val m = EPISODE_SUFFIX.find(key) ?: return ProgressKeyParts(key)
+    val season = m.groupValues[1].toIntOrNull()
+    val episode = m.groupValues[2].toIntOrNull()
+    if (season == null || episode == null || m.range.first == 0) return ProgressKeyParts(key)
+    return ProgressKeyParts(key.substring(0, m.range.first), season, episode)
+}
+
+private val EPISODE_SUFFIX = Regex(":(\\d+):(\\d+)$")
 
 /**
  * The personal library: membership, watched state and resume points, in one
