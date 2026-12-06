@@ -29,7 +29,7 @@ data class Progress(
     val updatedAt: Long,
 )
 
-/** The release last played for a series, kept raw, to pick a like one for the next episode. */
+/** The release last played of a title, kept raw, to pick a like one for the next episode or when resuming. */
 @Serializable
 data class SavedRelease(val name: String, val fileName: String? = null, val size: Long? = null)
 
@@ -158,8 +158,8 @@ class Library(dir: File) {
         data.copy(progress = data.progress + (key to entry))
     }
 
-    fun rememberRelease(seriesId: String, release: SavedRelease) = change { data ->
-        data.copy(lastRelease = data.lastRelease + (seriesId to release))
+    fun rememberRelease(titleId: String, release: SavedRelease) = change { data ->
+        data.copy(lastRelease = data.lastRelease + (titleId to release))
     }
 
     fun progress(id: String, season: Int? = null, episode: Int? = null): Progress? =

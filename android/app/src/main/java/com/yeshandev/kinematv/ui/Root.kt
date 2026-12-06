@@ -49,13 +49,17 @@ import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleRef
+import com.yeshandev.kinematv.data.ResumeLink
+import com.yeshandev.kinematv.data.knownTitle
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private enum class TopTab(val label: String) { Home("Home"), Shows("Shows"), Movies("Movies"), Library("Watchlist"), Settings("Settings") }
 
 private val tabs = TopTab.entries
 
 @Composable
-fun KinemaRoot(app: KinemaApp) {
+fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
     val nav = rememberNavController()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // A tab chosen from elsewhere (e.g. "Open Settings"); focus moves to it, since a
@@ -199,6 +203,20 @@ fun KinemaRoot(app: KinemaApp) {
                 },
             )
         }
+    }
+
+    // A resume link from a home screen: the title's page, then its sources, which start
+    // the release played last on their own (or stay up to pick one) and resume where it was.
+    val pending by link.collectAsState()
+    LaunchedEffect(pending) {
+        val open = pending ?: return@LaunchedEffect
+        link.value = null
+        val title = app.library.state.value.knownTitle(open.id) ?: return@LaunchedEffect
+        nav.popBackStack(Routes.HOME, inclusive = false)
+        nav.navigate(Routes.detail(Handoff.title(title)))
+        val target = Handoff.target(PlayTarget(title, open.season, open.episode))
+        Handoff.autoPlay = target
+        nav.navigate(Routes.sources(target))
     }
     }
 }

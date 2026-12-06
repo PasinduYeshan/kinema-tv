@@ -58,6 +58,11 @@ slower. Check a screen's frame times with
   own service.
 - A new service gets only what it needs (IntroDB: IMDb ID, season, episode),
   and Settings says what is sent and can turn it off.
+- Continue watching is shared with a home screen on the same TV (Foyer)
+  through `ContinueProvider`, read-only, and only to apps signed with
+  Kinema's own key (a `signature` permission). It holds what the row shows
+  and a `kinema://play/<id>?kind=…&s=…&e=…` link; `ResumeLink` parses that
+  link and accepts nothing else.
 
 ## Pull requests and releases
 
