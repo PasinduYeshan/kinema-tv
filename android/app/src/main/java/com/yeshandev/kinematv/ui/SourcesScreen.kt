@@ -116,8 +116,9 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
             val sorted = result.streams.sortedWith(
                 compareByDescending<StreamCandidate> { QUALITY_RANK[it.quality] ?: 0 }.thenByDescending { it.seeders ?: -1 },
             )
-            // For a series, a release like the last one played may go first.
-            val reference = if (target.season != null) app.library.state.value.lastRelease[target.title.id] else null
+            // A release like the last one played of this title may go first: the next episode's
+            // match, or the same file when resuming.
+            val reference = app.library.state.value.lastRelease[target.title.id]
             liked = app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
             streams = liked?.let { listOf(it) + (sorted - it) } ?: sorted
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -133,9 +134,7 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
         job = scope.launch {
             try {
                 val resolved = app.playback.resolve(target, stream)
-                if (target.season != null) {
-                    app.library.rememberRelease(target.title.id, SavedRelease(stream.name, stream.filename ?: resolved.fileName, resolved.file.size))
-                }
+                app.library.rememberRelease(target.title.id, SavedRelease(stream.name, stream.filename ?: resolved.fileName, resolved.file.size))
                 app.library.touch(target.title)
                 if (app.settings.state.value.externalPlayer) {
                     // The user chose an external player: it receives the debrid link.
