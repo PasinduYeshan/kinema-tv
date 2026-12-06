@@ -29,10 +29,9 @@ fun episodeLabel(season: Int?, episode: Int?): String? =
     if (season != null && episode != null) "S$season E$episode" else null
 
 private fun LibraryData.playbacks(id: String): List<Pair<TitleProgress, Long>> =
-    byTitle[id].orEmpty().mapNotNull { (key, p) ->
-        if (key != id && !key.startsWith("$id:")) return@mapNotNull null
-        val parts = key.removePrefix(id).split(':').drop(1).mapNotNull { it.toIntOrNull() }
-        TitleProgress(parts.getOrNull(0), parts.getOrNull(1), p.positionMs, p.durationMs, p.watched) to p.updatedAt
+    byTitle[id].orEmpty().map { (key, p) ->
+        val k = parseProgressKey(key)
+        TitleProgress(k.season, k.episode, p.positionMs, p.durationMs, p.watched) to p.updatedAt
     }
 
 /** The unfinished playback of a title (any episode) touched last: where Continue watching resumes. */
@@ -48,7 +47,7 @@ fun LibraryData.continueWatching(): List<TitleRef> {
     val latest = HashMap<String, Long>()
     for ((key, p) in progress) {
         if (p.watched || p.positionMs <= 0) continue
-        val id = key.substringBefore(':')
+        val id = parseProgressKey(key).id
         if (id in hiddenFromContinue) continue
         latest[id] = maxOf(latest[id] ?: 0, p.updatedAt)
     }
@@ -78,9 +77,9 @@ fun LibraryData.seededHistory(): List<HistoryEntry> {
     return progress.mapNotNull { (key, p) ->
         val played = p.positionMs >= HISTORY_AFTER_MS || (p.watched && p.durationMs != null)
         if (!played) return@mapNotNull null
-        val parts = key.split(':')
-        val title = known[parts[0]] ?: return@mapNotNull null
-        HistoryEntry(title, parts.getOrNull(1)?.toIntOrNull(), parts.getOrNull(2)?.toIntOrNull(), p.updatedAt)
+        val k = parseProgressKey(key)
+        val title = known[k.id] ?: return@mapNotNull null
+        HistoryEntry(title, k.season, k.episode, p.updatedAt)
     }.sortedByDescending { it.at }.take(HISTORY_MAX)
 }
 
