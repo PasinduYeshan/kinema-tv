@@ -62,7 +62,6 @@ private class KeyBoard(private val app: KinemaApp) {
         KeyGroup.Debrid -> listOf(if (app.settings.state.value.debrid == DebridService.RealDebrid) Secret.RealDebrid else Secret.AllDebrid)
         KeyGroup.Tmdb -> listOf(Secret.Tmdb)
         KeyGroup.OpenSubtitles -> listOf(Secret.OpenSubtitlesKey)
-        KeyGroup.Trakt -> listOf(Secret.TraktClientId)
     }
 
     private fun label(group: KeyGroup) =
@@ -86,7 +85,6 @@ private class KeyBoard(private val app: KinemaApp) {
                             KeyGroup.Debrid -> app.playback.check(app.settings.state.value.debrid)
                             KeyGroup.Tmdb -> app.catalog.checkTmdb()
                             KeyGroup.OpenSubtitles -> app.openSubtitles.checkKey()
-                            KeyGroup.Trakt -> app.trakt.checkClientId()
                         }
                     }
                     now.copy(state = KeyState.Connected)
@@ -111,7 +109,6 @@ private class KeyBoard(private val app: KinemaApp) {
             if (switch || Secret.RealDebrid in keys || Secret.AllDebrid in keys) add(KeyGroup.Debrid)
             if (Secret.Tmdb in keys) add(KeyGroup.Tmdb)
             if (keys.keys.any { it == Secret.OpenSubtitlesKey || it == Secret.OpenSubtitlesUser || it == Secret.OpenSubtitlesPassword }) add(KeyGroup.OpenSubtitles)
-            if (Secret.TraktClientId in keys) add(KeyGroup.Trakt)
         }
         if (KeyGroup.Debrid in changed) app.playback.onCredentialChanged()
         if (KeyGroup.OpenSubtitles in changed) app.openSubtitles.reset()

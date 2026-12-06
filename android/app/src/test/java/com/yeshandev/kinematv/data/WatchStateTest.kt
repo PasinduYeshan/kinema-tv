@@ -126,54 +126,14 @@ class WatchStateTest {
     }
 }
 
-class TraktMarksTest {
-    private val show = TitleRef("tt2", Kind.Series, "Show")
-
+class LibraryViewsTest {
     @Test
-    fun traktMarksShowWithoutBeingSaved() {
-        val data = LibraryData(traktWatched = mapOf("tt2:1:1" to 100L))
-        assertEquals(true, data.entry("tt2", 1, 1)?.watched)
-        assertEquals(true, data.lastPlayed("tt2")?.watched)
-        // Only what was played here is written; the marks and the views over them stay in memory.
+    fun theTitleIndexIsNotSaved() {
+        val data = LibraryData(progress = mapOf("tt2:1:1" to Progress(positionMs = 5, updatedAt = 1)))
+        assertEquals(5L, data.entry("tt2", 1, 1)?.positionMs)
+        assertEquals(1, data.byTitle["tt2"]?.size)
         val saved = json.encodeToString(LibraryData.serializer(), data)
-        listOf("traktWatched", "effective", "byTitle").forEach { assertFalse(saved.contains(it)) }
-        assertEquals(LibraryData(), json.decodeFromString(LibraryData.serializer(), saved))
-    }
-
-    @Test
-    fun aNewerPlaybackHereWins() {
-        val rewatching = Progress(positionMs = 600_000, durationMs = 2_400_000, updatedAt = 200L)
-        val data = LibraryData(
-            titles = listOf(SavedTitle(show, 0)),
-            progress = mapOf("tt2:1:1" to rewatching),
-            traktWatched = mapOf("tt2:1:1" to 100L),
-        )
-        assertEquals(false, data.entry("tt2", 1, 1)?.watched)
-        assertEquals(listOf(show), data.continueWatching())
-    }
-
-    @Test
-    fun aNewerTraktMarkFinishesAnOlderPlayback() {
-        val old = Progress(positionMs = 600_000, durationMs = 2_400_000, updatedAt = 100L)
-        val data = LibraryData(
-            titles = listOf(SavedTitle(show, 0)),
-            progress = mapOf("tt2:1:1" to old),
-            traktWatched = mapOf("tt2:1:1" to 200L),
-        )
-        assertEquals(true, data.entry("tt2", 1, 1)?.watched)
-        assertEquals(emptyList<TitleRef>(), data.continueWatching())
-    }
-
-    @Test
-    fun unmarkedHereStaysUnmarked() {
-        val unmarked = Progress(positionMs = 0, watched = false, updatedAt = 300L)
-        val data = LibraryData(progress = mapOf("tt2:1:1" to unmarked), traktWatched = mapOf("tt2:1:1" to 200L))
-        assertEquals(false, data.entry("tt2", 1, 1)?.watched)
-    }
-
-    @Test
-    fun withoutTraktTheProgressIsUsedAsIs() {
-        val local = mapOf("tt1" to Progress(positionMs = 5, updatedAt = 1))
-        assertTrue(mergeWatched(local, emptyMap()) === local)
+        assertFalse(saved.contains("byTitle"))
+        assertEquals(data, json.decodeFromString(LibraryData.serializer(), saved))
     }
 }

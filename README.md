@@ -92,9 +92,6 @@ language. No account with us, no ads, no tracking.
 - **Watch history.** *History* in the Watchlist tab lists each movie and
   episode you played, by day, with the time and where it stands. *Clear
   history* empties it. It stays on the TV.
-- **Trakt sync (optional).** Sign in with a code on your phone, and what you
-  play goes to your Trakt account as you watch, with the episodes you mark
-  watched. Movies and episodes watched elsewhere come back marked as watched.
 - **A page for every title.** The backdrop, *Continue S2 E7* with how far you
   got, and the seasons with their episodes in a row: move along it to read
   each episode's story, and hold OK to mark one watched.
@@ -173,12 +170,7 @@ are kept.
    [OpenSubtitles](https://www.opensubtitles.com) API key (under *API
    consumers* in your OpenSubtitles profile), and sign in if you download
    more than a few files a day.
-4. Optional: to sync with [Trakt](https://trakt.tv), create an app at
-   [app.trakt.tv/settings/apps](https://app.trakt.tv/settings/apps) (any
-   redirect URI works), add its Client ID from your phone or in
-   **Settings → Trakt**, then choose *Sign in* and enter the code on your
-   phone.
-5. Pick a title, choose a source, and play.
+4. Pick a title, choose a source, and play.
 
 What each setting does is in the [guide](https://kinematv.yeshandev.com/guide/).
 

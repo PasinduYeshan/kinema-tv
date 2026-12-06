@@ -15,12 +15,6 @@ android {
         targetSdk = 36
         versionCode = 4
         versionName = "1.0.0"
-        // An optional Trakt app's Client ID for builds that carry one (it isn't a secret);
-        // without it, people add their own in Settings.
-        val traktClientId = providers.gradleProperty("kinema.traktClientId").orNull
-            ?: System.getenv("KINEMA_TV_TRAKT_CLIENT_ID").orEmpty()
-        require(traktClientId.matches(Regex("[A-Za-z0-9]*"))) { "kinema.traktClientId must be letters and digits" }
-        buildConfigField("String", "TRAKT_CLIENT_ID", "\"$traktClientId\"")
         ndk {
             // Real TVs are mostly 32-bit ARM; the emulator on Apple silicon is arm64.
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")

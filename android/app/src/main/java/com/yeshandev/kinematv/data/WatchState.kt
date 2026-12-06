@@ -46,7 +46,7 @@ fun LibraryData.lastPlayed(id: String): TitleProgress? =
 /** Titles with an unfinished position, newest first, without the ones taken off the row. */
 fun LibraryData.continueWatching(): List<TitleRef> {
     val latest = HashMap<String, Long>()
-    for ((key, p) in effective) {
+    for ((key, p) in progress) {
         if (p.watched || p.positionMs <= 0) continue
         val id = key.substringBefore(':')
         if (id in hiddenFromContinue) continue

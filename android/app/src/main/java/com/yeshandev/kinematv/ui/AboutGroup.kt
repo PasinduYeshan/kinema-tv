@@ -69,7 +69,7 @@ internal fun AboutGroup() {
                     Small("The desktop app whose rules for picking files and ranking sources this TV app reuses. Apache License 2.0.")
                 }
                 InfoCard("Credits", Modifier.fillMaxWidth()) {
-                    Small("Catalog from Cinemeta and TMDB · Subtitles from OpenSubtitles.com · Sync with Trakt · Skip times from IntroDB · Player by Media3 · Icons by Lucide")
+                    Small("Catalog from Cinemeta and TMDB · Subtitles from OpenSubtitles.com · Skip times from IntroDB · Player by Media3 · Icons by Lucide")
                     Text(
                         "This product uses the TMDB API but is not endorsed or certified by TMDB.",
                         style = MaterialTheme.typography.labelSmall,

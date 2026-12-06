@@ -96,12 +96,6 @@ document.querySelectorAll('input[name=service]').forEach(function(r){r.addEventL
             append("</div></details>")
         }
 
-        val trakt = by[KeyGroup.Trakt]
-        card(KeyGroup.Trakt, trakt, badge = trakt?.takeIf { it.isSet }?.let { "Saved" }) {
-            keyInput("trakt_client_id", "Trakt Client ID", if (trakt?.isSet == true) "Paste to replace" else "Paste the Client ID here")
-            append("<ol><li>Open <a href=\"https://app.trakt.tv/settings/apps\">app.trakt.tv/settings/apps</a> and create an app (any redirect URI works)</li><li>Copy its <b>Client ID</b></li><li>Then sign in on the TV in Settings › Trakt</li></ol>")
-        }
-
         append("<button type=\"submit\" class=\"save\" style=\"margin-top:4px\">Save to TV</button>")
         append("<p class=\"muted\" style=\"text-align:center;font-size:14px\">Empty fields keep what the TV already has.</p>")
         append("</form>").append(SCRIPT).append("</main></body></html>")

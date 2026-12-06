@@ -18,7 +18,6 @@ class PhoneSetupServerTest {
         KeyStatus(KeyGroup.Debrid, KeyState.Connected, "Debrid account · AllDebrid"),
         KeyStatus(KeyGroup.Tmdb, KeyState.NotSet),
         KeyStatus(KeyGroup.OpenSubtitles, KeyState.NotSet),
-        KeyStatus(KeyGroup.Trakt, KeyState.NotSet),
     )
     private lateinit var server: PhoneSetupServer
     private val http = OkHttpClient()
@@ -52,12 +51,11 @@ class PhoneSetupServerTest {
             assertEquals(200, it.code)
             assertEquals("no-store", it.header("Cache-Control"))
             val html = it.body.string()
-            assertTrue(html.contains("1 of 4 set on the TV"))
+            assertTrue(html.contains("1 of 3 set on the TV"))
             assertTrue(html.contains("AllDebrid saved"))
             assertTrue(html.contains("value=\"AllDebrid\" checked"))
             assertTrue(html.contains("name=\"debrid_key\""))
             assertTrue(html.contains("name=\"opensubtitles_password\""))
-            assertTrue(html.contains("name=\"trakt_client_id\""))
         }
     }
 
