@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -104,8 +106,12 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(32.dp),
     ) {
-        // Compact rows, so every category fits on the screen without scrolling.
-        Column(Modifier.width(230.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // Compact rows; the rail scrolls when the screen is short or the text is large,
+        // and focus brings the chosen row into view.
+        Column(
+            Modifier.width(230.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Group.entries.forEach { g ->
                 DenseListItem(
                     selected = g == group,
