@@ -18,6 +18,9 @@ enum class Secret(val key: String, val label: String) {
     OpenSubtitlesKey("opensubtitles_key", "OpenSubtitles API key"),
     OpenSubtitlesUser("opensubtitles_user", "OpenSubtitles username"),
     OpenSubtitlesPassword("opensubtitles_password", "OpenSubtitles password"),
+    TraktClientId("trakt_client_id", "Trakt Client ID"),
+    /** The signed-in Trakt account: tokens and user name, as JSON. Never typed in. */
+    TraktSession("trakt_session", "Trakt sign-in"),
 }
 
 /**

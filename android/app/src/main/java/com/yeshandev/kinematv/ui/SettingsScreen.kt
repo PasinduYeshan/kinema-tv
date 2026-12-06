@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -63,13 +65,12 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
-import androidx.tv.material3.ListItem
+import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
-import com.yeshandev.kinematv.BuildConfig
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.data.DebridService
@@ -82,6 +83,7 @@ import uniffi.kinema_tv_core.languageName
 private enum class Group(val label: String, val icon: Int) {
     Phone("From your phone", R.drawable.ic_phone),
     Debrid("Debrid account", R.drawable.ic_key),
+    Trakt("Trakt", R.drawable.ic_sync),
     Sources("Sources", R.drawable.ic_sources),
     Catalog("Catalog", R.drawable.ic_catalog),
     Playback("Playback", R.drawable.ic_play),
@@ -104,9 +106,14 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(32.dp),
     ) {
-        Column(Modifier.width(230.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Compact rows; the rail scrolls when the screen is short or the text is large,
+        // and focus brings the chosen row into view.
+        Column(
+            Modifier.width(230.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Group.entries.forEach { g ->
-                ListItem(
+                DenseListItem(
                     selected = g == group,
                     // Moving through the rail shows each category; OK steps into it.
                     onClick = { focus.moveFocus(FocusDirection.Right) },
@@ -141,6 +148,7 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
                 Group.Catalog -> item { CatalogGroup(app) }
                 Group.Playback -> item { PlaybackGroup(app) }
                 Group.Subtitles -> item { SubtitlesGroup(app) }
+                Group.Trakt -> item { TraktGroup(app) }
                 Group.About -> item { AboutGroup() }
             }
         }
@@ -148,7 +156,7 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
 }
 
 @Composable
-private fun Header(title: String, body: String?) {
+internal fun Header(title: String, body: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.text)
         if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
@@ -156,7 +164,7 @@ private fun Header(title: String, body: String?) {
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.muted)
 }
 
@@ -254,7 +262,7 @@ private fun PlaybackGroup(app: KinemaApp) {
 }
 
 @Composable
-private fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -412,7 +420,7 @@ private fun SubtitlesGroup(app: KinemaApp) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
 }
 
@@ -603,32 +611,6 @@ private fun EntryField(value: String, onChange: (String) -> Unit, placeholder: S
 }
 
 @Composable
-private fun AboutGroup() {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Header("About", null)
-        Column(
-            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("Kinema for Android TV", style = MaterialTheme.typography.titleMedium, color = Palette.text)
-            Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-            Text("Developed by Pasindu Yeshan  ·  yeshandev.com", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
-            Text("Free and open source: github.com/PasinduYeshan/kinema-tv", style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("Based on")
-            Text("Kinema by ThilinaTLM, the desktop app whose rules this TV app reuses (github.com/ThilinaTLM/kinema). Apache License 2.0.", style = MaterialTheme.typography.bodyMedium, color = Palette.text)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("Credits")
-            Hint("Catalog from Cinemeta and TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.")
-            Hint("Subtitle search by OpenSubtitles.com.")
-            Hint("Icons by Lucide. Player by Media3.")
-        }
-    }
-}
-
-@Composable
 private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
         options.forEach { option ->
@@ -649,12 +631,13 @@ private sealed interface Check {
  * saved token is never shown again.
  */
 @Composable
-private fun AccountCard(
+internal fun AccountCard(
     app: KinemaApp,
     secret: Secret,
     check: suspend () -> Unit,
     help: String,
     onChanged: () -> Unit = {},
+    noun: String = "token",
 ) {
     var saved by remember(secret) { mutableStateOf(app.secrets.has(secret)) }
     var result by remember(secret) { mutableStateOf<Check?>(null) }
@@ -689,11 +672,11 @@ private fun AccountCard(
 
     val r = result
     val (dot, title, detail) = when {
-        !saved -> Triple(Palette.muted, "Not connected", "No token on this TV yet.")
-        r == Check.Checking -> Triple(Palette.accent, "Checking…", "Token saved on this TV.")
-        r == Check.Ok -> Triple(Palette.ok, "Connected", "Token saved on this TV · checked just now")
+        !saved -> Triple(Palette.muted, "Not connected", "No $noun on this TV yet.")
+        r == Check.Checking -> Triple(Palette.accent, "Checking…", "${noun.cap()} saved on this TV.")
+        r == Check.Ok -> Triple(Palette.ok, "Connected", "${noun.cap()} saved on this TV · checked just now")
         r is Check.Failed -> Triple(Palette.error, "Check failed", r.message)
-        else -> Triple(Palette.accent, "Token saved", "Saved on this TV.")
+        else -> Triple(Palette.accent, "${noun.cap()} saved", "Saved on this TV.")
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -709,7 +692,7 @@ private fun AccountCard(
             }
             if (!editing) {
                 OutlinedButton(onClick = { editing = true }, modifier = Modifier.focusRequester(tokenButton)) {
-                    Text(if (saved) "Replace token" else "Add token")
+                    Text(if (saved) "Replace $noun" else "Add $noun")
                 }
                 if (r is Check.Failed) OutlinedButton(onClick = { attempt++ }) { Text("Check again") }
                 if (saved) {
@@ -727,6 +710,7 @@ private fun AccountCard(
         if (editing) {
             TokenEntry(
                 label = secret.label,
+                noun = noun,
                 onSave = { token ->
                     app.secrets.set(secret, token)
                     onChanged()
@@ -746,7 +730,7 @@ private fun AccountCard(
 
 /** A masked token box with Save and check, Show and Cancel. It takes focus when it opens. */
 @Composable
-private fun TokenEntry(label: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
+internal fun TokenEntry(label: String, noun: String, onSave: (String) -> Unit, onCancel: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -775,15 +759,17 @@ private fun TokenEntry(label: String, onSave: (String) -> Unit, onCancel: () -> 
                 .border(2.dp, if (focused) Palette.accent else Palette.outline, RoundedCornerShape(8.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             decorationBox = { inner ->
-                if (draft.isEmpty()) Text("Paste or type the token", color = Palette.muted)
+                if (draft.isEmpty()) Text("Paste or type the $noun", color = Palette.muted)
                 inner()
             },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
-            OutlinedButton(onClick = { if (draft.isBlank()) error = "Type the token first." else onSave(draft) }) { Text("Save and check") }
+            OutlinedButton(onClick = { if (draft.isBlank()) error = "Type the $noun first." else onSave(draft) }) { Text("Save and check") }
             OutlinedButton(onClick = { show = !show }) { Text(if (show) "Hide" else "Show") }
             OutlinedButton(onClick = onCancel) { Text("Cancel") }
         }
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.error) }
     }
 }
+
+private fun String.cap(): String = replaceFirstChar { it.uppercase() }
