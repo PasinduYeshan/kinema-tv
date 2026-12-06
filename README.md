@@ -58,11 +58,9 @@ language. No account with us, no ads, no tracking.
 - **Smooth on the TV you already have.** 8 to 20 ms a frame in the release
   build, on a 32-bit TV too.
 
-| Skip the recap with one press | Sources, with the version you picked last time on top |
-| --- | --- |
-| ![A small Skip recap button in the corner while the recap plays, then Skip intro as the intro starts; OK skips](docs/media/skip-recap.gif) | ![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg) |
+![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg)
 
-## New in 1.0
+## New in 1.1
 
 - **Skip intros, recaps and credits.** A small *Skip intro* or *Skip recap*
   button shows while one plays; OK skips it. Settings → Playback can skip them
@@ -70,6 +68,18 @@ language. No account with us, no ads, no tracking.
   [IntroDB](https://introdb.app), a shared list kept by viewers: Kinema sends
   it the IMDb ID, season and episode you play, in the background, so playback
   never waits on it. An episode nobody has timed plays as before.
+- **Continue watching you can tidy.** Hold OK on a poster in *Continue
+  watching* to take it off the row; it keeps its place and comes back when
+  you play it again.
+- **Watch history.** *History* in the Watchlist tab lists each movie and
+  episode you played, by day, with the time and where it stands. *Clear
+  history* empties it. It stays on the TV.
+- **A page for every title.** The backdrop, *Continue S2 E7* with how far you
+  got, and the seasons with their episodes in a row: move along it to read
+  each episode's story, and hold OK to mark one watched.
+
+## New in 1.0
+
 - **The next episode, automatically.** When the credits start (or thirty
   seconds before the end, if their time isn't known), the next one shows with
   a 10-second countdown. Then the next episode
@@ -86,15 +96,6 @@ language. No account with us, no ads, no tracking.
   and a Watchlist tab with All, Shows and Movies filters. Each show says
   *Next: S4 E6*, and one with an episode out in the last 14 days gets a
   *New episode* badge.
-- **Continue watching you can tidy.** Hold OK on a poster in *Continue
-  watching* to take it off the row; it keeps its place and comes back when
-  you play it again.
-- **Watch history.** *History* in the Watchlist tab lists each movie and
-  episode you played, by day, with the time and where it stands. *Clear
-  history* empties it. It stays on the TV.
-- **A page for every title.** The backdrop, *Continue S2 E7* with how far you
-  got, and the seasons with their episodes in a row: move along it to read
-  each episode's story, and hold OK to mark one watched.
 
 ## Also in the app
 
