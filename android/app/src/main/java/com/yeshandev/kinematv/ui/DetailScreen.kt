@@ -277,10 +277,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                         }
                         if (title.kind == Kind.Movie && primaryTarget != null) {
                             val watched = library.entry(title.id)?.watched == true
-                            OutlinedButton(onClick = {
-                                app.library.setWatched(title.id, null, null, !watched)
-                                app.trakt.marked(title, null, null, !watched)
-                            }) {
+                            OutlinedButton(onClick = { app.library.setWatched(title.id, null, null, !watched) }) {
                                 Text(if (watched) "Mark unwatched" else "Mark watched")
                             }
                         }
@@ -401,10 +398,7 @@ private fun EpisodeCard(
     Column(Modifier.width(224.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Card(
             onClick = { onPlay(PlayTarget(title, e.season, e.episode)) },
-            onLongClick = {
-                app.library.setWatched(title.id, e.season, e.episode, p?.watched != true)
-                app.trakt.marked(title, e.season, e.episode, p?.watched != true)
-            },
+            onLongClick = { app.library.setWatched(title.id, e.season, e.episode, p?.watched != true) },
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).onFocusChanged { if (it.isFocused) onFocus(e) },
             shape = CardDefaults.shape(RoundedCornerShape(8.dp)),
             scale = CardDefaults.scale(focusedScale = 1.06f),

@@ -82,7 +82,6 @@ import uniffi.kinema_tv_core.languageName
 private enum class Group(val label: String, val icon: Int) {
     Phone("From your phone", R.drawable.ic_phone),
     Debrid("Debrid account", R.drawable.ic_key),
-    Trakt("Trakt", R.drawable.ic_sync),
     Sources("Sources", R.drawable.ic_sources),
     Catalog("Catalog", R.drawable.ic_catalog),
     Playback("Playback", R.drawable.ic_play),
@@ -147,7 +146,6 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
                 Group.Catalog -> item { CatalogGroup(app) }
                 Group.Playback -> item { PlaybackGroup(app) }
                 Group.Subtitles -> item { SubtitlesGroup(app) }
-                Group.Trakt -> item { TraktGroup(app) }
                 Group.About -> item { AboutGroup() }
             }
         }

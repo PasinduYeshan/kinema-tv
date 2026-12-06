@@ -23,9 +23,4 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    override fun onStart() {
-        super.onStart()
-        (application as KinemaApp).trakt.resumed()
-    }
 }
