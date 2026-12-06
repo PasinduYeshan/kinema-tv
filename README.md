@@ -99,7 +99,10 @@ language. No account with us, no ads, no tracking.
 ## Also in the app
 
 - **Catalog from Cinemeta or TMDB**: popular and genre rows, seasons and
-  episodes, ratings, and search. TMDB is optional and uses your own token.
+  episodes, and ratings. TMDB is optional and uses your own token; with it,
+  Home, Shows and Movies also get *Trending* and *Top rated* rows.
+- **Search** by typing or with the remote's microphone. Searches that led to
+  a title wait under the box, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
   Dolby Vision, HDR10+, audio, codec and language labels, and 4K, 1080p and
   720p filters.
