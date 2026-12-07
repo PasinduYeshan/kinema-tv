@@ -3,6 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice search: the TV's speech service listens for Kinema while the microphone
+         is lit, and Kinema keeps no audio. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Reading Continue watching: only apps signed with Kinema's own key (a home screen such as Foyer). -->
     <permission
@@ -16,6 +19,9 @@
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
 
     <!-- External players (VLC, MX Player, …) that can open a video URL. -->
     <queries>
@@ -23,9 +29,9 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" android:mimeType="video/*" />
         </intent>
-        <!-- Voice search: the system's speech input. Kinema never records audio itself. -->
+        <!-- Voice search: the TV's speech service. -->
         <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
