@@ -113,9 +113,12 @@ language. No account with us, no ads, no tracking.
   release are hidden. The list opens on the best four of each quality, with
   the film's own audio language first, and *Show all* has the rest; size
   never hides a source.
-- **Play without the list** (a setting): Play starts the top source at once,
-  the release like the last one you played or else the best one. Back while
-  it prepares, or *Sources* on the title's page, opens the list.
+- **When you press Play** (a setting): *Show the list*, *Play the best
+  source* (the release like the last one you played, else the best one), or
+  *Play from your account* (only a source already in your debrid account;
+  with none, the list opens). Releases with DTS or TrueHD audio are passed
+  over unless External player is on. Back while it prepares, or *Sources* on
+  the title's page, opens the list.
 - **Titles not out yet** stay out of the browse rows. Search still finds
   them, with the release day on the poster, and their page says when they
   come out instead of offering Play.

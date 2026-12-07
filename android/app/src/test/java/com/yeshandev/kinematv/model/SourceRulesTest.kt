@@ -87,4 +87,14 @@ class SourceRulesTest {
         // A language no release has is not offered.
         assertEquals(listOf("EN", "ES", "IT", "HI", "JA"), SourceRules.audioChoices(releases, "ko", "en"))
     }
+
+    @Test
+    fun dtsAndTrueHdAreNotForTheBuiltInPlayer() {
+        assertTrue(SourceRules.builtInAudio("DDP 5.1 Movie.2015.1080p.WEB-DL.DDP5.1.x264"))
+        assertFalse(SourceRules.builtInAudio("TrueHD 7.1"))
+        assertFalse(SourceRules.builtInAudio("Atmos Movie.2015.2160p.Remux.TrueHD.7.1.Atmos"))
+        assertFalse(SourceRules.builtInAudio("Movie 2015 1080p BluRay DTS-HD MA 5.1"))
+        // Only the codec as a word of its own.
+        assertTrue(SourceRules.builtInAudio("Movie.2015.1080p.WEB.MIDTSEASON"))
+    }
 }

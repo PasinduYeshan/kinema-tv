@@ -167,7 +167,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
     val primaryFraction = primaryProgress?.takeIf { resuming }?.durationMs?.takeIf { it > 0 }?.let { (primaryProgress.positionMs.toFloat() / it).coerceIn(0f, 1f) }
     val primaryLeft = primaryProgress?.takeIf { resuming }?.durationMs?.let { timeLeft((it - primaryProgress.positionMs).coerceAtLeast(0)) }
 
-    val playBest = app.settings.state.collectAsState().value.playBest
+    val playBest = app.settings.state.collectAsState().value.playMode != com.yeshandev.kinematv.data.PlayMode.List
     LaunchedEffect(d.ref.id) { app.library.touch(title) }
     // Focus starts on the first button, and moves to Play when the episodes arrive and
     // name one, if it is still on the button row.

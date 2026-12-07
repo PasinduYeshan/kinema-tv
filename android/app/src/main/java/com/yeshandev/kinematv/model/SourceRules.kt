@@ -46,6 +46,16 @@ object SourceRules {
         }
     }
 
+    // Audio the built-in player can't decode on many TVs: DTS (DTS-HD, DTS-X) and TrueHD.
+    private val HEAVY_AUDIO = Regex("(?<![\\p{L}\\p{N}])(dts|truehd)", RegexOption.IGNORE_CASE)
+
+    /**
+     * False when a release carries DTS or TrueHD audio, which many TVs can't
+     * play in the built-in player. [text] is the audio label, the release name
+     * and the file name: an "Atmos" label alone doesn't say which codec.
+     */
+    fun builtInAudio(text: String): Boolean = !HEAVY_AUDIO.containsMatchIn(text)
+
     /**
      * The audio languages of a release, as two-letter codes in upper case. A
      * release that names none is taken as English, as in [audioGroup].

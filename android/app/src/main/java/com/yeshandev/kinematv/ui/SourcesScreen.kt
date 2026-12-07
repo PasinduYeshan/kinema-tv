@@ -46,6 +46,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
+import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SavedRelease
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
@@ -110,8 +111,10 @@ fun SourcesScreen(
     var filter by remember { mutableStateOf<String?>(null) }
     // Audio language filter, a two-letter code in upper case: null shows every language.
     var audio by remember { mutableStateOf<String?>(null) }
-    // Torrents already in the debrid account and ready: these start at once.
-    var ready by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Torrents already in the debrid account and ready: these start at once. Null until read.
+    var ready by remember { mutableStateOf<Set<String>?>(null) }
+    // Play from your account found nothing there, so the list stays up.
+    var accountMiss by remember { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
 
@@ -199,15 +202,31 @@ fun SourcesScreen(
     }
 
     // From the next-episode countdown: start the release like the last one played, when
-    // there is one. With Play without the list on, Play starts that release, else the top
-    // of the short list. Without either the list stays up to pick from.
+    // there is one. With Play set to the best source, start that release, else the top of
+    // the short list; set to your account, start that release or the best one already in
+    // the debrid account. Otherwise, or with no pick, the list stays up.
     var autoStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(streams) {
+    LaunchedEffect(streams, ready) {
         val all = streams ?: return@LaunchedEffect
-        if (autoStarted) return@LaunchedEffect
+        if (autoStarted || accountMiss) return@LaunchedEffect
+        // DTS and TrueHD are passed over: the built-in player may not play them; an external player can.
+        val plays = { s: StreamCandidate ->
+            prefs.externalPlayer || SourceRules.builtInAudio(listOfNotNull(app.playback.info(s).audio, s.name, s.filename).joinToString(" "))
+        }
         val pick = when {
             autoPlay -> liked
-            prefs.playBest && !listOnly -> liked ?: SourceRules.shortList(all, { filterOf(qualityLabel(it, app.playback.info(it))) }, { it.seeders }).firstOrNull()
+            listOnly -> null
+            prefs.playMode == PlayMode.Best -> liked ?: SourceRules.shortList(
+                all.filter(plays),
+                { filterOf(qualityLabel(it, app.playback.info(it))) },
+                { it.seeders },
+            ).firstOrNull()
+            prefs.playMode == PlayMode.Account -> {
+                val inAccount = ready ?: return@LaunchedEffect
+                // The list is already best first; seeders don't matter for a ready torrent.
+                (liked?.takeIf { it.infoHash in inAccount } ?: all.firstOrNull { it.infoHash in inAccount && plays(it) })
+                    .also { if (it == null) accountMiss = true }
+            }
             else -> null
         }
         if (pick != null) {
@@ -266,7 +285,7 @@ fun SourcesScreen(
         ownLanguage?.takeIf { own -> !own.equals(prefs.audioLanguage ?: "en", ignoreCase = true) }
             ?.let { languageName(it.lowercase()) }?.let { "$it audio first, its own language" },
         if (!expanded && rest.isNotEmpty()) "Best ${short.orEmpty().size} of ${inFilter.orEmpty().size}" else null,
-        inFilter.orEmpty().count { it.infoHash in ready }.takeIf { it > 0 }?.let { "$it in your ${prefs.debrid.label} account" },
+        inFilter.orEmpty().count { it.infoHash in ready.orEmpty() }.takeIf { it > 0 }?.let { "$it in your ${prefs.debrid.label} account" },
         cinemaHidden.takeIf { it > 0 }?.let { if (it == 1) "1 cinema copy hidden" else "$it cinema copies hidden" },
     ).joinToString(" · ")
     LazyColumn(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -321,6 +340,9 @@ fun SourcesScreen(
                     Text("Preparing on ${prefs.debrid.label}… This can take up to a minute. $back", color = Palette.accent)
                 }
                 playError?.let { Text(it, color = Palette.error) }
+                if (accountMiss && preparing == null) {
+                    Text("Nothing for this $kindWord is in your ${prefs.debrid.label} account yet, so pick a source.", color = Palette.muted)
+                }
                 if (!shown.isNullOrEmpty()) ColumnHeader()
             }
         }
@@ -350,7 +372,7 @@ fun SourcesScreen(
                 itemsIndexed(shown, key = { _, s -> "${s.infoHash}:${s.fileIndex}" }) { index, s ->
                     SourceRow(
                         app, s, labels[s].orEmpty(),
-                        inAccount = s.infoHash in ready,
+                        inAccount = s.infoHash in ready.orEmpty(),
                         like = if (s == liked) (if (target.season != null) "LIKE THE LAST EPISODE YOU PLAYED" else "LAST PLAYED") else null,
                         enabled = preparing == null,
                         onClick = { play(s) },

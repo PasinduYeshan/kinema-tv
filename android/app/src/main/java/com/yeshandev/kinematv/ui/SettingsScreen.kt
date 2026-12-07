@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.background
 import com.yeshandev.kinematv.data.SubtitleStyle
+import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SkipMode
 import com.yeshandev.kinematv.data.SubtitleSize
 import androidx.tv.material3.Surface
@@ -230,12 +231,22 @@ private fun PlaybackGroup(app: KinemaApp) {
     val prefs by app.settings.state.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Header("Playback", null)
-        SwitchRow(
-            "Play without the list",
-            "Play starts the top source at once: the release like the last one you played, else the best one. " +
-                "Press Back while it prepares to pick another, or choose Sources on the title's page.",
-            prefs.playBest,
-        ) { on -> app.settings.update { it.copy(playBest = on) } }
+        Column(
+            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("When you press Play", style = MaterialTheme.typography.titleSmall, color = Palette.text)
+                Text(
+                    "Play the best source starts the release like the last one you played, else the best one. " +
+                        "Play from your account plays only a source already in your debrid account; with none, the list opens. " +
+                        "Releases with DTS or TrueHD audio are passed over unless External player is on. Sources on the title's page always shows the list.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.muted,
+                )
+            }
+            Choice(PlayMode.entries, prefs.playMode, { it.label }) { mode -> app.settings.update { it.copy(playMode = mode) } }
+        }
         SwitchRow(
             "Play the next episode",
             "When the credits start, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",

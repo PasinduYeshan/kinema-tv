@@ -12,6 +12,8 @@ enum class SubtitleStyle(val label: String) { Shadow("Soft shadow"), Box("Black 
 enum class SubtitleSize(val label: String, val scale: Float) { Small("Small", 0.85f), Medium("Medium", 1f), Large("Large", 1.2f) }
 /** What happens when an intro or recap starts. */
 enum class SkipMode(val label: String) { Button("Show a button"), Auto("Skip automatically"), Off("Off") }
+/** What Play on a title's page does: open the sources list, or start a source at once. */
+enum class PlayMode(val label: String) { List("Show the list"), Best("Play the best source"), Account("Play from your account") }
 enum class DebridService(val label: String) { RealDebrid("Real-Debrid"), AllDebrid("AllDebrid") }
 
 data class Prefs(
@@ -21,8 +23,8 @@ data class Prefs(
     val debrid: DebridService = DebridService.RealDebrid,
     /** Open sources in an external player app instead of the built-in one. */
     val externalPlayer: Boolean = false,
-    /** Play the top source at once instead of showing the list; the title page keeps a Sources button. */
-    val playBest: Boolean = false,
+    /** What Play does; the title page keeps a Sources button for the list when it starts one at once. */
+    val playMode: PlayMode = PlayMode.List,
     /** Count down to the next episode when the credits start, then play it. */
     val autoplayNext: Boolean = true,
     /** Skip intros and recaps, using times from IntroDB; Off also stops asking it. */
@@ -54,7 +56,7 @@ class Settings(context: Context) {
             indexer = Indexer.entries.find { it.name == prefs.getString("indexer", null) } ?: defaults.indexer,
             debrid = DebridService.entries.find { it.name == prefs.getString("debrid", null) } ?: defaults.debrid,
             externalPlayer = prefs.getBoolean("external_player", defaults.externalPlayer),
-            playBest = prefs.getBoolean("play_best", defaults.playBest),
+            playMode = PlayMode.entries.find { it.name == prefs.getString("play_mode", null) } ?: defaults.playMode,
             autoplayNext = prefs.getBoolean("autoplay_next", defaults.autoplayNext),
             skipMode = SkipMode.entries.find { it.name == prefs.getString("skip_mode", null) } ?: defaults.skipMode,
             subtitleLanguages = prefs.getString("subtitle_languages", null)
@@ -73,7 +75,7 @@ class Settings(context: Context) {
             .putString("indexer", next.indexer.name)
             .putString("debrid", next.debrid.name)
             .putBoolean("external_player", next.externalPlayer)
-            .putBoolean("play_best", next.playBest)
+            .putString("play_mode", next.playMode.name)
             .putBoolean("autoplay_next", next.autoplayNext)
             .putString("skip_mode", next.skipMode.name)
             .putString("subtitle_languages", next.subtitleLanguages.joinToString(","))
