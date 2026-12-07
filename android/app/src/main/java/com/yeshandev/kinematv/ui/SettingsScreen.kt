@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.background
 import com.yeshandev.kinematv.data.SubtitleStyle
+import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SkipMode
 import com.yeshandev.kinematv.data.SubtitleSize
 import androidx.tv.material3.Surface
@@ -68,7 +69,6 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
@@ -230,6 +230,22 @@ private fun PlaybackGroup(app: KinemaApp) {
     val prefs by app.settings.state.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Header("Playback", null)
+        Column(
+            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("When you press Play", style = MaterialTheme.typography.titleSmall, color = Palette.text)
+                Text(
+                    "Play the best source starts the release like the last one you played, else the best one. " +
+                        "Play from your account plays only a source already in your debrid account; with none, the list opens. " +
+                        "Releases with DTS or TrueHD audio are passed over unless External player is on. Sources on the title's page always shows the list.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.muted,
+                )
+            }
+            Choice(PlayMode.entries, prefs.playMode, { it.label }) { mode -> app.settings.update { it.copy(playMode = mode) } }
+        }
         SwitchRow(
             "Play the next episode",
             "When the credits start, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",
@@ -345,19 +361,19 @@ private fun SubtitlesGroup(app: KinemaApp) {
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Subtitle languages, most wanted first")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 codes.forEachIndexed { i, code ->
                     FilterChip(
                         selected = editing == code,
                         onClick = { editing = if (editing == code) null else code; picking = null },
-                        colors = chipColors(),
+                        colors = chipColors(), scale = chipScale(),
                         modifier = Modifier.focusRequester(chipFocus.getOrPut(code) { FocusRequester() }),
                     ) { Text("${i + 1} · ${name(code)}") }
                 }
                 FilterChip(
                     selected = false,
                     onClick = { picking = if (picking == Picking.Subtitle) null else Picking.Subtitle; editing = null },
-                    colors = chipColors(),
+                    colors = chipColors(), scale = chipScale(),
                     modifier = Modifier.focusRequester(addFocus),
                 ) { Text("Add language") }
             }
@@ -404,18 +420,18 @@ private fun SubtitlesGroup(app: KinemaApp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Audio language")
             val shown = listOf<String?>(null) + (codes + listOfNotNull(prefs.audioLanguage)).distinct()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 shown.forEach { code ->
                     FilterChip(
                         selected = prefs.audioLanguage == code,
                         onClick = { app.settings.update { it.copy(audioLanguage = code) } },
-                        colors = chipColors(),
+                        colors = chipColors(), scale = chipScale(),
                     ) { Text(code?.let(::name) ?: "Video's default") }
                 }
                 FilterChip(
                     selected = false,
                     onClick = { picking = if (picking == Picking.Audio) null else Picking.Audio; editing = null },
-                    colors = chipColors(),
+                    colors = chipColors(), scale = chipScale(),
                     modifier = Modifier.focusRequester(otherFocus),
                 ) { Text("Other") }
             }
@@ -513,12 +529,12 @@ private fun LanguageGrid(options: List<Pair<String, String>>, onPick: (String) -
         Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
             options.forEachIndexed { index, (code, label) ->
                 FilterChip(
                     selected = false,
                     onClick = { onPick(code) },
-                    colors = chipColors(),
+                    colors = chipColors(), scale = chipScale(),
                     modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                 ) { Text(label) }
             }
@@ -653,9 +669,9 @@ private fun EntryField(value: String, onChange: (String) -> Unit, placeholder: S
 
 @Composable
 private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
         options.forEach { option ->
-            FilterChip(selected = option == selected, onClick = { onSelect(option) }, colors = chipColors()) { Text(label(option)) }
+            FilterChip(selected = option == selected, onClick = { onSelect(option) }, colors = chipColors(), scale = chipScale()) { Text(label(option)) }
         }
     }
 }

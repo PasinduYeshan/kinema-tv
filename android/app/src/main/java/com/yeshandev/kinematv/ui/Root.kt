@@ -70,6 +70,11 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
     val tabState = rememberSaveableStateHolder()
     val openTitle: (TitleRef) -> Unit = { nav.navigate(Routes.detail(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
+    val openList: (PlayTarget) -> Unit = { target ->
+        val key = Handoff.target(target)
+        Handoff.listOnly = key
+        nav.navigate(Routes.sources(key))
+    }
 
     // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
     val context = LocalContext.current
@@ -158,18 +163,21 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)
             if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
-            else DetailScreen(app, ref, onPlay = openSources, onOpenTitle = openTitle)
+            else DetailScreen(app, ref, onPlay = openSources, onSources = openList, onOpenTitle = openTitle)
         }
         composable(Routes.SOURCES) { entry ->
             val key = entry.arguments?.getString("key")
             val target = key?.let(Handoff::target)
             val auto = remember(key) { key != null && Handoff.autoPlay == key }
             if (auto) Handoff.autoPlay = null
+            val listOnly = remember(key) { key != null && Handoff.listOnly == key }
+            if (listOnly) Handoff.listOnly = null
             if (target == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
             else SourcesScreen(
                 app,
                 target,
                 autoPlay = auto,
+                listOnly = listOnly,
                 onPlay = { request ->
                     nav.navigate(Routes.player(Handoff.play(request))) {
                         popUpTo(Routes.SOURCES) { inclusive = true }

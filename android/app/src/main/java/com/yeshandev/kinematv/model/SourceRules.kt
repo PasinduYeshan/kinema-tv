@@ -46,6 +46,34 @@ object SourceRules {
         }
     }
 
+    // Audio the built-in player can't decode on many TVs: DTS (DTS-HD, DTS-X) and TrueHD.
+    private val HEAVY_AUDIO = Regex("(?<![\\p{L}\\p{N}])(dts|truehd)", RegexOption.IGNORE_CASE)
+
+    /**
+     * False when a release carries DTS or TrueHD audio, which many TVs can't
+     * play in the built-in player. [text] is the audio label, the release name
+     * and the file name: an "Atmos" label alone doesn't say which codec.
+     */
+    fun builtInAudio(text: String): Boolean = !HEAVY_AUDIO.containsMatchIn(text)
+
+    /**
+     * The audio languages of a release, as two-letter codes in upper case. A
+     * release that names none is taken as English, as in [audioGroup].
+     */
+    fun audioLanguages(languages: List<String>): Set<String> =
+        languages.map { it.uppercase() }.ifEmpty { listOf("EN") }.toSet()
+
+    /**
+     * Audio languages to offer as filters: the film's [original] language and
+     * the viewer's own [mine] first when any release has them, then the rest
+     * by how many releases have them. Codes in upper case.
+     */
+    fun audioChoices(releases: Collection<Set<String>>, original: String?, mine: String?): List<String> {
+        val counts = releases.flatten().groupingBy { it }.eachCount()
+        val first = listOfNotNull(original?.uppercase(), mine?.uppercase()).filter { it in counts }
+        return (first + counts.entries.sortedByDescending { it.value }.map { it.key }).distinct()
+    }
+
     /**
      * The short list from a list already in order (best quality, then audio
      * group, then seeders): the first [perQuality] of each quality with enough

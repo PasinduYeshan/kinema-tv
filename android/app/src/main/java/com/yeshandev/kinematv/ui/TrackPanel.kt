@@ -32,7 +32,6 @@ import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.R
 import uniffi.kinema_tv_core.Subtitle

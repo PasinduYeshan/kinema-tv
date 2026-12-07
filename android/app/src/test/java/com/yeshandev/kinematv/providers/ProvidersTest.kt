@@ -172,6 +172,20 @@ class RealDebridFlowTest {
     }
 
     @Test
+    fun readyListsOnlyDownloadedTorrentsAndAddsNothing() = runBlocking {
+        val rd = RealDebrid({ "token" }, server.url("/rest/1.0/"))
+        reply(200, """[{"id":"A","hash":"$H2","status":"downloaded"},{"id":"B","hash":"${"c".repeat(40)}","status":"downloading"},{"id":"C","hash":"bad","status":"downloaded"}]""")
+        assertEquals(setOf(H2.lowercase()), rd.ready())
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertTrue(request.url.encodedPath.endsWith("/torrents"))
+
+        // An account with no torrents answers 204.
+        reply(204)
+        assertEquals(emptySet<String>(), rd.ready())
+    }
+
+    @Test
     fun rejectedTokenIsReported() = runBlocking {
         val rd = RealDebrid({ "bad" }, server.url("/rest/1.0/"))
         reply(401)
@@ -209,6 +223,23 @@ class AllDebridFlowTest {
         reply(tree)
         reply("""{"status":"success","data":{"link":"https://cdn.example/two","filesize":456}}""")
         assertEquals("https://cdn.example/two", ad.resolve(prepared, prepared.files[1]))
+    }
+
+    @Test
+    fun readyListsOnlyReadyMagnets() = runBlocking {
+        val ad = AllDebrid({ "key" }, server.url("/"))
+        reply("""{"status":"success","data":{"magnets":[{"id":1,"hash":"$H1","statusCode":4},{"id":2,"hash":"$H2","statusCode":1}]}}""")
+        assertEquals(setOf(H1), ad.ready())
+        val request = server.takeRequest()
+        assertTrue(request.url.encodedPath.endsWith("v4.1/magnet/status"))
+        assertEquals("status=ready", request.body?.utf8())
+
+        // The service also sends them as an object keyed by magnet ID.
+        reply("""{"status":"success","data":{"magnets":{"1":{"id":1,"hash":"$H2","statusCode":4},"2":{"id":2,"hash":"bad","statusCode":4}}}}""")
+        assertEquals(setOf(H2.lowercase()), ad.ready())
+
+        reply("""{"status":"success","data":{}}""")
+        assertEquals(emptySet<String>(), ad.ready())
     }
 
     @Test

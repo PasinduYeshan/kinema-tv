@@ -29,10 +29,11 @@ object Palette {
  * Use these instead of a number in a new row of buttons or chips.
  */
 object Spacing {
-    /** Between buttons in a row. A focused button grows, so this keeps it clear of its neighbour. */
+    /**
+     * Between buttons, chips and tabs in a row, and between rows of chips.
+     * A focused one grows by [FOCUS_GROWTH], which leaves most of this clear.
+     */
     val buttons = 16.dp
-    /** Between chips and tabs, which barely grow when focused. */
-    val chips = 10.dp
 }
 
 @Composable

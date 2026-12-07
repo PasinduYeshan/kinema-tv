@@ -106,11 +106,20 @@ language. No account with us, no ads, no tracking.
   the words fill it as you speak. The first time, Kinema asks to use the
   microphone. Searches that led to a title wait under the box, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
-  Dolby Vision, HDR10+, audio, codec and language labels, and 4K, 1080p and
-  720p filters. Cinema recordings (CAM, telesync, screener) and repeats of
-  the same release are hidden. The list opens on the best four of each
-  quality, with the film's own audio language first, and *Show all* has the
-  rest; size never hides a source.
+  Dolby Vision, HDR10+, audio, codec and language labels. *Filter* opens a
+  panel to narrow them by quality (4K, 1080p, 720p) and by audio language
+  for dubbed releases, with a count beside each choice. Sources
+  already in your debrid account are marked *In your account*: they start at
+  once. Cinema recordings (CAM, telesync, screener) and repeats of the same
+  release are hidden. The list opens on the best four of each quality, with
+  the film's own audio language first, and *Show all* has the rest; size
+  never hides a source.
+- **When you press Play** (a setting): *Show the list*, *Play the best
+  source* (the release like the last one you played, else the best one), or
+  *Play from your account* (only a source already in your debrid account;
+  with none, the list opens). Releases with DTS or TrueHD audio are passed
+  over unless External player is on. Back while it prepares, or *Sources* on
+  the title's page, opens the list.
 - **Titles not out yet** stay out of the browse rows. Search still finds
   them, with the release day on the poster, and their page says when they
   come out instead of offering Play.

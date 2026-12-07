@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -30,7 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -41,11 +47,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
-import androidx.tv.material3.FilterChip
+import androidx.tv.material3.DenseListItem
+import androidx.tv.material3.Icon
+import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
+import com.yeshandev.kinematv.R
+import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SavedRelease
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
@@ -77,9 +87,19 @@ private fun qualityLabel(s: StreamCandidate, info: ReleaseInfo): String =
 private val FILTERS = setOf("4K", "1080p", "720p")
 private fun filterOf(label: String?): String = label?.takeIf { it in FILTERS } ?: "Other"
 
+/** At most this many audio languages are offered as filters, the most useful first. */
+private const val MAX_AUDIO = 6
+
 /** Sources: pick one stream to play. */
 @Composable
-fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> Unit, onSettings: () -> Unit, autoPlay: Boolean = false) {
+fun SourcesScreen(
+    app: KinemaApp,
+    target: PlayTarget,
+    onPlay: (PlayRequest) -> Unit,
+    onSettings: () -> Unit,
+    autoPlay: Boolean = false,
+    listOnly: Boolean = false,
+) {
     val context = LocalContext.current
     val prefs by app.settings.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -98,12 +118,29 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
     var attempt by remember { mutableStateOf(0) }
     // Quality filter: null shows every source.
     var filter by remember { mutableStateOf<String?>(null) }
+    // Audio language filter, a two-letter code in upper case: null shows every language.
+    var audio by remember { mutableStateOf<String?>(null) }
+    // Torrents already in the debrid account and ready: these start at once. Null until read.
+    var ready by remember { mutableStateOf<Set<String>?>(null) }
+    // Play from your account found nothing there, so the list stays up.
+    var accountMiss by remember { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
+    // The filter panel over the right of the list; Back closes it.
+    var filtersOpen by remember { mutableStateOf(false) }
+    var filtersUsed by remember { mutableStateOf(false) }
+    val filterButton = remember { FocusRequester() }
+    val panelFocus = remember { FocusRequester() }
 
     BackHandler(enabled = preparing != null) {
         job?.cancel()
         preparing = null
+    }
+    BackHandler(enabled = filtersOpen && preparing == null) { filtersOpen = false }
+    LaunchedEffect(filtersOpen) {
+        kotlinx.coroutines.delay(50)
+        if (filtersOpen) runCatching { panelFocus.requestFocus() }
+        else if (filtersUsed) runCatching { filterButton.requestFocus() }
     }
 
     if (!app.playback.debridReady()) {
@@ -117,6 +154,8 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
         )
         return
     }
+
+    LaunchedEffect(Unit) { ready = app.playback.ready() }
 
     LaunchedEffect(target, attempt) {
         loadError = null
@@ -183,13 +222,36 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
     }
 
     // From the next-episode countdown: start the release like the last one played, when
-    // there is one. Without one the list stays up to pick from.
+    // there is one. With Play set to the best source, start that release, else the top of
+    // the short list; set to your account, start that release or the best one already in
+    // the debrid account. Otherwise, or with no pick, the list stays up.
     var autoStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(liked) {
-        val like = liked
-        if (autoPlay && like != null && !autoStarted) {
+    LaunchedEffect(streams, ready) {
+        val all = streams ?: return@LaunchedEffect
+        if (autoStarted || accountMiss) return@LaunchedEffect
+        // DTS and TrueHD are passed over: the built-in player may not play them; an external player can.
+        val plays = { s: StreamCandidate ->
+            prefs.externalPlayer || SourceRules.builtInAudio(listOfNotNull(app.playback.info(s).audio, s.name, s.filename).joinToString(" "))
+        }
+        val pick = when {
+            autoPlay -> liked
+            listOnly -> null
+            prefs.playMode == PlayMode.Best -> liked ?: SourceRules.shortList(
+                all.filter(plays),
+                { filterOf(qualityLabel(it, app.playback.info(it))) },
+                { it.seeders },
+            ).firstOrNull()
+            prefs.playMode == PlayMode.Account -> {
+                val inAccount = ready ?: return@LaunchedEffect
+                // The list is already best first; seeders don't matter for a ready torrent.
+                (liked?.takeIf { it.infoHash in inAccount } ?: all.firstOrNull { it.infoHash in inAccount && plays(it) })
+                    .also { if (it == null) accountMiss = true }
+            }
+            else -> null
+        }
+        if (pick != null) {
             autoStarted = true
-            play(like)
+            play(pick)
         }
     }
 
@@ -204,9 +266,29 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
     val heading = if (target.season != null) "${target.title.name} · ${target.label}" else target.title.name
     val list = streams
     val labels = remember(list) { list.orEmpty().associateWith { qualityLabel(it, app.playback.info(it)) } }
-    // Filters in the list's own order (best quality first), only when there is a choice.
-    val qualities = labels.values.map(::filterOf).distinct().takeIf { it.size > 1 }.orEmpty()
-    val inFilter = remember(list, filter) { list?.filter { filter == null || filterOf(labels[it]) == filter } }
+    val audios = remember(list) { list.orEmpty().associateWith { SourceRules.audioLanguages(app.playback.info(it).languages) } }
+    // Audio filters, only when there is a choice: the film's own language, then yours, then the most common.
+    val audioChoices = remember(audios, ownLanguage, prefs.audioLanguage) {
+        SourceRules.audioChoices(audios.values, ownLanguage, prefs.audioLanguage ?: "en")
+            // A code Kinema can't name (a country flag such as IN) is left under Any audio.
+            .mapNotNull { code -> languageName(code.lowercase())?.takeIf { !it.equals(code, ignoreCase = true) }?.let { code to it } }
+            .take(MAX_AUDIO)
+            .takeIf { it.size > 1 }
+            .orEmpty()
+    }
+    val hasAudio = { s: StreamCandidate, a: String? -> a == null || a in audios[s].orEmpty() }
+    val hasQuality = { s: StreamCandidate, q: String? -> q == null || filterOf(labels[s]) == q }
+    // Quality filters in the list's own order (best first), only when there is a choice.
+    val qualities = remember(list) { list.orEmpty().map { filterOf(labels[it]) }.distinct().takeIf { it.size > 1 }.orEmpty() }
+    val inFilter = remember(list, audio, filter) { list?.filter { hasAudio(it, audio) && hasQuality(it, filter) } }
+    // Each count is for the other column's choice, so it says what picking the option leaves.
+    val qualityOptions = (listOf<String?>(null) + qualities).map { q ->
+        FilterOption(q, q ?: "All", list.orEmpty().count { hasAudio(it, audio) && hasQuality(it, q) })
+    }
+    val audioOptions = (listOf<Pair<String, String>?>(null) + audioChoices).map { c ->
+        FilterOption(c?.first, c?.second ?: "Any audio", list.orEmpty().count { hasAudio(it, c?.first) && hasQuality(it, filter) })
+    }
+    val canFilter = qualities.isNotEmpty() || audioChoices.isNotEmpty()
     // The short list: the liked release, then the best few of each quality. The rest follow it
     // under Show all, so the rows already seen stay where they were.
     val short = remember(inFilter, liked) {
@@ -231,85 +313,243 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
         ownLanguage?.takeIf { own -> !own.equals(prefs.audioLanguage ?: "en", ignoreCase = true) }
             ?.let { languageName(it.lowercase()) }?.let { "$it audio first, its own language" },
         if (!expanded && rest.isNotEmpty()) "Best ${short.orEmpty().size} of ${inFilter.orEmpty().size}" else null,
+        inFilter.orEmpty().count { it.infoHash in ready.orEmpty() }.takeIf { it > 0 }?.let { "$it in your ${prefs.debrid.label} account" },
         cinemaHidden.takeIf { it > 0 }?.let { if (it == 1) "1 cinema copy hidden" else "$it cinema copies hidden" },
     ).joinToString(" · ")
-    LazyColumn(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        item {
-            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(heading, style = MaterialTheme.typography.headlineSmall, color = Palette.text)
-                        Text(
-                            "Sources from ${prefs.indexer.label} · played through ${prefs.debrid.label}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Palette.muted,
-                        )
-                    }
-                    if (qualities.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
-                            (listOf<String?>(null) + qualities).forEach { q ->
-                                FilterChip(
-                                    selected = filter == q,
-                                    onClick = {
-                                        filter = q
-                                        showAll = false
-                                    },
-                                    colors = chipColors(),
-                                ) { Text(q ?: "All") }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            item {
+                Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(heading, style = MaterialTheme.typography.headlineSmall, color = Palette.text)
+                            Text(
+                                "Sources from ${prefs.indexer.label} · played through ${prefs.debrid.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Palette.muted,
+                            )
+                        }
+                        if (canFilter) {
+                            OutlinedButton(
+                                onClick = { filtersUsed = true; filtersOpen = true },
+                                modifier = Modifier.focusRequester(filterButton),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_filter), contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Filter")
                             }
                         }
                     }
+                    // What the filters keep, then the summary: the button itself says nothing more.
+                    val active = listOfNotNull(filter, audio?.let { a -> audioChoices.firstOrNull { it.first == a }?.second?.let { "$it audio" } })
+                    if (!shown.isNullOrEmpty() && (active.isNotEmpty() || summary.isNotEmpty())) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            active.forEach { ActiveFilter(it) }
+                            if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                        }
+                    }
+                    preparing?.let {
+                        val back = if (autoStarted) "Press Back to pick another source." else "Press Back to cancel."
+                        Text("Preparing on ${prefs.debrid.label}… This can take up to a minute. $back", color = Palette.accent)
+                    }
+                    playError?.let { Text(it, color = Palette.error) }
+                    if (accountMiss && preparing == null) {
+                        Text("Nothing for this $kindWord is in your ${prefs.debrid.label} account yet, so pick a source.", color = Palette.muted)
+                    }
+                    if (!shown.isNullOrEmpty()) ColumnHeader()
                 }
-                if (summary.isNotEmpty() && !shown.isNullOrEmpty()) {
-                    Text(summary, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
-                }
-                preparing?.let { Text("Preparing on ${prefs.debrid.label}… This can take up to a minute. Press Back to cancel.", color = Palette.accent) }
-                playError?.let { Text(it, color = Palette.error) }
-                if (!shown.isNullOrEmpty()) ColumnHeader()
             }
-        }
-        when {
-            loadError != null -> item { Message("Couldn't load sources", loadError, action = "Try again", onAction = { attempt++ }) }
-            shown == null -> item { Loading("Finding sources…") }
-            shown.isEmpty() && cinemaHidden > 0 && filter == null -> item {
-                val inLibrary = app.library.state.collectAsState().value.titles.any { it.title.id == target.title.id }
-                LaunchedEffect(Unit) { runCatching { settingsFocus.requestFocus() } }
-                Message(
-                    "Only cinema copies so far",
-                    "Every source ${prefs.indexer.label} has for this $kindWord was recorded in a cinema, so Kinema hides them. " +
-                        "A proper copy usually turns up once it is out to stream or on disc.",
-                    action = if (inLibrary) "In watchlist" else "Watchlist",
-                    onAction = { app.library.toggle(target.title) },
-                    focus = settingsFocus,
-                )
-            }
-            shown.isEmpty() -> item {
-                Message(
-                    "No sources found",
-                    "${prefs.indexer.label} has nothing for this ${if (target.season != null) "episode" else "title"}" +
-                        (if (omitted > 0) " ($omitted direct links skipped)" else "") + ". Try the other indexer in Settings.",
-                )
-            }
-            else -> {
-                itemsIndexed(shown, key = { _, s -> "${s.infoHash}:${s.fileIndex}" }) { index, s ->
-                    SourceRow(
-                        app, s, labels[s].orEmpty(),
-                        like = if (s == liked) (if (target.season != null) "LIKE THE LAST EPISODE YOU PLAYED" else "LAST PLAYED") else null,
-                        enabled = preparing == null,
-                        onClick = { play(s) },
-                        modifier = when {
-                            index == 0 -> Modifier.focusRequester(firstFocus)
-                            showAll && index == short.orEmpty().size -> Modifier.focusRequester(revealFocus)
-                            else -> Modifier
-                        },
+            when {
+                loadError != null -> item { Message("Couldn't load sources", loadError, action = "Try again", onAction = { attempt++ }) }
+                shown == null -> item { Loading("Finding sources…") }
+                shown.isEmpty() && cinemaHidden > 0 && filter == null -> item {
+                    val inLibrary = app.library.state.collectAsState().value.titles.any { it.title.id == target.title.id }
+                    LaunchedEffect(Unit) { runCatching { settingsFocus.requestFocus() } }
+                    Message(
+                        "Only cinema copies so far",
+                        "Every source ${prefs.indexer.label} has for this $kindWord was recorded in a cinema, so Kinema hides them. " +
+                            "A proper copy usually turns up once it is out to stream or on disc.",
+                        action = if (inLibrary) "In watchlist" else "Watchlist",
+                        onAction = { app.library.toggle(target.title) },
+                        focus = settingsFocus,
                     )
                 }
-                if (!expanded && rest.isNotEmpty()) {
-                    item(key = "show-all") {
-                        ShowAllRow(inFilter.orEmpty().size, enabled = preparing == null) { showAll = true }
+                shown.isEmpty() -> item {
+                    Message(
+                        "No sources found",
+                        "${prefs.indexer.label} has nothing for this ${if (target.season != null) "episode" else "title"}" +
+                            (if (omitted > 0) " ($omitted direct links skipped)" else "") + ". Try the other indexer in Settings.",
+                    )
+                }
+                else -> {
+                    itemsIndexed(shown, key = { _, s -> "${s.infoHash}:${s.fileIndex}" }) { index, s ->
+                        SourceRow(
+                            app, s, labels[s].orEmpty(),
+                            inAccount = s.infoHash in ready.orEmpty(),
+                            like = if (s == liked) (if (target.season != null) "LIKE THE LAST EPISODE YOU PLAYED" else "LAST PLAYED") else null,
+                            enabled = preparing == null,
+                            onClick = { play(s) },
+                            modifier = when {
+                                index == 0 -> Modifier.focusRequester(firstFocus)
+                                showAll && index == short.orEmpty().size -> Modifier.focusRequester(revealFocus)
+                                else -> Modifier
+                            },
+                        )
+                    }
+                    if (!expanded && rest.isNotEmpty()) {
+                        item(key = "show-all") {
+                            ShowAllRow(inFilter.orEmpty().size, filtered = filter != null || audio != null, enabled = preparing == null) { showAll = true }
+                        }
                     }
                 }
             }
+        }
+        if (filtersOpen) {
+            FilterPanel(
+                qualities = qualityOptions.takeIf { qualities.isNotEmpty() }.orEmpty(),
+                quality = filter,
+                audios = audioOptions.takeIf { audioChoices.isNotEmpty() }.orEmpty(),
+                audio = audio,
+                matching = inFilter.orEmpty().size,
+                firstFocus = panelFocus,
+                onQuality = { q ->
+                    filter = q
+                    // A language with no source in this quality is let go.
+                    if (list.orEmpty().none { hasAudio(it, audio) && hasQuality(it, q) }) audio = null
+                    showAll = false
+                },
+                onAudio = { a ->
+                    audio = a
+                    if (list.orEmpty().none { hasAudio(it, a) && hasQuality(it, filter) }) filter = null
+                    showAll = false
+                },
+                onClear = {
+                    filter = null
+                    audio = null
+                    showAll = false
+                    // Clear goes away with the filters, so focus moves to All rather than behind the panel.
+                    scope.launch {
+                        kotlinx.coroutines.delay(50)
+                        runCatching { panelFocus.requestFocus() }
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** One option in the filter panel, and how many sources picking it leaves. */
+private class FilterOption(val key: String?, val label: String, val count: Int)
+
+/** A filter that is on, shown before the summary line. */
+@Composable
+private fun ActiveFilter(label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.SemiBold,
+        color = Palette.accent,
+        modifier = Modifier.background(Color(0xFF2A2416), RoundedCornerShape(11.dp)).padding(horizontal = 9.dp, vertical = 3.dp),
+    )
+}
+
+/**
+ * Quality and audio side by side in a panel over the right of the list. OK
+ * picks and the panel stays open, so both can be set and the list behind
+ * changes at once; Back closes it. Focus stays in the panel while it is open.
+ */
+@Composable
+private fun FilterPanel(
+    qualities: List<FilterOption>,
+    quality: String?,
+    audios: List<FilterOption>,
+    audio: String?,
+    matching: Int,
+    firstFocus: FocusRequester,
+    onQuality: (String?) -> Unit,
+    onAudio: (String?) -> Unit,
+    onClear: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(Color(0x6608090C)), contentAlignment = Alignment.CenterEnd) {
+        Column(
+            Modifier
+                .width(460.dp)
+                .fillMaxHeight()
+                .background(Palette.surface)
+                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Filter sources", style = MaterialTheme.typography.titleLarge, color = Palette.text)
+                if (qualities.isNotEmpty() && audios.isNotEmpty()) {
+                    Text("Each count is for your choice in the other column.", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                // The chosen quality takes focus first, else the chosen language.
+                val focusQuality = qualities.isNotEmpty()
+                if (qualities.isNotEmpty()) {
+                    FilterColumn("QUALITY", qualities, quality, firstFocus.takeIf { focusQuality }, Modifier.weight(1f), onQuality)
+                }
+                if (audios.isNotEmpty()) {
+                    FilterColumn("AUDIO", audios, audio, firstFocus.takeIf { !focusQuality }, Modifier.weight(1f), onAudio)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.surfaceHigh))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
+                Text(
+                    (if (matching == 1) "1 source" else "$matching sources") + " · Back to see them",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.muted,
+                    modifier = Modifier.weight(1f),
+                )
+                if (quality != null || audio != null) OutlinedButton(onClick = onClear) { Text("Clear filters") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterColumn(
+    heading: String,
+    options: List<FilterOption>,
+    chosen: String?,
+    focus: FocusRequester?,
+    modifier: Modifier,
+    onPick: (String?) -> Unit,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            heading,
+            style = MaterialTheme.typography.labelSmall,
+            color = Palette.muted,
+            modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
+        )
+        options.forEach { o ->
+            val on = o.key == chosen
+            DenseListItem(
+                selected = false,
+                onClick = { onPick(o.key) },
+                modifier = Modifier.fillMaxWidth().then(if (on && focus != null) Modifier.focusRequester(focus) else Modifier),
+                leadingContent = {
+                    Box(Modifier.size(18.dp)) {
+                        if (on) Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                },
+                headlineContent = { Text(o.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (on) FontWeight.SemiBold else null) },
+                trailingContent = { Text(o.count.toString(), style = MaterialTheme.typography.bodySmall) },
+                shape = ListItemDefaults.shape(RoundedCornerShape(8.dp)),
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = if (on) Palette.accent else Palette.text,
+                    focusedContainerColor = Palette.text,
+                    focusedContentColor = Palette.background,
+                ),
+                scale = ListItemDefaults.scale(focusedScale = 1f),
+            )
         }
     }
 }
@@ -320,7 +560,7 @@ private suspend fun <T> quietly(block: suspend () -> T): T? =
 
 /** The last row of the short list: the rest of the sources, in the same order. */
 @Composable
-private fun ShowAllRow(count: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun ShowAllRow(count: Int, filtered: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -340,7 +580,7 @@ private fun ShowAllRow(count: Int, enabled: Boolean, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).padding(start = QUALITY_W + 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("Show all $count sources", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("Every quality, size and language, in the same order", fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.7f))
+            Text(if (filtered) "Every one your filters keep, in the same order" else "Every quality, size and language, in the same order", fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.7f))
         }
     }
 }
@@ -369,7 +609,7 @@ private fun Badge(text: String, background: Color, color: Color) {
 }
 
 @Composable
-private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, like: String?, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, inAccount: Boolean, like: String?, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val info = remember(s) { app.playback.info(s) }
     val title = s.name.lines().firstOrNull { it.isNotBlank() }.orEmpty()
     val tags = listOfNotNull(
@@ -416,8 +656,10 @@ private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, like:
                     )
                 }
                 Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (info.hdr.isNotEmpty() || tags.isNotEmpty()) {
+                if (inAccount || info.hdr.isNotEmpty() || tags.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        // Already in the debrid account: it starts at once.
+                        if (inAccount) Badge("In your account", Palette.ok, Color(0xFF0B2A14))
                         info.hdr.forEach { Badge(it, Palette.accent, Palette.onAccent) }
                         tags.forEach { Badge(it, tagBg, tagFg) }
                     }

@@ -63,9 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.KinemaApp
@@ -85,7 +83,7 @@ import uniffi.kinema_tv_core.defaultSeason
 
 /** Detail: decide to watch this title (or episode). */
 @Composable
-fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, onOpenTitle: (TitleRef) -> Unit) {
+fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, onSources: (PlayTarget) -> Unit, onOpenTitle: (TitleRef) -> Unit) {
     // What is already known draws on the first frame: a title opened before, or one
     // prefetched while its card had focus.
     var detail by remember { mutableStateOf(app.catalog.knownDetail(ref)) }
@@ -111,7 +109,7 @@ fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, on
     when {
         error != null && d == null -> Message("Couldn't load ${ref.name}", error, action = "Try again", onAction = { attempt++ })
         d == null -> DetailPlaceholder(ref)
-        else -> DetailBody(app, d, complete, library, onPlay)
+        else -> DetailBody(app, d, complete, library, onPlay, onSources)
     }
 }
 
@@ -128,7 +126,7 @@ private fun DetailPlaceholder(ref: TitleRef) {
 }
 
 @Composable
-private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, library: LibraryData, onPlay: (PlayTarget) -> Unit) {
+private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, library: LibraryData, onPlay: (PlayTarget) -> Unit, onSources: (PlayTarget) -> Unit) {
     val title = d.ref
     val playFocus = remember { FocusRequester() }
     var playFocusedOnce by remember { mutableStateOf(false) }
@@ -167,6 +165,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
     val primaryFraction = primaryProgress?.takeIf { resuming }?.durationMs?.takeIf { it > 0 }?.let { (primaryProgress.positionMs.toFloat() / it).coerceIn(0f, 1f) }
     val primaryLeft = primaryProgress?.takeIf { resuming }?.durationMs?.let { timeLeft((it - primaryProgress.positionMs).coerceAtLeast(0)) }
 
+    val playBest = app.settings.state.collectAsState().value.playMode != com.yeshandev.kinematv.data.PlayMode.List
     LaunchedEffect(d.ref.id) { app.library.touch(title) }
     // Focus starts on the first button, and moves to Play when the episodes arrive and
     // name one, if it is still on the button row.
@@ -271,6 +270,8 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                                 Spacer(Modifier.width(8.dp))
                                 Text(primaryLabel)
                             }
+                            // Play goes straight to a source; this keeps the list one press away.
+                            if (playBest) OutlinedButton(onClick = { onSources(primaryTarget) }) { Text("Sources") }
                         }
                         OutlinedButton(
                             onClick = { app.library.toggle(title) },
@@ -307,7 +308,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                         Modifier.padding(top = 28.dp).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(1) } },
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), contentPadding = PaddingValues(horizontal = 40.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), contentPadding = PaddingValues(horizontal = 40.dp)) {
                             items(seasons) { s ->
                                 SeasonTab(if (s == 0) "Specials" else "Season $s", selected = s == season, focus = tabFocus.getValue(s)) { season = s }
                             }
