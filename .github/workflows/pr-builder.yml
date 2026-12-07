@@ -1,9 +1,15 @@
 name: PR builder
 # Builds and tests a pull request only when a maintainer adds the
 # "trigger-pr-builder" label. While the label stays on, every new push builds again.
+# It also builds main after each merge: GitHub shares a branch's caches only with
+# that branch, and caches saved on main reach every pull request, so pull requests
+# start with the Gradle and Rust downloads already in place.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
+    paths-ignore: ["site/**", "docs/**", "**/*.md"]
+  push:
+    branches: [main]
     paths-ignore: ["site/**", "docs/**", "**/*.md"]
   workflow_dispatch:
 permissions: { contents: read }
@@ -13,7 +19,7 @@ concurrency:
 jobs:
   build:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (contains(github.event.pull_request.labels.*.name, 'trigger-pr-builder') &&
        (github.event.action != 'labeled' || github.event.label.name == 'trigger-pr-builder'))
     runs-on: ubuntu-latest
