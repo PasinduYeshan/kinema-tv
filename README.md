@@ -102,8 +102,9 @@ language. No account with us, no ads, no tracking.
 - **Catalog from Cinemeta or TMDB**: popular and genre rows, seasons and
   episodes, and ratings. TMDB is optional and uses your own token; with it,
   Home, Shows and Movies also get *Trending* and *Top rated* rows.
-- **Search** by typing or with the remote's microphone. Searches that led to
-  a title wait under the box, kept on the TV.
+- **Search** by typing or by voice: press the microphone beside the box and
+  the words fill it as you speak. The first time, Kinema asks to use the
+  microphone. Searches that led to a title wait under the box, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
   Dolby Vision, HDR10+, audio, codec and language labels, and 4K, 1080p and
   720p filters. Cinema recordings (CAM, telesync, screener) and repeats of

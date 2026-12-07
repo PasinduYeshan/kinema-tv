@@ -72,12 +72,6 @@ import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.CancellationException
-import android.app.Activity
-import android.content.Intent
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
@@ -312,22 +306,12 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
     // A search that led to a title is kept, so it is one press next time.
     val openResult: (TitleRef) -> Unit = { app.recentSearches.add(query); open(it) }
 
-    // Voice search through the system's speech input, when the TV has one.
-    val context = LocalContext.current
-    val voiceIntent = remember {
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a movie or show")
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-    }
-    val canSpeak = remember { voiceIntent.resolveActivity(context.packageManager) != null }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
-        if (result.resultCode == Activity.RESULT_OK && !heard.isNullOrEmpty()) query = heard.take(200)
-    }
-    fun listen() {
-        if (canSpeak) runCatching { voice.launch(voiceIntent) }
-    }
+    // Voice search: the words fill the box as they are said, and the search runs on them.
+    val voice = rememberVoiceSearch(onPartial = { query = it }, onResult = { query = it })
+    val canSpeak = voice.available
+    val listening = voice.state == Mic.Listening
+    // "Didn't catch that" goes once there is text in the box.
+    val micLine = micMessage(voice.state)?.takeIf { voice.state != Mic.NotHeard || query.isBlank() }
 
     LaunchedEffect(Unit) {
         // Opened from the search icon with nothing typed: go straight to the box.
@@ -396,15 +380,24 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
                         .border(2.dp, if (focused) Palette.accent else Palette.surfaceHigh, RoundedCornerShape(8.dp))
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) Text("Movie or show name", color = Palette.muted, style = MaterialTheme.typography.titleMedium)
+                        if (query.isEmpty()) Text(if (listening) "Listening…" else "Movie or show name", color = Palette.muted, style = MaterialTheme.typography.titleMedium)
                         inner()
                     },
                 )
                 if (canSpeak) {
-                    IconButton(onClick = { listen() }, modifier = Modifier.padding(top = 6.dp).focusRequester(micFocus)) {
-                        Icon(painterResource(R.drawable.ic_mic), contentDescription = "Voice search")
-                    }
+                    MicButton(
+                        listening = listening,
+                        onClick = { if (listening) voice.stop() else voice.start() },
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .focusRequester(micFocus)
+                            // Moving off the microphone stops listening, keeping what was heard.
+                            .onFocusChanged { if (!it.isFocused) voice.stop() },
+                    )
                 }
+                }
+                micLine?.let { (text, color) ->
+                    Text(text, color = color, modifier = Modifier.padding(top = 12.dp))
                 }
             }
         }
@@ -434,7 +427,7 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
                     }
                 }
             }
-            r == null -> item {
+            r == null -> if (micLine == null) item {
                 Text(
                     if (canSpeak) "Type at least two letters, or press the microphone." else "Type at least two letters.",
                     color = Palette.muted,
