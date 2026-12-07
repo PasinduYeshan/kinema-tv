@@ -106,8 +106,9 @@ language. No account with us, no ads, no tracking.
   the words fill it as you speak. The first time, Kinema asks to use the
   microphone. Searches that led to a title wait under the box, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
-  Dolby Vision, HDR10+, audio, codec and language labels, 4K, 1080p and
-  720p filters, and audio language filters for dubbed releases. Sources
+  Dolby Vision, HDR10+, audio, codec and language labels. *Filter* opens a
+  panel to narrow them by quality (4K, 1080p, 720p) and by audio language
+  for dubbed releases, with a count beside each choice. Sources
   already in your debrid account are marked *In your account*: they start at
   once. Cinema recordings (CAM, telesync, screener) and repeats of the same
   release are hidden. The list opens on the best four of each quality, with
