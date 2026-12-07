@@ -301,7 +301,7 @@ fun SourcesScreen(
                         )
                     }
                     if (qualities.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                             (listOf<String?>(null) + qualities).forEach { q ->
                                 FilterChip(
                                     selected = filter == q,
@@ -309,7 +309,7 @@ fun SourcesScreen(
                                         filter = q
                                         showAll = false
                                     },
-                                    colors = chipColors(),
+                                    colors = chipColors(), scale = chipScale(),
                                 ) { Text(q ?: "All") }
                             }
                         }
@@ -317,7 +317,7 @@ fun SourcesScreen(
                 }
                 // Audio languages on their own row under the qualities, so the heading keeps its width.
                 if (audioChoices.isNotEmpty()) {
-                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+                    Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                         (listOf<Pair<String, String>?>(null) + audioChoices).forEach { choice ->
                             FilterChip(
                                 selected = audio == choice?.first,
@@ -327,7 +327,7 @@ fun SourcesScreen(
                                     filter = null
                                     showAll = false
                                 },
-                                colors = chipColors(),
+                                colors = chipColors(), scale = chipScale(),
                             ) { Text(choice?.second ?: "Any audio") }
                         }
                     }

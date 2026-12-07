@@ -69,7 +69,6 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.DenseListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
@@ -362,19 +361,19 @@ private fun SubtitlesGroup(app: KinemaApp) {
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Subtitle languages, most wanted first")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 codes.forEachIndexed { i, code ->
                     FilterChip(
                         selected = editing == code,
                         onClick = { editing = if (editing == code) null else code; picking = null },
-                        colors = chipColors(),
+                        colors = chipColors(), scale = chipScale(),
                         modifier = Modifier.focusRequester(chipFocus.getOrPut(code) { FocusRequester() }),
                     ) { Text("${i + 1} · ${name(code)}") }
                 }
                 FilterChip(
                     selected = false,
                     onClick = { picking = if (picking == Picking.Subtitle) null else Picking.Subtitle; editing = null },
-                    colors = chipColors(),
+                    colors = chipColors(), scale = chipScale(),
                     modifier = Modifier.focusRequester(addFocus),
                 ) { Text("Add language") }
             }
@@ -421,18 +420,18 @@ private fun SubtitlesGroup(app: KinemaApp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("Audio language")
             val shown = listOf<String?>(null) + (codes + listOfNotNull(prefs.audioLanguage)).distinct()
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
                 shown.forEach { code ->
                     FilterChip(
                         selected = prefs.audioLanguage == code,
                         onClick = { app.settings.update { it.copy(audioLanguage = code) } },
-                        colors = chipColors(),
+                        colors = chipColors(), scale = chipScale(),
                     ) { Text(code?.let(::name) ?: "Video's default") }
                 }
                 FilterChip(
                     selected = false,
                     onClick = { picking = if (picking == Picking.Audio) null else Picking.Audio; editing = null },
-                    colors = chipColors(),
+                    colors = chipColors(), scale = chipScale(),
                     modifier = Modifier.focusRequester(otherFocus),
                 ) { Text("Other") }
             }
@@ -530,12 +529,12 @@ private fun LanguageGrid(options: List<Pair<String, String>>, onPick: (String) -
         Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
             options.forEachIndexed { index, (code, label) ->
                 FilterChip(
                     selected = false,
                     onClick = { onPick(code) },
-                    colors = chipColors(),
+                    colors = chipColors(), scale = chipScale(),
                     modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                 ) { Text(label) }
             }
@@ -670,9 +669,9 @@ private fun EntryField(value: String, onChange: (String) -> Unit, placeholder: S
 
 @Composable
 private fun <T> Choice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
         options.forEach { option ->
-            FilterChip(selected = option == selected, onClick = { onSelect(option) }, colors = chipColors()) { Text(label(option)) }
+            FilterChip(selected = option == selected, onClick = { onSelect(option) }, colors = chipColors(), scale = chipScale()) { Text(label(option)) }
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.yeshandev.kinematv.ui
 
 import androidx.compose.foundation.border
-import androidx.tv.material3.OutlinedButton
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.lazy.items
@@ -408,19 +407,19 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
             showRecent -> item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Recent searches", style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(horizontal = 48.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), contentPadding = PaddingValues(horizontal = 48.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), contentPadding = PaddingValues(horizontal = 48.dp)) {
                         itemsIndexed(recent) { i, q ->
                             FilterChip(
                                 selected = false,
                                 // Focus waits on the microphone, not the box, so the keyboard stays shut
                                 // and Down goes to the results.
                                 onClick = { query = q; runCatching { (if (canSpeak) micFocus else fieldFocus).requestFocus() } },
-                                colors = chipColors(),
+                                colors = chipColors(), scale = chipScale(),
                                 modifier = if (i == 0) Modifier.focusRequester(firstRecent) else Modifier,
                             ) { Text(q, maxLines = 1) }
                         }
                         item {
-                            FilterChip(selected = false, onClick = { app.recentSearches.clear(); runCatching { fieldFocus.requestFocus() } }, colors = chipColors()) {
+                            FilterChip(selected = false, onClick = { app.recentSearches.clear(); runCatching { fieldFocus.requestFocus() } }, colors = chipColors(), scale = chipScale()) {
                                 Text("Clear")
                             }
                         }
@@ -490,11 +489,11 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
             .focusGroup(),
     ) {
         item(key = "filters") {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 48.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 48.dp)) {
                 LibraryView.entries.forEach { v ->
                     if (v == LibraryView.History) Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 24.dp).background(Palette.hairline))
                     val label = if (v == LibraryView.History) v.label else "${v.label} · ${saved.count { v.kind == null || it.kind == v.kind }}"
-                    FilterChip(selected = view == v, onClick = { view = v }, colors = chipColors(), modifier = Modifier.focusRequester(chipFocus[v.ordinal])) { Text(label) }
+                    FilterChip(selected = view == v, onClick = { view = v }, colors = chipColors(), scale = chipScale(), modifier = Modifier.focusRequester(chipFocus[v.ordinal])) { Text(label) }
                 }
             }
         }

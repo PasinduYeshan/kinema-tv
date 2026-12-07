@@ -63,9 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.KinemaApp
@@ -310,7 +308,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                         Modifier.padding(top = 28.dp).onFocusChanged { if (it.hasFocus) scope.launch { page.animateScrollToItem(1) } },
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.chips), contentPadding = PaddingValues(horizontal = 40.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), contentPadding = PaddingValues(horizontal = 40.dp)) {
                             items(seasons) { s ->
                                 SeasonTab(if (s == 0) "Specials" else "Season $s", selected = s == season, focus = tabFocus.getValue(s)) { season = s }
                             }
