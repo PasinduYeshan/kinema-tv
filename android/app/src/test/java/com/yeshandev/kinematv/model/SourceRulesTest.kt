@@ -1,0 +1,76 @@
+package com.yeshandev.kinematv.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SourceRulesTest {
+    @Test
+    fun cinemaCopiesAreRecognised() {
+        listOf(
+            "Torrentio\nCAM Mutiny.2026.CAM.x264",
+            "Torrentio\nSCR Mutiny 2026 1080p",
+            "Mutiny.2026.HDTS.x264-NoGroup",
+            "Mutiny 2026 TeleSync 720p",
+            "Mutiny (2026) [HDCAM] [Dual]",
+            "Mutiny.2026.TC.1080p",
+            "Mutiny 2026 DVDSCR",
+        ).forEach { assertTrue(it, SourceRules.isCinemaCopy(it)) }
+    }
+
+    @Test
+    fun wordsThatOnlyContainTheMarksAreNot() {
+        listOf(
+            "Torrentio\n1080p Mutiny.2026.1080p.WEBRip.x265",
+            "Scream.2022.2160p.WEB-DL",
+            "Mutiny.2026.DTS-HD.MA.5.1.BluRay",
+            "The Camera Man 2026 720p",
+        ).forEach { assertFalse(it, SourceRules.isCinemaCopy(it)) }
+    }
+
+    @Test
+    fun theSameReleaseUnderAnotherHashHasTheSameKey() {
+        val a = SourceRules.releaseKey("Mutiny.2026.1080p.WEB-DL\n👤 40 💾 1.6 GB", 1_610_000_000)
+        val b = SourceRules.releaseKey("Mutiny 2026 1080p WEB DL", 1_630_000_000)
+        assertEquals(a, b)
+        assertNotEquals(a, SourceRules.releaseKey("Mutiny 2026 1080p WEB DL", 2_400_000_000))
+        assertNotEquals(a, SourceRules.releaseKey("Mutiny 2026 720p WEB DL", 1_610_000_000))
+    }
+
+    @Test
+    fun theFilmsOwnAudioComesBeforeYours() {
+        assertEquals(0, SourceRules.audioGroup(listOf("FR"), "fr", "en"))
+        assertEquals(0, SourceRules.audioGroup(listOf("EN", "FR"), "fr", "en"))
+        assertEquals(1, SourceRules.audioGroup(emptyList(), "fr", "en"))
+        assertEquals(2, SourceRules.audioGroup(listOf("ES"), "fr", "en"))
+        // An English film: a release naming no language is English.
+        assertEquals(0, SourceRules.audioGroup(emptyList(), "en", "en"))
+        assertEquals(2, SourceRules.audioGroup(listOf("ES"), "en", null))
+        assertEquals(2, SourceRules.audioGroup(listOf("ES"), null, null))
+    }
+
+    @Test
+    fun shortListKeepsTheTopFewOfEachQualityInOrder() {
+        data class S(val q: String, val seeders: Int?)
+        val ordered = listOf(
+            S("4K", 10), S("4K", 9), S("4K", 1), S("4K", 8), S("4K", 7), S("4K", 6),
+            S("1080p", null), S("1080p", 3),
+        )
+        val short = SourceRules.shortList(ordered, { it.q }, { it.seeders }, perQuality = 3)
+        assertEquals(
+            listOf(S("4K", 10), S("4K", 9), S("4K", 8), S("1080p", null), S("1080p", 3)),
+            short,
+        )
+    }
+
+    @Test
+    fun countryGivesTheMainLanguage() {
+        assertEquals("fr", SourceRules.countryLanguage("France, Belgium"))
+        assertEquals("en", SourceRules.countryLanguage("United States"))
+        assertNull(SourceRules.countryLanguage("India"))
+        assertNull(SourceRules.countryLanguage(null))
+    }
+}

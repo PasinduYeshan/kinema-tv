@@ -73,6 +73,7 @@ import com.yeshandev.kinematv.data.LibraryData
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
+import com.yeshandev.kinematv.model.Release
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import uniffi.kinema_tv_core.Checkpoint
@@ -145,7 +146,10 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
         mutableStateOf(defaultSeason(null, continueAt, counts)?.toInt() ?: seasons.firstOrNull())
     }
 
+    // Not out yet: no sources exist, so the page offers the date instead of Play.
+    val notOut = remember(title.released, title.year) { Release.notOutYet(title, Release.today()) }
     val primaryTarget: PlayTarget? = when {
+        notOut -> null
         title.imdbId == null -> null
         title.kind == Kind.Movie -> PlayTarget(title)
         continueAt != null -> PlayTarget(title, continueAt.season.toInt(), continueAt.episode.toInt())
@@ -241,6 +245,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                     d.description?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
                     }
+                    if (notOut) ComingLine(title)
                     // How far in, on its own line above the buttons: the buttons carry one label each.
                     if (primaryFraction != null && primaryLeft != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -285,7 +290,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                             OutlinedButton(onClick = { showMore = true }, modifier = Modifier.focusRequester(moreFocus)) { Text("More info") }
                         }
                     }
-                    if (title.imdbId == null) {
+                    if (title.imdbId == null && !notOut) {
                         Text("No IMDb ID is known for this title, so sources can't be looked up.", color = Palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -521,6 +526,27 @@ private val OnlyWhenHidden = object : BringIntoViewSpec {
             offset >= 0f && end <= containerSize -> 0f
             offset < 0f || size > containerSize -> offset
             else -> end - containerSize
+        }
+    }
+}
+
+/** When a title that isn't out yet comes out, above the buttons where Play would be. */
+@Composable
+private fun ComingLine(title: TitleRef) {
+    val day = Release.fullDay(title.released)
+    val headline = when {
+        day == null -> title.year?.take(4)?.let { "Coming $it" } ?: "Coming soon"
+        title.kind == Kind.Movie -> "In cinemas $day"
+        else -> "Starts $day"
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Box(Modifier.size(36.dp).background(Palette.surfaceHigh, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_calendar), contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(headline, style = MaterialTheme.typography.titleMedium, color = Palette.text)
+            Text("Not out to stream yet. Play appears here once it is.", style = MaterialTheme.typography.bodySmall, color = Palette.muted)
         }
     }
 }

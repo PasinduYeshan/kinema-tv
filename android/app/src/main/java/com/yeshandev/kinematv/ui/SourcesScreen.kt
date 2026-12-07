@@ -51,6 +51,11 @@ import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
 import uniffi.kinema_tv_core.ReleaseInfo
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.yeshandev.kinematv.model.SourceRules
+import uniffi.kinema_tv_core.languageName
+import androidx.tv.material3.LocalContentColor
 import kotlinx.coroutines.launch
 
 private val QUALITY_RANK = mapOf("2160p" to 4, "1080p" to 3, "720p" to 2, "480p" to 1)
@@ -81,6 +86,11 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
     var streams by remember { mutableStateOf<List<StreamCandidate>?>(null) }
     var liked by remember { mutableStateOf<StreamCandidate?>(null) }
     var omitted by remember { mutableStateOf(0) }
+    var cinemaHidden by remember { mutableStateOf(0) }
+    var ownLanguage by remember { mutableStateOf<String?>(null) }
+    // The short list until the viewer asks for the rest.
+    var showAll by remember { mutableStateOf(false) }
+    val revealFocus = remember { FocusRequester() }
     var loadError by remember { mutableStateOf<String?>(null) }
     var playError by remember { mutableStateOf<String?>(null) }
     var preparing by remember { mutableStateOf<StreamCandidate?>(null) }
@@ -111,16 +121,30 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
     LaunchedEffect(target, attempt) {
         loadError = null
         try {
-            val result = app.playback.sources(target)
+            // The title's page has usually loaded its detail already; it says the original language.
+            val (result, detail) = coroutineScope {
+                val detail = async { quietly { app.catalog.detail(target.title) } }
+                app.playback.sources(target) to detail.await()
+            }
             omitted = result.omitted
-            val sorted = result.streams.sortedWith(
-                compareByDescending<StreamCandidate> { QUALITY_RANK[it.quality] ?: 0 }.thenByDescending { it.seeders ?: -1 },
+            cinemaHidden = result.streams.count { it.cinema }
+            val own = detail?.ownLanguage
+            val mine = app.settings.state.value.audioLanguage
+            ownLanguage = own
+            val kept = result.streams.filterNot { it.cinema }
+            val infos = kept.associateWith { app.playback.info(it) }
+            // Best quality first; within a quality the film's own audio, then yours, then seeders.
+            val sorted = kept.sortedWith(
+                compareByDescending<StreamCandidate> { QUALITY_RANK[it.quality ?: infos.getValue(it).resolution] ?: 0 }
+                    .thenBy { SourceRules.audioGroup(infos.getValue(it).languages, own, mine) }
+                    .thenByDescending { it.seeders ?: -1 },
             )
             // A release like the last one played of this title may go first: the next episode's
             // match, or the same file when resuming.
             val reference = app.library.state.value.lastRelease[target.title.id]
             liked = app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
-            streams = liked?.let { listOf(it) + (sorted - it) } ?: sorted
+            // The same release under several hashes is listed once: the liked one, else the best seeded.
+            streams = (listOfNotNull(liked) + sorted).distinctBy { SourceRules.releaseKey(it.name, it.size) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -182,7 +206,33 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
     val labels = remember(list) { list.orEmpty().associateWith { qualityLabel(it, app.playback.info(it)) } }
     // Filters in the list's own order (best quality first), only when there is a choice.
     val qualities = labels.values.map(::filterOf).distinct().takeIf { it.size > 1 }.orEmpty()
-    val shown = list?.filter { filter == null || filterOf(labels[it]) == filter }
+    val inFilter = remember(list, filter) { list?.filter { filter == null || filterOf(labels[it]) == filter } }
+    // The short list: the liked release, then the best few of each quality. The rest follow it
+    // under Show all, so the rows already seen stay where they were.
+    val short = remember(inFilter, liked) {
+        inFilter?.let { l ->
+            val like = liked?.takeIf { it in l }
+            listOfNotNull(like) + SourceRules.shortList(l - setOfNotNull(like), { filterOf(labels[it]) }, { it.seeders })
+        }
+    }
+    val rest = remember(inFilter, short) { if (inFilter == null || short == null) emptyList() else inFilter - short.toSet() }
+    // Nothing healthy enough for the short list: everything is shown at once.
+    val expanded = showAll || short.isNullOrEmpty()
+    val shown = if (expanded) short.orEmpty() + rest else short
+    LaunchedEffect(showAll) {
+        if (showAll) {
+            kotlinx.coroutines.delay(50)
+            runCatching { revealFocus.requestFocus() }
+        }
+    }
+    val kindWord = if (target.season != null) "episode" else "film"
+    val summary = listOfNotNull(
+        // Worth saying only when it puts another language ahead of yours (English when unset).
+        ownLanguage?.takeIf { own -> !own.equals(prefs.audioLanguage ?: "en", ignoreCase = true) }
+            ?.let { languageName(it.lowercase()) }?.let { "$it audio first, its own language" },
+        if (!expanded && rest.isNotEmpty()) "Best ${short.orEmpty().size} of ${inFilter.orEmpty().size}" else null,
+        cinemaHidden.takeIf { it > 0 }?.let { if (it == 1) "1 cinema copy hidden" else "$it cinema copies hidden" },
+    ).joinToString(" · ")
     LazyColumn(contentPadding = PaddingValues(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -200,12 +250,18 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
                             (listOf<String?>(null) + qualities).forEach { q ->
                                 FilterChip(
                                     selected = filter == q,
-                                    onClick = { filter = q },
+                                    onClick = {
+                                        filter = q
+                                        showAll = false
+                                    },
                                     colors = chipColors(),
                                 ) { Text(q ?: "All") }
                             }
                         }
                     }
+                }
+                if (summary.isNotEmpty() && !shown.isNullOrEmpty()) {
+                    Text(summary, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
                 }
                 preparing?.let { Text("Preparing on ${prefs.debrid.label}… This can take up to a minute. Press Back to cancel.", color = Palette.accent) }
                 playError?.let { Text(it, color = Palette.error) }
@@ -215,6 +271,18 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
         when {
             loadError != null -> item { Message("Couldn't load sources", loadError, action = "Try again", onAction = { attempt++ }) }
             shown == null -> item { Loading("Finding sources…") }
+            shown.isEmpty() && cinemaHidden > 0 && filter == null -> item {
+                val inLibrary = app.library.state.collectAsState().value.titles.any { it.title.id == target.title.id }
+                LaunchedEffect(Unit) { runCatching { settingsFocus.requestFocus() } }
+                Message(
+                    "Only cinema copies so far",
+                    "Every source ${prefs.indexer.label} has for this $kindWord was recorded in a cinema, so Kinema hides them. " +
+                        "A proper copy usually turns up once it is out to stream or on disc.",
+                    action = if (inLibrary) "In watchlist" else "Watchlist",
+                    onAction = { app.library.toggle(target.title) },
+                    focus = settingsFocus,
+                )
+            }
             shown.isEmpty() -> item {
                 Message(
                     "No sources found",
@@ -226,13 +294,53 @@ fun SourcesScreen(app: KinemaApp, target: PlayTarget, onPlay: (PlayRequest) -> U
                 itemsIndexed(shown, key = { _, s -> "${s.infoHash}:${s.fileIndex}" }) { index, s ->
                     SourceRow(
                         app, s, labels[s].orEmpty(),
-                        like = s == liked,
+                        like = if (s == liked) (if (target.season != null) "LIKE THE LAST EPISODE YOU PLAYED" else "LAST PLAYED") else null,
                         enabled = preparing == null,
                         onClick = { play(s) },
-                        modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                        modifier = when {
+                            index == 0 -> Modifier.focusRequester(firstFocus)
+                            showAll && index == short.orEmpty().size -> Modifier.focusRequester(revealFocus)
+                            else -> Modifier
+                        },
                     )
                 }
+                if (!expanded && rest.isNotEmpty()) {
+                    item(key = "show-all") {
+                        ShowAllRow(inFilter.orEmpty().size, enabled = preparing == null) { showAll = true }
+                    }
+                }
             }
+        }
+    }
+}
+
+/** Calls [block], or gives null when it fails for any reason but cancellation. */
+private suspend fun <T> quietly(block: suspend () -> T): T? =
+    try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
+/** The last row of the short list: the rest of the sources, in the same order. */
+@Composable
+private fun ShowAllRow(count: Int, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Color.Transparent,
+            contentColor = Palette.text,
+            focusedContainerColor = Palette.text,
+            focusedContentColor = Palette.background,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Palette.outline)),
+            focusedBorder = Border(BorderStroke(2.dp, Palette.accent)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).padding(start = QUALITY_W + 16.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("Show all $count sources", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Every quality, size and language, in the same order", fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.7f))
         }
     }
 }
@@ -261,7 +369,7 @@ private fun Badge(text: String, background: Color, color: Color) {
 }
 
 @Composable
-private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, like: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, like: String?, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val info = remember(s) { app.playback.info(s) }
     val title = s.name.lines().firstOrNull { it.isNotBlank() }.orEmpty()
     val tags = listOfNotNull(
@@ -300,9 +408,9 @@ private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, like:
                 Badge(quality, if (focused) Palette.background else Palette.surfaceHigh, Palette.accent)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (like) {
+                if (like != null) {
                     Text(
-                        "LIKE THE LAST EPISODE YOU PLAYED",
+                        like,
                         style = HeaderStyle,
                         color = if (focused) Color(0xFF8A5A00) else Palette.accent,
                     )

@@ -43,6 +43,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.model.TitleRef
+import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Release
 
 /** A shelf's poster row: 2:3 card at 132 dp wide, title and year, and the focus padding. */
 val POSTER_ROW_HEIGHT = 262.dp
@@ -71,6 +73,12 @@ fun PosterCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     val progress = info.progress
+    // A title that isn't out yet carries its date, unless the caller has a badge of its own.
+    val outOn = remember(title.released, title.year) {
+        if (Release.notOutYet(title, Release.today())) Release.shortDay(title.released) ?: title.year?.take(4) else null
+    }
+    val badgeText = info.badge ?: outOn
+    val dateBadge = info.badge == null && outOn != null
     val prefetch = LocalPrefetch.current
     var focused by remember { mutableStateOf(false) }
     // Resting on a poster, not passing over it on the way along the row.
@@ -105,11 +113,15 @@ fun PosterCard(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                info.badge?.let { badge ->
+                badgeText?.let { badge ->
                     Text(
                         badge,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (info.highlight) Palette.onAccent else Palette.text,
+                        color = when {
+                            info.highlight -> Palette.onAccent
+                            dateBadge -> Palette.accent
+                            else -> Palette.text
+                        },
                         maxLines = 1,
                         modifier = Modifier
                             .align(Alignment.TopStart)
@@ -134,7 +146,7 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            info.caption ?: title.year.orEmpty(),
+            info.caption ?: outOn?.let { comingCaption(title, it) } ?: title.year.orEmpty(),
             style = MaterialTheme.typography.labelSmall,
             color = Palette.muted,
             maxLines = 1,
@@ -143,6 +155,13 @@ fun PosterCard(
 }
 
 private const val PREFETCH_AFTER_MS = 400L
+
+/** "In cinemas 18 Dec" for a film, "Starts 18 Dec" for a show, "Coming 2027" with only a year. */
+private fun comingCaption(title: TitleRef, on: String): String = when {
+    on.length == 4 -> "Coming $on"
+    title.kind == Kind.Movie -> "In cinemas $on"
+    else -> "Starts $on"
+}
 
 /**
  * A titled row of posters. With [onLongPress], a long press on a poster calls

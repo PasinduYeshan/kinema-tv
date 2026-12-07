@@ -56,4 +56,14 @@ class TmdbDetailTest {
         assertEquals("/tv/7", paths[0])
         assertEquals(setOf("/tv/7/season/1", "/tv/7/season/2"), paths.drop(1).toSet())
     }
+
+    @Test
+    fun detailCarriesTheReleaseDayAndOriginalLanguage() = runBlocking {
+        val tmdb = Tmdb({ "token" }, server.url("/"))
+        reply("""{"id":8,"title":"Le Bossu","imdb_id":"tt7654321","release_date":"2027-02-03","original_language":"FR"}""")
+        val d = tmdb.detail(TitleRef("tmdb:movie:8", Kind.Movie, "Le Bossu"), episodes = false)!!
+        assertEquals("2027-02-03", d.ref.released)
+        assertEquals("fr", d.originalLanguage)
+        assertEquals("fr", d.ownLanguage)
+    }
 }

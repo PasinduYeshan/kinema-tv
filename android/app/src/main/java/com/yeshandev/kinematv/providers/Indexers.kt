@@ -10,6 +10,7 @@ import com.yeshandev.kinematv.data.long
 import com.yeshandev.kinematv.data.obj
 import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.model.PlayTarget
+import com.yeshandev.kinematv.model.SourceRules
 import com.yeshandev.kinematv.model.StreamCandidate
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -88,6 +89,7 @@ class Indexers(private val bases: Map<Indexer, String> = DEFAULT_BASES) {
                     quality = quality,
                     size = size,
                     seeders = seeders,
+                    cinema = SourceRules.isCinemaCopy(addon + " " + rawLabel.lineSequence().first()),
                 )
             }
             return SourceResults(out, omitted)

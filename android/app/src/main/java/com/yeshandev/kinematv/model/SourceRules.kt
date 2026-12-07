@@ -1,0 +1,86 @@
+package com.yeshandev.kinematv.model
+
+/**
+ * Which sources the Sources screen lists first. Plain rules, no network; the
+ * screen supplies quality and languages from the release name.
+ */
+object SourceRules {
+    /** How many sources of each quality the short list shows. */
+    const val PER_QUALITY = 4
+
+    /** Fewer seeders than this and a source waits under Show all. */
+    const val MIN_SEEDERS = 2
+
+    // Words a cinema recording carries: camera copies, telesyncs, telecines and screeners.
+    private val CINEMA = Regex(
+        "(?<![\\p{L}\\p{N}])(cam|camrip|hdcam|hqcam|ts|hdts|tsrip|telesync|tc|hdtc|telecine|scr|screener|dvdscr|bdscr)(?![\\p{L}\\p{N}])",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * True for a copy recorded in a cinema. [text] is the indexer's own quality
+     * line (Torrentio writes "CAM", "TeleSync", "SCR") and the release name.
+     */
+    fun isCinemaCopy(text: String): Boolean = CINEMA.containsMatchIn(text)
+
+    /**
+     * The same release seeded under several hashes reads the same: the name
+     * ignoring case and punctuation, and the size to the nearest 100 MB.
+     */
+    fun releaseKey(name: String, size: Long?): String =
+        name.lineSequence().firstOrNull().orEmpty().lowercase().filter(Char::isLetterOrDigit) +
+            "|" + (size?.let { (it + 50_000_000) / 100_000_000 } ?: "")
+
+    /**
+     * 0 when the release has the film's [original] audio, 1 when it has the
+     * viewer's own audio language [mine], else 2. Languages are two-letter
+     * codes in any case. A release that names no language is taken as English:
+     * the indexers mark only other languages.
+     */
+    fun audioGroup(languages: List<String>, original: String?, mine: String?): Int {
+        val has = languages.map { it.uppercase() }.ifEmpty { listOf("EN") }
+        return when {
+            original != null && original.uppercase() in has -> 0
+            mine != null && mine.uppercase() in has -> 1
+            else -> 2
+        }
+    }
+
+    /**
+     * The short list from a list already in order (best quality, then audio
+     * group, then seeders): the first [perQuality] of each quality with enough
+     * seeders. An unknown seeder count passes. Keeps the list's order.
+     */
+    fun <T> shortList(ordered: List<T>, quality: (T) -> String, seeders: (T) -> Int?, perQuality: Int = PER_QUALITY): List<T> {
+        val taken = HashMap<String, Int>()
+        return ordered.filter { item ->
+            val s = seeders(item)
+            if (s != null && s < MIN_SEEDERS) return@filter false
+            val q = quality(item)
+            val n = taken[q] ?: 0
+            if (n >= perQuality) return@filter false
+            taken[q] = n + 1
+            true
+        }
+    }
+
+    /**
+     * The main language of a production country, as Cinemeta names countries,
+     * for when no provider gives the original language. Null where a country
+     * has several (India, Canada, Belgium, Switzerland).
+     */
+    fun countryLanguage(country: String?): String? {
+        val first = country?.split(',')?.firstOrNull()?.trim()?.lowercase() ?: return null
+        return COUNTRIES[first]
+    }
+
+    private val COUNTRIES = mapOf(
+        "united states" to "en", "usa" to "en", "united kingdom" to "en", "uk" to "en", "australia" to "en",
+        "ireland" to "en", "new zealand" to "en",
+        "france" to "fr", "spain" to "es", "mexico" to "es", "argentina" to "es", "colombia" to "es", "chile" to "es",
+        "italy" to "it", "germany" to "de", "austria" to "de", "japan" to "ja", "south korea" to "ko", "korea" to "ko",
+        "china" to "zh", "hong kong" to "zh", "taiwan" to "zh", "russia" to "ru", "brazil" to "pt", "portugal" to "pt",
+        "denmark" to "da", "sweden" to "sv", "norway" to "no", "finland" to "fi", "poland" to "pl", "turkey" to "tr",
+        "thailand" to "th", "netherlands" to "nl", "iran" to "fa", "indonesia" to "id",
+    )
+}

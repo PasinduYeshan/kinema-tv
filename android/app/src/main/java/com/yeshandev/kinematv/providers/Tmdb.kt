@@ -104,6 +104,7 @@ class Tmdb(
                 name = title,
                 poster = image(r["poster_path"].str()),
                 year = date?.take(4),
+                released = date,
             )
         }.distinctBy { it.id }
     }
@@ -162,6 +163,7 @@ class Tmdb(
                 name = title,
                 poster = image(body["poster_path"].str()) ?: ref.poster,
                 year = date?.take(4) ?: ref.year,
+                released = date ?: ref.released,
             ),
             description = body["overview"].text(),
             background = image(body["backdrop_path"].str(), size = "w1280"),
@@ -170,6 +172,7 @@ class Tmdb(
             rating = body["vote_average"].toString().toDoubleOrNull()?.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) },
             episodes = list,
             sources = listOf(name),
+            originalLanguage = body["original_language"].text()?.lowercase()?.takeIf { LANGUAGE.matches(it) },
         )
     }
 
@@ -203,6 +206,7 @@ class Tmdb(
 
     companion object {
         private val PATH = Regex("/[A-Za-z0-9_.-]{1,255}")
+        private val LANGUAGE = Regex("[a-z]{2}")
 
         /**
          * Only plain `.jpg`/`.png` paths. w500 suits posters and episode stills;
