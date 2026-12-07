@@ -62,7 +62,7 @@
 
       <div class="items">
         <div class="item wide" id="release-memory">
-          <div class="tv"><div class="screen"><img src="/img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources in columns for quality, release, size and seeders, the first row marked Like the last episode you played"></div></div>
+          <div class="tv"><div class="screen"><img src="/img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources in columns for quality, release, size and seeders, with a Filter button. The first row is marked Like the last episode you played, and two rows are labelled In your account"></div></div>
           <div>
             <h3>Remembers the version you picked</h3>
             <p style="margin-top:10px">Kinema remembers which version of a show you last played. On the next episode, the version from the same uploader at the same quality goes to the top, marked <i>Like the last episode you played</i>, so the picture and sound stay the same through a season. When nothing matches closely enough, nothing is marked.</p>
@@ -81,17 +81,23 @@
           <h3>Labels you can read at a glance</h3>
           <p>Dolby Vision, HDR10+ and HDR10, audio (such as DDP 5.1), codec, source (WEB-DL, BluRay, Remux) and languages, read from the release name.</p>
         </div>
-        <div class="item" id="filters">
-          <h3>Quality and audio filters</h3>
-          <p><i>Filter</i> opens a panel beside the list: quality (4K, 1080p, 720p or Other) in one column, audio language for dubbed releases, such as Hindi or Spanish, in the other. Each choice shows how many sources it leaves, and the list changes as you pick. The filters that are on show above the list.</p>
-        </div>
         <div class="item" id="in-account">
           <h3>In your account</h3>
           <p>Sources already in your debrid account are marked <i>In your account</i>, so you know they start at once. Kinema only reads the account list; nothing is added to it.</p>
         </div>
-        <div class="item" id="play-best">
-          <h3>Play without the list</h3>
-          <p>In Settings, <i>When you press Play</i> can show the list, play the best source (the release like the last one you played, else the best one), or play from your account (only a source already in your debrid account; with none, the list opens). Releases with DTS or TrueHD audio are passed over unless an external player is on. Press Back while it prepares, choose <i>Sources</i> on the title's page, or <i>Other sources</i> in the player to pick one yourself; from the player, it starts where you were. If a source won't play, <i>Pick another source</i> opens the list at the same place.</p>
+        <div class="item wide" id="filters">
+          <div class="tv"><div class="screen"><img src="/img/filters.webp" width="1600" height="900" loading="lazy" alt="The Filter sources panel beside the list: Quality with 4K checked and Audio with English checked, each choice with a count, 33 sources, and Clear filters. Above the list, 4K and English audio show as the filters that are on"></div></div>
+          <div>
+            <h3>Quality and audio filters</h3>
+            <p style="margin-top:10px"><i>Filter</i> opens a panel beside the list: quality (4K, 1080p, 720p or Other) in one column, audio language for dubbed releases, such as Hindi or Spanish, in the other. Each choice shows how many sources it leaves, and the list changes as you pick. The filters that are on show above the list.</p>
+          </div>
+        </div>
+        <div class="item wide" id="play-best">
+          <div class="tv"><div class="screen"><img src="/img/other-sources.webp" width="1600" height="900" loading="lazy" alt="Sources opened from the player: the source playing is first, marked Playing now, OK carries on, under a line that says the source you pick starts at 29:50, where you were"></div></div>
+          <div>
+            <h3>Play without the list</h3>
+            <p style="margin-top:10px">In Settings, <i>When you press Play</i> can show the list, play the best source (the release like the last one you played, else the best one), or play from your account (only a source already in your debrid account; with none, the list opens). Releases with DTS or TrueHD audio are passed over unless an external player is on. Press Back while it prepares, choose <i>Sources</i> on the title's page, or <i>Other sources</i> in the player to pick one yourself; from the player, it starts where you were. If a source won't play, <i>Pick another source</i> opens the list at the same place.</p>
+          </div>
         </div>
         <div class="item" id="never-guess">
           <h3>Plays the episode you chose, or tells you why not</h3>
@@ -132,10 +138,10 @@
           <p>White text with a soft shadow or on a black box, in three sizes. Subtitles move up while the controls are on screen, so nothing covers them.</p>
         </div>
         <div class="item wide" id="player">
-          <div class="tv"><div class="screen"><img src="/img/panel.webp" width="1280" height="720" loading="lazy" alt="Title panel with Resume, Play from beginning and Next episode"></div></div>
+          <div class="tv"><div class="screen"><img src="/img/panel.webp" width="1280" height="720" loading="lazy" alt="Title panel over a paused episode with Resume playing, Play from beginning, Next episode, Other sources and Exit player"></div></div>
           <div>
             <h3>A player for the remote</h3>
-            <p style="margin-top:10px">Back while playing opens a title panel with Resume, Play from beginning and Next episode. Media keys work too.</p>
+            <p style="margin-top:10px">Back while playing opens a title panel with Resume, Play from beginning, Next episode and Other sources. Media keys work too.</p>
             <div class="scroll" style="margin-top:14px">
               <table class="keys">
                 <thead><tr><th>Where</th><th>Key</th><th>Does</th></tr></thead>

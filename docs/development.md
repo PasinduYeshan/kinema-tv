@@ -35,8 +35,13 @@ slower. Check a screen's frame times with
 
 ## UI conventions
 
-- **Spacing.** Buttons in a row are `Spacing.buttons` (16 dp) apart, chips
-  and tabs `Spacing.chips` (10 dp). Never a number of its own.
+- **Spacing.** Buttons, chips and tabs in a row are `Spacing.buttons` (16 dp)
+  apart. Never a number of its own.
+- **Buttons.** Use `Button` and `OutlinedButton` from `ui/Buttons.kt`, not
+  the ones in `androidx.tv.material3`, and give every `FilterChip`
+  `scale = chipScale()`. They grow by `FOCUS_GROWTH` (1.04) when focused; the
+  library's own 1.1 makes a wide button touch its neighbour. Check a row with
+  its widest item focused.
 - **One label per button.** Progress, time left and counts go beside or above
   a button, never inside it.
 - **Focus.** Every screen says where focus starts. Up and Down go to an
