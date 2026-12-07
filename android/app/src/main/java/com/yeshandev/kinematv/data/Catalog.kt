@@ -3,6 +3,7 @@ package com.yeshandev.kinematv.data
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
+import com.yeshandev.kinematv.model.Release
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import com.yeshandev.kinematv.providers.Cinemeta
@@ -54,9 +55,15 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     suspend fun row(kind: Kind, genre: Genre? = null): List<TitleRef> {
         cachedRow(kind, genre)?.let { return it }
         val primary = ordered().firstOrNull() ?: cinemeta
-        val list = if (genre == null) primary.popular(kind, 1) else primary.genre(kind, genre)
+        val list = out(if (genre == null) primary.popular(kind, 1) else primary.genre(kind, genre))
         rows[rowKey(kind, genre)] = now() to list
         return list
+    }
+
+    /** Browse rows hold only titles that are out: one that isn't has no sources yet. Search keeps them. */
+    private fun out(list: List<TitleRef>): List<TitleRef> {
+        val today = Release.today()
+        return list.filterNot { Release.notOutYet(it, today) }
     }
 
     private fun rowKey(kind: Kind, genre: Genre?) = "$primaryName|$kind|${genre?.name ?: "popular"}"
@@ -71,7 +78,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     suspend fun listing(kind: Kind, listing: Listing): List<TitleRef> {
         cachedListing(kind, listing)?.let { return it }
         val source = ordered().firstOrNull { it.offers(listing) } ?: return emptyList()
-        val list = source.listing(kind, listing)
+        val list = out(source.listing(kind, listing))
         rows["${source.name}|$kind|${listing.name}"] = now() to list
         return list
     }
@@ -214,6 +221,7 @@ internal suspend fun mergeDetail(
                 id = merged.ref.imdbId ?: extra.ref.imdbId ?: merged.ref.id,
                 poster = merged.ref.poster ?: extra.ref.poster,
                 year = merged.ref.year ?: extra.ref.year,
+                released = merged.ref.released ?: extra.ref.released,
             ),
             description = merged.description ?: extra.description,
             background = merged.background ?: extra.background,
@@ -222,6 +230,8 @@ internal suspend fun mergeDetail(
             rating = merged.rating ?: extra.rating,
             episodes = merged.episodes.ifEmpty { extra.episodes },
             sources = merged.sources + p.name,
+            originalLanguage = merged.originalLanguage ?: extra.originalLanguage,
+            countryLanguage = merged.countryLanguage ?: extra.countryLanguage,
         )
     }
     var episodes = ownEpisodes.await().ifEmpty { merged.episodes }

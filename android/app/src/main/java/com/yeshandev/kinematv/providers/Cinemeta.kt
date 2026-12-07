@@ -12,6 +12,7 @@ import com.yeshandev.kinematv.data.text
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.SourceRules
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import okhttp3.HttpUrl
@@ -73,6 +74,7 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
                 name = meta["name"].text() ?: ref.name,
                 poster = imageUrl(meta["poster"].str()) ?: ref.poster,
                 year = meta["releaseInfo"].text() ?: ref.year,
+                released = meta["released"].text() ?: ref.released,
             ),
             description = meta["description"].text(),
             background = imageUrl(meta["background"].str()),
@@ -81,6 +83,7 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
             rating = meta["imdbRating"].text()?.takeIf { it.toDoubleOrNull() != null }?.let { "IMDb $it" },
             episodes = episodes,
             sources = listOf(name),
+            countryLanguage = SourceRules.countryLanguage(meta["country"].text()),
         )
     }
 
@@ -97,6 +100,7 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
                 name = m["name"].text()?.take(500) ?: return@mapNotNull null,
                 poster = imageUrl(m["poster"].str()),
                 year = m["releaseInfo"].text(),
+                released = m["released"].text(),
             )
         }.distinctBy { it.id }
     }

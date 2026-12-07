@@ -106,7 +106,13 @@ language. No account with us, no ads, no tracking.
   a title wait under the box, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
   Dolby Vision, HDR10+, audio, codec and language labels, and 4K, 1080p and
-  720p filters.
+  720p filters. Cinema recordings (CAM, telesync, screener) and repeats of
+  the same release are hidden. The list opens on the best four of each
+  quality, with the film's own audio language first, and *Show all* has the
+  rest; size never hides a source.
+- **Titles not out yet** stay out of the browse rows. Search still finds
+  them, with the release day on the poster, and their page says when they
+  come out instead of offering Play.
 - **A player for the remote** (Media3): OK pauses, Left and Right seek 10
   seconds, Back opens the title panel. Media keys work too. All the keys are
   on the [website](https://kinematv.yeshandev.com/features/#player).

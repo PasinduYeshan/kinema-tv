@@ -48,6 +48,8 @@ data class TitleRef(
     val name: String,
     val poster: String? = null,
     val year: String? = null,
+    /** First release, as the provider gives it (see [Release]). */
+    val released: String? = null,
 ) {
     val imdbId: String? get() = id.takeIf { IMDB.matches(it) }
 
@@ -75,7 +77,14 @@ data class TitleDetail(
     val episodes: List<EpisodeInfo> = emptyList(),
     /** Providers that actually contributed data, for the footer. */
     val sources: List<String> = emptyList(),
+    /** The original language as a provider states it (TMDB), two lowercase letters. */
+    val originalLanguage: String? = null,
+    /** The main language of the production country, a guess for when nothing states it. */
+    val countryLanguage: String? = null,
 ) {
+    /** The film's own audio language: stated if known, else guessed from its country. */
+    val ownLanguage: String? get() = originalLanguage ?: countryLanguage
+
     val seasons: List<Int> get() = episodes.map { it.season }.distinct().sorted()
     fun episodesIn(season: Int) = episodes.filter { it.season == season }.sortedBy { it.episode }
 
@@ -110,4 +119,6 @@ data class StreamCandidate(
     val quality: String? = null,
     val size: Long? = null,
     val seeders: Int? = null,
+    /** Recorded in a cinema (CAM, TeleSync, screener): never listed. */
+    val cinema: Boolean = false,
 )
