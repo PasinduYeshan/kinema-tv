@@ -73,4 +73,18 @@ class SourceRulesTest {
         assertNull(SourceRules.countryLanguage("India"))
         assertNull(SourceRules.countryLanguage(null))
     }
+
+    @Test
+    fun aReleaseThatNamesNoLanguageIsEnglish() {
+        assertEquals(setOf("EN"), SourceRules.audioLanguages(emptyList()))
+        assertEquals(setOf("HI", "EN"), SourceRules.audioLanguages(listOf("hi", "EN")))
+    }
+
+    @Test
+    fun audioChoicesPutTheOwnLanguageThenYoursThenTheMostCommon() {
+        val releases = listOf(setOf("EN"), setOf("EN", "IT"), setOf("HI"), setOf("ES"), setOf("ES"), setOf("JA"))
+        assertEquals(listOf("JA", "HI", "EN", "ES", "IT"), SourceRules.audioChoices(releases, "ja", "hi"))
+        // A language no release has is not offered.
+        assertEquals(listOf("EN", "ES", "IT", "HI", "JA"), SourceRules.audioChoices(releases, "ko", "en"))
+    }
 }

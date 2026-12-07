@@ -47,6 +47,27 @@ class Playback(private val settings: Settings, private val secrets: SecretStore)
 
     suspend fun sources(target: PlayTarget): SourceResults = indexers.fetch(settings.state.value.indexer, target)
 
+    /**
+     * Info hashes of torrents already in the debrid account and ready, so the
+     * list can say which sources start at once. Empty when the service can't
+     * say; this never adds anything to the account.
+     */
+    suspend fun ready(): Set<String> {
+        val debrid = client(settings.state.value.debrid)
+        val scope = cache.scope()
+        cache.ready(debrid.name, scope)?.let { return it }
+        return try {
+            debrid.ready().also { cache.putReady(debrid.name, it, scope) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: ProviderException.CredentialRejected) {
+            cache.reset()
+            emptySet()
+        } catch (e: Exception) {
+            emptySet()
+        }
+    }
+
     fun info(stream: StreamCandidate): ReleaseInfo = releaseInfo(stream.name, stream.filename)
 
     /**

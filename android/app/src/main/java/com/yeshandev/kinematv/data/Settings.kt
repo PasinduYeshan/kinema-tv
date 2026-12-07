@@ -21,6 +21,8 @@ data class Prefs(
     val debrid: DebridService = DebridService.RealDebrid,
     /** Open sources in an external player app instead of the built-in one. */
     val externalPlayer: Boolean = false,
+    /** Play the top source at once instead of showing the list; the title page keeps a Sources button. */
+    val playBest: Boolean = false,
     /** Count down to the next episode when the credits start, then play it. */
     val autoplayNext: Boolean = true,
     /** Skip intros and recaps, using times from IntroDB; Off also stops asking it. */
@@ -52,6 +54,7 @@ class Settings(context: Context) {
             indexer = Indexer.entries.find { it.name == prefs.getString("indexer", null) } ?: defaults.indexer,
             debrid = DebridService.entries.find { it.name == prefs.getString("debrid", null) } ?: defaults.debrid,
             externalPlayer = prefs.getBoolean("external_player", defaults.externalPlayer),
+            playBest = prefs.getBoolean("play_best", defaults.playBest),
             autoplayNext = prefs.getBoolean("autoplay_next", defaults.autoplayNext),
             skipMode = SkipMode.entries.find { it.name == prefs.getString("skip_mode", null) } ?: defaults.skipMode,
             subtitleLanguages = prefs.getString("subtitle_languages", null)
@@ -70,6 +73,7 @@ class Settings(context: Context) {
             .putString("indexer", next.indexer.name)
             .putString("debrid", next.debrid.name)
             .putBoolean("external_player", next.externalPlayer)
+            .putBoolean("play_best", next.playBest)
             .putBoolean("autoplay_next", next.autoplayNext)
             .putString("skip_mode", next.skipMode.name)
             .putString("subtitle_languages", next.subtitleLanguages.joinToString(","))

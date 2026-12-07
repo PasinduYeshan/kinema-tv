@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.providers
 
+import com.yeshandev.kinematv.data.HASH
 import com.yeshandev.kinematv.data.Http
 import com.yeshandev.kinematv.data.ProviderException
 import com.yeshandev.kinematv.data.arr
@@ -12,6 +13,7 @@ import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.data.text
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,9 +36,16 @@ interface DebridClient {
     /** Adds the magnet and waits until its file list is known. Never selects a file. */
     suspend fun prepare(hash: String): Prepared
     suspend fun resolve(prepared: Prepared, file: DebridFile): String
+    /**
+     * Info hashes (lower case) of torrents already in the account and ready to
+     * stream. Read-only: nothing is added or changed.
+     */
+    suspend fun ready(): Set<String>
 }
 
 private const val POLLS = 30
+/** The most account torrents read for the In your account label. */
+private const val ACCOUNT_ROWS = 5000
 private val JOB_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
 private fun magnet(hash: String) = "magnet:?xt=urn:btih:${hash.lowercase()}"
@@ -83,6 +92,16 @@ private class RealDebridImpl(token: () -> String?, base: HttpUrl) : BearerClient
     override suspend fun check() {
         val user = parse(send("user"))
         if ((user["id"].long() ?: 0) <= 0 || user["username"].text() == null) throw ProviderException.Malformed(name)
+    }
+
+    override suspend fun ready(): Set<String> {
+        // 204 when the account has no torrents.
+        val body = send("torrents?limit=$ACCOUNT_ROWS&page=1").ifBlank { return emptySet() }
+        val rows = parse(body).arr() ?: throw ProviderException.Malformed(name)
+        return rows.asSequence().take(ACCOUNT_ROWS)
+            .filter { it["status"].text() == "downloaded" }
+            .mapNotNull { it["hash"].str()?.takeIf { h -> HASH.matches(h) }?.lowercase() }
+            .toSet()
     }
 
     private fun files(info: JsonElement): List<DebridFile> {
@@ -173,6 +192,21 @@ private class AllDebridImpl(token: () -> String?, base: HttpUrl) : BearerClient(
         if (user["username"].text() == null || user["isPremium"].bool() == null) throw ProviderException.Malformed(name)
     }
 
+    override suspend fun ready(): Set<String> {
+        val data = envelope(send("v4.1/magnet/status", FormBody.Builder().add("status", "ready").build()))
+        // A list, or (as the service sends it) an object keyed by magnet ID; none when the account is empty.
+        val magnets = data["magnets"]
+        val rows = when {
+            magnets == null -> emptyList()
+            magnets is JsonObject -> magnets.values.toList()
+            else -> magnets.arr() ?: throw ProviderException.Malformed(name)
+        }
+        return rows.asSequence().take(ACCOUNT_ROWS)
+            .filter { it["statusCode"].long() == 4L }
+            .mapNotNull { it["hash"].str()?.takeIf { h -> HASH.matches(h) }?.lowercase() }
+            .toSet()
+    }
+
     private fun row(magnets: JsonElement?, job: String): JsonElement {
         if (magnets["id"] != null) {
             if (magnets["id"].idString() == job) return magnets!!
@@ -259,6 +293,7 @@ class DebridCache(private val now: () -> Long = System::currentTimeMillis) {
     private var scope = 0L
     private val jobs = LinkedHashMap<String, Entry<Prepared>>()
     private val urls = LinkedHashMap<String, Entry<String>>()
+    private val ready = LinkedHashMap<String, Entry<Set<String>>>()
 
     @Synchronized fun scope(): Long = scope
 
@@ -266,6 +301,7 @@ class DebridCache(private val now: () -> Long = System::currentTimeMillis) {
         scope++
         jobs.clear()
         urls.clear()
+        ready.clear()
     }
 
     private fun fileKey(service: String, hash: String, file: DebridFile) = "$service|$hash|${file.path}|${file.size}"
@@ -284,6 +320,15 @@ class DebridCache(private val now: () -> Long = System::currentTimeMillis) {
     @Synchronized fun putUrl(service: String, hash: String, file: DebridFile, url: String, at: Long) {
         if (at != scope) return
         put(urls, fileKey(service, hash, file), url, 4 * 60_000L, 64)
+    }
+
+    /** The account's ready torrents, read again after two minutes. */
+    @Synchronized fun ready(service: String, at: Long): Set<String>? =
+        if (at != scope) null else ready[service]?.takeIf { it.deadline > now() }?.value
+
+    @Synchronized fun putReady(service: String, hashes: Set<String>, at: Long) {
+        if (at != scope) return
+        put(ready, service, hashes, 2 * 60_000L, 4)
     }
 
     @Synchronized fun forget(service: String, hash: String) {

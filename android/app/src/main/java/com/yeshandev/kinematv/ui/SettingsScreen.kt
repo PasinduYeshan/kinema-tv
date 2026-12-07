@@ -231,6 +231,12 @@ private fun PlaybackGroup(app: KinemaApp) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Header("Playback", null)
         SwitchRow(
+            "Play without the list",
+            "Play starts the top source at once: the release like the last one you played, else the best one. " +
+                "Press Back while it prepares to pick another, or choose Sources on the title's page.",
+            prefs.playBest,
+        ) { on -> app.settings.update { it.copy(playBest = on) } }
+        SwitchRow(
             "Play the next episode",
             "When the credits start, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",
             prefs.autoplayNext,

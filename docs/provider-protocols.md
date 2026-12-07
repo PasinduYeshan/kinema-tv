@@ -688,9 +688,14 @@ user or password and no fragment (else `InvalidUrl`). `expires_at` is always
 ### 5.7 Account listing (presence only)
 
 `GET torrents?limit=5000&page=1`. The body must be a top-level array of at
-most 5,000 entries. Read `hash` from each entry as a valid info hash. This is
-read-only and never adds a magnet. RD's instant-availability endpoint is not
-used.
+most 5,000 entries; a 204 with no body is an empty account. Read `hash` from
+each entry as a valid info hash. This is read-only and never adds a magnet.
+RD's instant-availability endpoint is not used.
+
+The TV app keeps only entries whose `status` is `downloaded` (ready to
+stream) and marks those sources *In your account*. The set is kept in memory
+for two minutes and dropped when the token changes; a failure leaves the
+labels off.
 
 ## 6. AllDebrid
 
@@ -726,7 +731,7 @@ Every response is `{"status": "...", ...}`:
 | File tree | `POST v4/magnet/files` | `id[]={jobId}` |
 | Unlock link | `POST v4/link/unlock` | `link={link}` |
 | Delayed link | `POST v4/link/delayed` | `id={delayedId}` |
-| Account listing | `GET v4.1/magnet/status` | none |
+| Account listing | `POST v4.1/magnet/status` | `status=ready` |
 
 ### 6.3 Credential check
 
@@ -798,10 +803,13 @@ This gives `[{id:"0", path:"season/one.mkv", size:123}, {id:"1", path:"season/tw
 
 ### 6.6 Account listing
 
-`GET v4.1/magnet/status` with no body, then the envelope. `data.magnets` must
-be an array of at most 5,000 entries. Read `hash` from each. This is
-read-only; upload and the deprecated instant-availability endpoint are not
-used for presence.
+`POST v4.1/magnet/status` with `status=ready`, then the envelope. The API
+docs show `data.magnets` as an array, but the service sends an object keyed
+by magnet ID, so both are accepted; a missing `magnets` is an empty account.
+Read `hash` from each entry (present in practice, though the docs leave it
+out) and keep those with `statusCode` 4 (Ready). This is read-only; upload
+and the deprecated instant-availability endpoint are not used for presence.
+The TV app caches the set as for Real-Debrid (5.7).
 
 ## 7. Debrid validity cache
 

@@ -47,6 +47,24 @@ object SourceRules {
     }
 
     /**
+     * The audio languages of a release, as two-letter codes in upper case. A
+     * release that names none is taken as English, as in [audioGroup].
+     */
+    fun audioLanguages(languages: List<String>): Set<String> =
+        languages.map { it.uppercase() }.ifEmpty { listOf("EN") }.toSet()
+
+    /**
+     * Audio languages to offer as filters: the film's [original] language and
+     * the viewer's own [mine] first when any release has them, then the rest
+     * by how many releases have them. Codes in upper case.
+     */
+    fun audioChoices(releases: Collection<Set<String>>, original: String?, mine: String?): List<String> {
+        val counts = releases.flatten().groupingBy { it }.eachCount()
+        val first = listOfNotNull(original?.uppercase(), mine?.uppercase()).filter { it in counts }
+        return (first + counts.entries.sortedByDescending { it.value }.map { it.key }).distinct()
+    }
+
+    /**
      * The short list from a list already in order (best quality, then audio
      * group, then seeders): the first [perQuality] of each quality with enough
      * seeders. An unknown seeder count passes. Keeps the list's order.
