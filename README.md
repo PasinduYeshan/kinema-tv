@@ -118,8 +118,10 @@ language. No account with us, no ads, no tracking.
   source* (the release like the last one you played, else the best one), or
   *Play from your account* (only a source already in your debrid account;
   with none, the list opens). Releases with DTS or TrueHD audio are passed
-  over unless External player is on. Back while it prepares, or *Sources* on
-  the title's page, opens the list.
+  over unless External player is on. Back while it prepares, *Sources* on the
+  title's page, or *Other sources* in the player opens the list; from the
+  player, the one you pick starts where you were. A source that won't play
+  offers *Pick another source*.
 - **Titles not out yet** stay out of the browse rows. Search still finds
   them, with the release day on the poster, and their page says when they
   come out instead of offering Play.

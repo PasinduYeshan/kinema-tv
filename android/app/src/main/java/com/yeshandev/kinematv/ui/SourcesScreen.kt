@@ -99,9 +99,12 @@ fun SourcesScreen(
     onSettings: () -> Unit,
     autoPlay: Boolean = false,
     listOnly: Boolean = false,
+    switched: Switched? = null,
 ) {
     val context = LocalContext.current
     val prefs by app.settings.state.collectAsState()
+    // Read live: the player saves its position as it closes, which may land after this opens.
+    val library by app.library.state.collectAsState()
     val scope = rememberCoroutineScope()
     var streams by remember { mutableStateOf<List<StreamCandidate>?>(null) }
     var liked by remember { mutableStateOf<StreamCandidate?>(null) }
@@ -181,7 +184,10 @@ fun SourcesScreen(
             // A release like the last one played of this title may go first: the next episode's
             // match, or the same file when resuming.
             val reference = app.library.state.value.lastRelease[target.title.id]
-            liked = app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
+            // The source the player just left goes first instead, so OK on it carries on;
+            // one that failed keeps its place, so focus starts on another.
+            liked = sorted.firstOrNull { switched?.failed == false && streamKey(it) == switched.stream }
+                ?: app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
             // The same release under several hashes is listed once: the liked one, else the best seeded.
             streams = (listOfNotNull(liked) + sorted).distinctBy { SourceRules.releaseKey(it.name, it.size) }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -353,6 +359,12 @@ fun SourcesScreen(
                         Text("Preparing on ${prefs.debrid.label}… This can take up to a minute. $back", color = Palette.accent)
                     }
                     playError?.let { Text(it, color = Palette.error) }
+                // From the player: whichever source is picked starts where it left off.
+                if (switched != null && preparing == null) {
+                    val at = library.entry(target.title.id, target.season, target.episode)
+                        ?.takeIf { !it.watched && it.positionMs > 5_000 }?.positionMs
+                    if (at != null) Text("The source you pick starts at ${clock(at)}, where you were.", color = Palette.accent)
+                }
                     if (accountMiss && preparing == null) {
                         Text("Nothing for this $kindWord is in your ${prefs.debrid.label} account yet, so pick a source.", color = Palette.muted)
                     }
@@ -386,7 +398,13 @@ fun SourcesScreen(
                         SourceRow(
                             app, s, labels[s].orEmpty(),
                             inAccount = s.infoHash in ready.orEmpty(),
-                            like = if (s == liked) (if (target.season != null) "LIKE THE LAST EPISODE YOU PLAYED" else "LAST PLAYED") else null,
+                            like = when {
+                                switched != null && streamKey(s) == switched.stream ->
+                                    if (switched.failed) "COULDN'T PLAY ON THIS TV" else "PLAYING NOW · OK CARRIES ON"
+                                s != liked -> null
+                                target.season != null -> "LIKE THE LAST EPISODE YOU PLAYED"
+                                else -> "LAST PLAYED"
+                            },
                             enabled = preparing == null,
                             onClick = { play(s) },
                             modifier = when {
@@ -676,4 +694,16 @@ private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, inAcc
             )
         }
     }
+}
+
+/** A source as the player names it to the list: info hash and file index. */
+private fun streamKey(s: StreamCandidate) = "${s.infoHash}:${s.fileIndex}"
+
+/** A position as 23:41, or 1:02:11 past an hour. */
+private fun clock(ms: Long): String {
+    val t = ms / 1000
+    val h = t / 3600
+    val m = t % 3600 / 60
+    val sec = t % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
