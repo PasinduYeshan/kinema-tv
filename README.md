@@ -140,7 +140,8 @@ language. No account with us, no ads, no tracking.
 - **External player**: hand a stream to VLC or Kodi for formats your TV can't
   play.
 - **Continue watching**, with resume points and the next episode, kept on
-  the TV.
+  the TV. OK on a poster opens Resume, so OK again carries on where you
+  stopped.
 - **Your tokens stay on the TV**, encrypted with an Android Keystore key.
 
 ## What it doesn't do

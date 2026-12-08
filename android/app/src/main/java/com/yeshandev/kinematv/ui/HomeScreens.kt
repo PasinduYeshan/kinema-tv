@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,7 +82,13 @@ import kotlinx.coroutines.launch
 
 /** Home: pick something to watch. */
 @Composable
-fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListState) {
+fun HomeScreen(
+    app: KinemaApp,
+    open: (TitleRef) -> Unit,
+    openResume: (TitleRef) -> Unit,
+    prefetchResume: (TitleRef) -> Unit,
+    listState: LazyListState,
+) {
     val library by app.library.state.collectAsState()
     val continuing = remember(library) { app.library.continueWatching(library) }
     val saved = remember(library) { library.titles.map { it.title } }
@@ -110,15 +117,18 @@ fun HomeScreen(app: KinemaApp, open: (TitleRef) -> Unit, listState: LazyListStat
     ) {
         if (continuing.isNotEmpty()) {
             item(key = "continue") {
-                Shelf(
-                    "Continue watching",
-                    continuing,
-                    open,
-                    info = { resumeInfo(library, it) },
-                    onLongPress = { removing = it },
-                    focusAt = refocus,
-                    onFocused = { refocus = null },
-                )
+                // OK opens the Resume screen, not the title page; resting on a card loads only what it needs.
+                CompositionLocalProvider(LocalPrefetch provides prefetchResume) {
+                    Shelf(
+                        "Continue watching",
+                        continuing,
+                        openResume,
+                        info = { resumeInfo(library, it) },
+                        onLongPress = { removing = it },
+                        focusAt = refocus,
+                        onFocused = { refocus = null },
+                    )
+                }
             }
         }
         if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }, firstFocus = nextRow) }

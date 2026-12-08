@@ -33,6 +33,7 @@ class Tmdb(
 ) : MetadataSource {
     override val name = "TMDB"
     override val active get() = !token().isNullOrBlank()
+    override val seasonsSeparately get() = true
 
     private fun kindPath(kind: Kind) = if (kind == Kind.Movie) "movie" else "tv"
 
@@ -136,6 +137,13 @@ class Tmdb(
         return seasons(id, numbers)
     }
 
+    override suspend fun episodes(ref: TitleRef, seasons: Set<Int>): List<EpisodeInfo> {
+        if (!active || ref.kind != Kind.Series) return emptyList()
+        val id = tmdbId(ref) ?: return emptyList()
+        val numbers = seasonNumbers[id] ?: run { detail(ref, episodes = false); seasonNumbers[id] } ?: return emptyList()
+        return seasons(id, numbers.filter { it in seasons })
+    }
+
     override suspend fun detail(ref: TitleRef, episodes: Boolean): TitleDetail? {
         if (!active) return null
         val tmdbId = tmdbId(ref) ?: return null
@@ -181,12 +189,15 @@ class Tmdb(
         .filter { it in 0..1000 }
         .distinct()
 
+    /** Seasons already loaded, so the title page reuses the one the Resume screen loaded. */
+    private val seasonCache = java.util.concurrent.ConcurrentHashMap<Pair<Long, Int>, List<EpisodeInfo>>()
+
     private suspend fun seasons(tvId: Long, numbers: List<Int>): List<EpisodeInfo> = coroutineScope {
         // Six at a time: a long show's seasons arrive in two rounds instead of four.
         val gate = Semaphore(6)
         numbers.map { n ->
             async {
-                gate.withPermit {
+                seasonCache[tvId to n] ?: gate.withPermit {
                     val season = call("tv/$tvId/season/$n")
                     season["episodes"].arr().orEmpty().mapNotNull { e ->
                         val number = e["episode_number"].long()?.toInt()?.takeIf { it in 1..1000 } ?: return@mapNotNull null
@@ -198,7 +209,7 @@ class Tmdb(
                             thumbnail = image(e["still_path"].str()),
                             released = e["air_date"].text(),
                         )
-                    }
+                    }.also { seasonCache[tvId to n] = it }
                 }
             }
         }.awaitAll().flatten().distinctBy { it.season to it.episode }

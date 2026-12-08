@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.data.episodeLabel
+import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.EpisodeInfo
 import android.graphics.Typeface
 import android.net.Uri
@@ -166,6 +167,8 @@ fun PlayerScreen(
     onExit: () -> Unit,
     onNext: (PlayTarget, Boolean) -> Unit,
     onSources: (failed: Boolean) -> Unit,
+    /** Leaves the player for the title's page. */
+    onTitle: () -> Unit,
 ) {
     val context = LocalContext.current
     val target = request.target
@@ -250,7 +253,7 @@ fun PlayerScreen(
                         .build(),
                 )
                 val saved = app.library.progress(target.title.id, target.season, target.episode)
-                if (saved != null && !saved.watched && saved.positionMs > 5_000) seekTo(saved.positionMs)
+                if (!request.fromStart && saved != null && !saved.watched && saved.positionMs > 5_000) seekTo(saved.positionMs)
                 playWhenReady = true
                 prepare()
             }
@@ -409,9 +412,10 @@ fun PlayerScreen(
         }
     }
 
-    // Title details for the info panel and the next regular episode; usually already cached.
+    // Title details for the info panel and the next regular episode: the whole title when it
+    // is loaded, else only this episode's season (and the next one at a season's end).
     LaunchedEffect(target) {
-        val d = runCatching { app.catalog.detail(target.title) }.getOrNull() ?: return@LaunchedEffect
+        val d = runCatching { app.catalog.around(target.title, target.season, target.episode) }.getOrNull() ?: return@LaunchedEffect
         detail = d
         if (target.season == null || target.episode == null) return@LaunchedEffect
         next = d.episodeAfter(target.season, target.episode)?.let { PlayTarget(target.title, it.season, it.episode) }
@@ -873,7 +877,7 @@ fun PlayerScreen(
                 },
                 onNext = ::goNext,
                 onSources = { onSources(false) },
-                onExit = onExit,
+                onTitle = onTitle,
             )
             Overlay.UpNext -> next?.let { n ->
                 UpNextCard(
@@ -1114,7 +1118,7 @@ private suspend fun FocusRequester.requestWhenComposed() {
     }
 }
 
-private fun episodeLine(target: PlayTarget, detail: TitleDetail?): String? {
+internal fun episodeLine(target: PlayTarget, detail: TitleDetail?): String? {
     val s = target.season ?: return null
     val e = target.episode ?: return null
     val name = detail?.episodes?.firstOrNull { it.season == s && it.episode == e }?.title
@@ -1390,7 +1394,7 @@ private fun InfoPanel(
     onRestart: () -> Unit,
     onNext: (PlayTarget) -> Unit,
     onSources: () -> Unit,
-    onExit: () -> Unit,
+    onTitle: () -> Unit,
 ) {
     val episode = detail?.episodes?.firstOrNull { it.season == target.season && it.episode == target.episode }
     val facts = listOfNotNull(target.title.year, detail?.runtime?.takeIf { episode == null }, detail?.rating, detail?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null })
@@ -1432,13 +1436,15 @@ private fun InfoPanel(
             PanelAction(R.drawable.ic_restart, "Play from beginning", onRestart)
             if (next != null) PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${next.label}", { onNext(next) })
             PanelAction(R.drawable.ic_sources, "Other sources", onSources)
-            PanelAction(R.drawable.ic_close, "Exit player", onExit)
+            // Back already leaves the player; this leaves it for the title's page, the way
+            // the Resume screen does.
+            PanelAction(R.drawable.ic_info, if (target.title.kind == Kind.Series) "Episodes and more" else "More about this film", onTitle)
         }
     }
 }
 
 @Composable
-private fun PanelAction(
+internal fun PanelAction(
     icon: Int,
     label: String,
     onClick: () -> Unit,

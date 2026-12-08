@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.data
 
+import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -144,6 +147,55 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
         scope.launch { runCatching { load.job.await() }.getOrNull()?.let(loaded) }
     }
 
+    /**
+     * A show as far as playing one episode needs: its details and the episode's season,
+     * plus the next season when the episode ends its season (for Next episode). Opening
+     * Continue watching or the player costs a request or two, not one per season. The
+     * full detail is used when it is already loaded.
+     */
+    suspend fun around(ref: TitleRef, season: Int?, episode: Int?): TitleDetail {
+        details[ref.id]?.let { return it }
+        // A provider that sends every episode with the title (Cinemeta) makes the whole load cheap already.
+        if (ref.kind != Kind.Series || season == null || episode == null || ordered().firstOrNull()?.seasonsSeparately != true) return detail(ref)
+        return partialGates.computeIfAbsent(ref.id) { Mutex() }.withLock {
+            details[ref.id]?.let { return@withLock it }
+            var part = partial[ref.id] ?: Partial(
+                mergeDetail(ordered().ifEmpty { listOf(cinemeta) }, ref, primaryName, seasons = setOf(season)),
+                setOf(season),
+            )
+            suspend fun add(s: Int) {
+                if (s in part.seasons) return
+                val more = quietly { firstWithEpisodes(part.detail.ref, setOf(s)) }.orEmpty()
+                part = Partial(part.detail.copy(episodes = (part.detail.episodes + more).distinctBy { it.season to it.episode }), part.seasons + s)
+            }
+            add(season)
+            if (season > 0 && part.detail.episodeAfter(season, episode) == null) add(season + 1)
+            partial[ref.id] = part
+            part.detail
+        }
+    }
+
+    /** Starts [around] in the background, as [prefetch] does for the whole title. */
+    fun prefetchAround(ref: TitleRef, season: Int?, episode: Int?, loaded: (TitleDetail) -> Unit = {}) {
+        if (details.containsKey(ref.id)) return
+        scope.launch { runCatching { around(ref, season, episode) }.getOrNull()?.let(loaded) }
+    }
+
+    private class Partial(val detail: TitleDetail, val seasons: Set<Int>)
+    private val partial = ConcurrentHashMap<String, Partial>()
+    private val partialGates = ConcurrentHashMap<String, Mutex>()
+
+    private suspend fun firstWithEpisodes(ref: TitleRef, seasons: Set<Int>): List<EpisodeInfo> {
+        for (p in ordered().ifEmpty { listOf(cinemeta) }) {
+            val list = quietly { p.episodes(ref, seasons) }.orEmpty()
+            if (list.isNotEmpty()) return list
+        }
+        return emptyList()
+    }
+
+    private suspend fun <T> quietly(block: suspend () -> T): T? =
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
     private class Load(val state: MutableStateFlow<TitleDetail?>, val job: Deferred<TitleDetail>)
 
     /** One load per title at a time, shared by the page, the player and prefetching. */
@@ -160,7 +212,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     }
 
     private suspend fun merged(ref: TitleRef, first: (TitleDetail) -> Unit): TitleDetail {
-        val merged = mergeDetail(ordered().ifEmpty { listOf(cinemeta) }, ref, primaryName, first)
+        val merged = mergeDetail(ordered().ifEmpty { listOf(cinemeta) }, ref, primaryName, first = first)
         details[ref.id] = merged
         details[merged.ref.id] = merged
         return merged
@@ -183,6 +235,8 @@ internal suspend fun mergeDetail(
     providers: List<MetadataSource>,
     ref: TitleRef,
     primaryName: String,
+    /** Only these seasons' episodes, for a provider that loads them separately; null for all. */
+    seasons: Set<Int>? = null,
     first: (TitleDetail) -> Unit = {},
 ): TitleDetail = coroutineScope {
     var base: TitleDetail? = null
@@ -208,7 +262,7 @@ internal suspend fun mergeDetail(
     val others = providers.filter { it !== from && it.name !in primary.sources }
     // The primary's own episodes first; another provider's only if it has none.
     val ownEpisodes = async {
-        if (primary.ref.kind == Kind.Series && primary.episodes.isEmpty()) quiet { from!!.episodes(primary.ref) }.orEmpty() else primary.episodes
+        if (primary.ref.kind == Kind.Series && primary.episodes.isEmpty()) quiet { from!!.loadEpisodes(primary.ref, seasons) }.orEmpty() else primary.episodes
     }
     val extras = others.map { p -> p to async { quiet { p.detail(primary.ref, episodes = false) } } }
 
@@ -237,9 +291,12 @@ internal suspend fun mergeDetail(
     var episodes = ownEpisodes.await().ifEmpty { merged.episodes }
     if (merged.ref.kind == Kind.Series && episodes.isEmpty()) {
         for ((p, _) in extras) {
-            episodes = quiet { p.episodes(merged.ref) }.orEmpty()
+            episodes = quiet { p.loadEpisodes(merged.ref, seasons) }.orEmpty()
             if (episodes.isNotEmpty()) break
         }
     }
     merged.copy(episodes = episodes)
 }
+
+private suspend fun MetadataSource.loadEpisodes(ref: TitleRef, seasons: Set<Int>?): List<EpisodeInfo> =
+    if (seasons == null) episodes(ref) else episodes(ref, seasons)

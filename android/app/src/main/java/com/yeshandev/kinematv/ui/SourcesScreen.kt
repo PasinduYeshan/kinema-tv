@@ -161,9 +161,10 @@ fun SourcesScreen(
     LaunchedEffect(target, attempt) {
         loadError = null
         try {
-            // The title's page has usually loaded its detail already; it says the original language.
+            // The title's details say the original language: usually loaded already, and for a
+            // show only this episode's season is needed.
             val (result, detail) = coroutineScope {
-                val detail = async { quietly { app.catalog.detail(target.title) } }
+                val detail = async { quietly { app.catalog.around(target.title, target.season, target.episode) } }
                 app.playback.sources(target) to detail.await()
             }
             omitted = result.omitted
