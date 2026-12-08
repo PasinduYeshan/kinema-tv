@@ -1,11 +1,14 @@
 package com.yeshandev.kinematv.data
 
 import com.yeshandev.kinematv.model.CastMember
+import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
+import com.yeshandev.kinematv.model.Page
 import com.yeshandev.kinematv.model.Release
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import com.yeshandev.kinematv.providers.Cinemeta
@@ -88,6 +91,59 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     }
 
     private fun listingKey(kind: Kind, listing: Listing) = listingSource(listing)?.let { "$it|$kind|${listing.name}" }
+
+    /** The provider that lists [category]'s [kind] in [sort]: the primary when it can. */
+    private fun browser(category: Category, kind: Kind, sort: Sort? = null): MetadataSource? =
+        ordered().ifEmpty { listOf(cinemeta) }.firstOrNull { s -> s.sorts(category, kind).let { if (sort == null) it.isNotEmpty() else sort in it } }
+
+    /** The orders [category]'s [kind] can be listed in, the default first; empty when no provider has it. */
+    fun sorts(category: Category, kind: Kind): List<Sort> = browser(category, kind)?.sorts(category, kind).orEmpty()
+
+    /** Shows, then movies: the kinds [category] has. Empty hides it. */
+    fun kinds(category: Category): List<Kind> = listOf(Kind.Series, Kind.Movie).filter { browser(category, it) != null }
+
+    /** The category tiles to show: those some active provider can list. */
+    fun categories(): List<Category> = Category.tiles.filter { kinds(it).isNotEmpty() }
+
+    private fun browseKey(category: Category, kind: Kind, sort: Sort, page: Int) =
+        browser(category, kind, sort)?.let { "${it.name}|${category.key}|$kind|${sort.name}|$page" }
+
+    fun cachedPage(category: Category, kind: Kind, sort: Sort, page: Int): Page? =
+        browseKey(category, kind, sort, page)?.let { key -> pages[key]?.takeIf { now() - it.first < ROW_TTL_MS }?.second }
+
+    /** One page of a category page; an empty last page when no provider lists it. */
+    suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page {
+        cachedPage(category, kind, sort, page)?.let { return it }
+        val source = browser(category, kind, sort) ?: return Page(emptyList(), more = false)
+        val result = source.browse(category, kind, sort, page).let { it.copy(items = out(it.items)) }
+        pages["${source.name}|${category.key}|$kind|${sort.name}|$page"] = now() to result
+        return result
+    }
+
+    private val pages = ConcurrentHashMap<String, Pair<Long, Page>>()
+
+    private val peopleFound = object : LinkedHashMap<String, List<Category.Person>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Category.Person>>) = size > 20
+    }
+
+    /** People whose names match [query], for search suggestions; empty without TMDB. */
+    suspend fun people(query: String): List<Category.Person> {
+        if (!tmdb.active) return emptyList()
+        val key = query.trim().lowercase()
+        synchronized(peopleFound) { peopleFound[key] }?.let { return it }
+        return tmdb.people(query).also { synchronized(peopleFound) { peopleFound[key] = it } }
+    }
+
+    /**
+     * Our genres of a title, from the page already loaded or else one light request
+     * to the first provider that knows it. Empty when none of its genres are ours.
+     */
+    suspend fun genresOf(ref: TitleRef): List<Genre> {
+        val names = knownDetail(ref)?.genres ?: ordered().ifEmpty { listOf(cinemeta) }.firstNotNullOfOrNull { s ->
+            quietly { s.detail(ref, episodes = false) }?.genres?.takeIf { it.isNotEmpty() }
+        }
+        return names.orEmpty().mapNotNull(Genre::fromName).distinct()
+    }
 
     private fun now() = android.os.SystemClock.elapsedRealtime()
 

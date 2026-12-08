@@ -9,9 +9,12 @@ import com.yeshandev.kinematv.data.long
 import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.data.strings
 import com.yeshandev.kinematv.data.text
+import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Page
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.SourceRules
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
@@ -40,6 +43,22 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
     override suspend fun genre(kind: Kind, genre: Genre): List<TitleRef> {
         val body = Http.getJson(get("catalog", type(kind), "top", "genre=${strictEncode(genre.cinemeta)}.json"), name, CAP, Http.catalog)
         return parseMetas(body, kind)
+    }
+
+    /** Genres only, by popularity: IMDb has no movie genre called Reality-TV. */
+    override fun sorts(category: Category, kind: Kind): List<Sort> = when {
+        category !is Category.OfGenre -> emptyList()
+        category.genre == Genre.Reality && kind == Kind.Movie -> emptyList()
+        else -> listOf(Sort.Popular)
+    }
+
+    override suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page {
+        val genre = (category as? Category.OfGenre)?.genre ?: return Page(emptyList(), more = false)
+        val skip = (page - 1) * PAGE
+        val extra = "genre=${strictEncode(genre.cinemeta)}" + if (skip > 0) "&skip=$skip" else ""
+        val items = parseMetas(Http.getJson(get("catalog", type(kind), "top", "$extra.json"), name, CAP, Http.catalog), kind)
+        // A page a little short of 50 still has more after it; an empty one is the end.
+        return Page(items, more = items.size >= PAGE / 2 && page < MAX_PAGES)
     }
 
     override suspend fun search(kind: Kind, query: String): List<TitleRef> {
@@ -107,6 +126,10 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
 
     companion object {
         const val CAP = 2L * 1024 * 1024
+
+        /** Titles in one page of a catalog. */
+        private const val PAGE = 50
+        private const val MAX_PAGES = 20
 
         fun strictEncode(text: String): String = buildString {
             for (b in text.trim().take(200).toByteArray(Charsets.UTF_8)) {

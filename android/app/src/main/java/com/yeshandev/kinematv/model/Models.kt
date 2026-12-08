@@ -30,8 +30,70 @@ enum class Genre(val label: String, val cinemeta: String, val tmdbMovie: Int?, v
             Kind.Movie -> listOf(Action, Comedy, Thriller, Drama, SciFi, Horror, Animation, Romance, Family, Documentary)
             Kind.Series -> listOf(Drama, Comedy, Crime, SciFi, Action, Mystery, Animation, Reality, Documentary)
         }
+
+        /** The genre a provider's genre name stands for ("Science Fiction", "Sci-Fi & Fantasy", "Reality-TV"), if it is one of ours. */
+        fun fromName(name: String): Genre? {
+            val n = name.trim().lowercase()
+            return entries.firstOrNull { it.label.lowercase() == n || it.cinemeta.lowercase() == n } ?: when (n) {
+                "action & adventure" -> Action
+                "science fiction", "sci-fi & fantasy" -> SciFi
+                else -> null
+            }
+        }
     }
 }
+
+/** Titles from one part of the world, on TMDB only. */
+enum class Region(val label: String, val language: String?, val country: String?, val genre: Genre?) {
+    Anime("Anime", "ja", null, Genre.Animation),
+    Korean("Korean", "ko", null, null),
+    Indian("Indian", null, "IN", null),
+}
+
+/** What a category page lists: a genre, a region's titles, or one person's. */
+sealed class Category {
+    abstract val label: String
+
+    /** Stands for this category in a route; [Person] also needs its name, kept by the caller. */
+    abstract val key: String
+
+    data class OfGenre(val genre: Genre) : Category() {
+        override val label get() = genre.label
+        override val key get() = "g:${genre.name}"
+    }
+
+    data class OfRegion(val region: Region) : Category() {
+        override val label get() = region.label
+        override val key get() = "r:${region.name}"
+    }
+
+    data class Person(val id: Long, val name: String) : Category() {
+        override val label get() = name
+        override val key get() = "p:$id"
+    }
+
+    companion object {
+        /** Every genre and region, in the order the tiles show them. */
+        val tiles: List<Category> =
+            listOf(
+                Genre.Action, Genre.Comedy, Genre.Drama, Genre.Crime, Genre.Thriller, Genre.SciFi, Genre.Horror, Genre.Mystery,
+                Genre.Animation, Genre.Romance, Genre.Family, Genre.Documentary, Genre.Reality,
+            ).map(::OfGenre) + Region.entries.map(::OfRegion)
+
+        /** A genre or region from its [key]; a person's key needs its name, so it isn't parsed here. */
+        fun parse(key: String): Category? = when {
+            key.startsWith("g:") -> Genre.entries.firstOrNull { it.name == key.removePrefix("g:") }?.let(::OfGenre)
+            key.startsWith("r:") -> Region.entries.firstOrNull { it.name == key.removePrefix("r:") }?.let(::OfRegion)
+            else -> null
+        }
+    }
+}
+
+/** How a category page is ordered. Popular always works; the others need TMDB. */
+enum class Sort(val label: String) { Popular("Popular"), TopRated("Top rated"), Newest("Newest") }
+
+/** One page of a category: its titles, and whether there is another page. */
+data class Page(val items: List<TitleRef>, val more: Boolean)
 
 /** A ready-made list some providers offer besides Popular. Never stood in for by another list. */
 enum class Listing(val label: String) { Trending("Trending"), TopRated("Top rated") }
