@@ -28,6 +28,9 @@ object Handoff {
     /** The sources page to start on its own: the next-episode countdown went to it. Read once. */
     @Volatile var autoPlay: String? = null
 
+    /** The sources page whose playback starts at the beginning, not where it stopped: Play from beginning went to it. Read once. */
+    @Volatile var fromStart: String? = null
+
     /** The sources page to show as a list even with Play without the list on: the Sources button went to it. Read once. */
     @Volatile var listOnly: String? = null
 
@@ -45,15 +48,17 @@ object Handoff {
 class Switched(val key: String, val stream: String, val failed: Boolean)
 
 /** What the player needs. `url` is the debrid link: memory only. */
-class PlayRequest(val target: PlayTarget, val url: String, val stream: StreamCandidate, val fileName: String)
+class PlayRequest(val target: PlayTarget, val url: String, val stream: StreamCandidate, val fileName: String, val fromStart: Boolean = false)
 
 object Routes {
     const val HOME = "home"
     const val SEARCH = "search"
     const val DETAIL = "detail/{key}"
+    const val RESUME = "resume/{key}"
     const val SOURCES = "sources/{key}"
     const val PLAYER = "player/{key}"
     fun detail(key: String) = "detail/${android.net.Uri.encode(key)}"
+    fun resume(key: String) = "resume/${android.net.Uri.encode(key)}"
     fun sources(key: String) = "sources/$key"
     fun player(key: String) = "player/$key"
 }

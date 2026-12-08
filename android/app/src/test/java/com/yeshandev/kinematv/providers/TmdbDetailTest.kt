@@ -58,6 +58,32 @@ class TmdbDetailTest {
     }
 
     @Test
+    fun oneSeasonIsOneRequestAndTheWholeShowLaterReusesIt() = runBlocking {
+        val tmdb = Tmdb({ "token" }, server.url("/"))
+        val ref = TitleRef("tmdb:tv:7", Kind.Series, "Show")
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = MockResponse.Builder().code(200).body(
+                when (request.url.encodedPath) {
+                    "/tv/7" -> show
+                    "/tv/7/season/1" -> """{"episodes":[{"episode_number":1,"name":"One"},{"episode_number":2,"name":"Two"}]}"""
+                    "/tv/7/season/2" -> """{"episodes":[{"episode_number":1,"name":"Three"}]}"""
+                    else -> "{}"
+                },
+            ).build()
+        }
+        tmdb.detail(ref, episodes = false)
+        val second = tmdb.episodes(ref, setOf(2))
+        assertEquals(listOf(2 to 1), second.map { it.season to it.episode })
+        assertEquals(listOf("/tv/7", "/tv/7/season/2"), listOf(server.takeRequest(), server.takeRequest()).map { it.url.encodedPath })
+
+        // The whole show asks only for the season it doesn't have yet.
+        val all = tmdb.episodes(ref)
+        assertEquals(setOf(1 to 1, 1 to 2, 2 to 1), all.map { it.season to it.episode }.toSet())
+        assertEquals(3, server.requestCount)
+        assertEquals("/tv/7/season/1", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
     fun detailCarriesTheReleaseDayAndOriginalLanguage() = runBlocking {
         val tmdb = Tmdb({ "token" }, server.url("/"))
         reply("""{"id":8,"title":"Le Bossu","imdb_id":"tt7654321","release_date":"2027-02-03","original_language":"FR"}""")

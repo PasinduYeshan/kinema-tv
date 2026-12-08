@@ -30,4 +30,13 @@ interface MetadataSource {
 
     /** A series' episodes, for a detail that was loaded without them. */
     suspend fun episodes(ref: TitleRef): List<EpisodeInfo> = detail(ref)?.episodes.orEmpty()
+
+    /** True when episodes cost a request per season, so loading fewer seasons is worth it. */
+    val seasonsSeparately: Boolean get() = false
+
+    /**
+     * Only the episodes of [seasons]. A provider that loads a season per request
+     * (TMDB) asks for just those; others filter their whole list.
+     */
+    suspend fun episodes(ref: TitleRef, seasons: Set<Int>): List<EpisodeInfo> = episodes(ref).filter { it.season in seasons }
 }

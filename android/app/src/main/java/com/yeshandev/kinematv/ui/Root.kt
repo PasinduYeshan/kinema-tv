@@ -41,6 +41,8 @@ import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import com.yeshandev.kinematv.data.resumePoint
+import com.yeshandev.kinematv.model.TitleDetail
 import androidx.compose.ui.platform.LocalContext
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -69,6 +71,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
     // Each tab keeps its own scroll position and state while you move between tabs.
     val tabState = rememberSaveableStateHolder()
     val openTitle: (TitleRef) -> Unit = { nav.navigate(Routes.detail(Handoff.title(it))) }
+    val openResume: (TitleRef) -> Unit = { nav.navigate(Routes.resume(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
     val openList: (PlayTarget) -> Unit = { target ->
         val key = Handoff.target(target)
@@ -78,11 +81,15 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
 
     // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
     val context = LocalContext.current
-    val prefetch: (TitleRef) -> Unit = remember(app) {
+    val warm: (TitleDetail) -> Unit = remember(context) {
+        { d -> d.background?.let { SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build()) } }
+    }
+    val prefetch: (TitleRef) -> Unit = remember(app) { { ref -> app.catalog.prefetch(ref, warm) } }
+    // A Continue watching card opens the Resume screen, which needs only the season you are in.
+    val prefetchResume: (TitleRef) -> Unit = remember(app) {
         { ref ->
-            app.catalog.prefetch(ref) { d ->
-                d.background?.let { SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(it).build()) }
-            }
+            val at = app.library.state.value.resumePoint(ref.id)
+            app.catalog.prefetchAround(ref, at?.season, at?.episode, warm)
         }
     }
 
@@ -150,7 +157,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     val list = rememberLazyListState()
                     SideEffect { tabList = list }
                     when (tabs[tab]) {
-                        TopTab.Home -> HomeScreen(app, openTitle, list)
+                        TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, list)
                         TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, list)
                         TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, list)
                         TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)
@@ -165,6 +172,24 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
             else DetailScreen(app, ref, onPlay = openSources, onSources = openList, onOpenTitle = openTitle)
         }
+        composable(Routes.RESUME) { entry ->
+            val ref = entry.arguments?.getString("key")?.let(Handoff::title)
+            if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
+            else ResumeScreen(
+                app,
+                ref,
+                onPlay = { target, fromStart ->
+                    val key = Handoff.target(target)
+                    if (fromStart) Handoff.fromStart = key
+                    nav.navigate(Routes.sources(key))
+                },
+                onTitle = { instead ->
+                    nav.navigate(Routes.detail(Handoff.title(ref))) {
+                        if (instead) popUpTo(Routes.RESUME) { inclusive = true }
+                    }
+                },
+            )
+        }
         composable(Routes.SOURCES) { entry ->
             val key = entry.arguments?.getString("key")
             val target = key?.let(Handoff::target)
@@ -172,6 +197,8 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             if (auto) Handoff.autoPlay = null
             val listOnly = remember(key) { key != null && Handoff.listOnly == key }
             if (listOnly) Handoff.listOnly = null
+            val fromStart = remember(key) { key != null && Handoff.fromStart == key }
+            if (fromStart) Handoff.fromStart = null
             val switched = remember(key) { Handoff.switched?.takeIf { it.key == key } }
             if (switched != null) Handoff.switched = null
             if (target == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
@@ -181,7 +208,8 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                 autoPlay = auto,
                 listOnly = listOnly || switched != null,
                 switched = switched,
-                onPlay = { request ->
+                onPlay = { picked ->
+                    val request = if (fromStart) PlayRequest(picked.target, picked.url, picked.stream, picked.fileName, fromStart = true) else picked
                     nav.navigate(Routes.player(Handoff.play(request))) {
                         popUpTo(Routes.SOURCES) { inclusive = true }
                     }
@@ -224,15 +252,16 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
         }
     }
 
-    // A resume link from a home screen: the title's page, then its sources, which start
+    // A resume link from a home screen: the Resume screen, then its sources, which start
     // the release played last on their own (or stay up to pick one) and resume where it was.
+    // Back from the player lands on the Resume screen, which needs only that season.
     val pending by link.collectAsState()
     LaunchedEffect(pending) {
         val open = pending ?: return@LaunchedEffect
         link.value = null
         val title = app.library.state.value.knownTitle(open.id) ?: return@LaunchedEffect
         nav.popBackStack(Routes.HOME, inclusive = false)
-        nav.navigate(Routes.detail(Handoff.title(title)))
+        nav.navigate(Routes.resume(Handoff.title(title)))
         val target = Handoff.target(PlayTarget(title, open.season, open.episode))
         Handoff.autoPlay = target
         nav.navigate(Routes.sources(target))

@@ -35,6 +35,10 @@ private class Fake(
         calls += "episodes"
         return detail?.episodes.orEmpty()
     }
+    override suspend fun episodes(ref: TitleRef, seasons: Set<Int>): List<EpisodeInfo> {
+        calls += "episodes($seasons)"
+        return detail?.episodes.orEmpty().filter { it.season in seasons }
+    }
 }
 
 class MergeDetailTest {
@@ -73,6 +77,14 @@ class MergeDetailTest {
         assertTrue(first!!.episodes.isEmpty())
         assertEquals(listOf(ep(1, 1), ep(1, 2)), d.episodes)
         assertEquals(listOf("detail(episodes=false)", "episodes"), tmdb.calls)
+    }
+
+    @Test
+    fun askingForOneSeasonLoadsOnlyThatSeason() = runBlocking {
+        val tmdb = Fake("TMDB", TitleDetail(ref, episodes = listOf(ep(1, 1), ep(2, 1), ep(2, 2), ep(3, 1)), sources = listOf("TMDB")), splitEpisodes = true)
+        val d = mergeDetail(listOf(tmdb), ref, "TMDB", seasons = setOf(2))
+        assertEquals(listOf(ep(2, 1), ep(2, 2)), d.episodes)
+        assertEquals(listOf("detail(episodes=false)", "episodes([2])"), tmdb.calls)
     }
 
     @Test

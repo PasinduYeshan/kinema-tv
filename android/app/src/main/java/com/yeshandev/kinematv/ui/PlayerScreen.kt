@@ -250,7 +250,7 @@ fun PlayerScreen(
                         .build(),
                 )
                 val saved = app.library.progress(target.title.id, target.season, target.episode)
-                if (saved != null && !saved.watched && saved.positionMs > 5_000) seekTo(saved.positionMs)
+                if (!request.fromStart && saved != null && !saved.watched && saved.positionMs > 5_000) seekTo(saved.positionMs)
                 playWhenReady = true
                 prepare()
             }
@@ -409,9 +409,10 @@ fun PlayerScreen(
         }
     }
 
-    // Title details for the info panel and the next regular episode; usually already cached.
+    // Title details for the info panel and the next regular episode: the whole title when it
+    // is loaded, else only this episode's season (and the next one at a season's end).
     LaunchedEffect(target) {
-        val d = runCatching { app.catalog.detail(target.title) }.getOrNull() ?: return@LaunchedEffect
+        val d = runCatching { app.catalog.around(target.title, target.season, target.episode) }.getOrNull() ?: return@LaunchedEffect
         detail = d
         if (target.season == null || target.episode == null) return@LaunchedEffect
         next = d.episodeAfter(target.season, target.episode)?.let { PlayTarget(target.title, it.season, it.episode) }
@@ -1114,7 +1115,7 @@ private suspend fun FocusRequester.requestWhenComposed() {
     }
 }
 
-private fun episodeLine(target: PlayTarget, detail: TitleDetail?): String? {
+internal fun episodeLine(target: PlayTarget, detail: TitleDetail?): String? {
     val s = target.season ?: return null
     val e = target.episode ?: return null
     val name = detail?.episodes?.firstOrNull { it.season == s && it.episode == e }?.title
@@ -1438,7 +1439,7 @@ private fun InfoPanel(
 }
 
 @Composable
-private fun PanelAction(
+internal fun PanelAction(
     icon: Int,
     label: String,
     onClick: () -> Unit,
