@@ -97,4 +97,15 @@ class SourceRulesTest {
         // Only the codec as a word of its own.
         assertTrue(SourceRules.builtInAudio("Movie.2015.1080p.WEB.MIDTSEASON"))
     }
+
+    @Test
+    fun aQualityLimitKeepsThatQualityAndBelow() {
+        assertTrue(SourceRules.withinQuality("1080p", "1080p"))
+        assertTrue(SourceRules.withinQuality("720p", "1080p"))
+        assertFalse(SourceRules.withinQuality("2160p", "1080p"))
+        assertTrue(SourceRules.withinQuality("2160p", "2160p"))
+        // No limit, or a release that doesn't say its resolution.
+        assertTrue(SourceRules.withinQuality("2160p", null))
+        assertTrue(SourceRules.withinQuality(null, "1080p"))
+    }
 }

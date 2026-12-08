@@ -1,6 +1,9 @@
 package com.yeshandev.kinematv.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.tv.material3.ListItem
 import com.yeshandev.kinematv.data.SubtitleStyle
 import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SkipMode
@@ -13,6 +16,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -95,62 +99,95 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
     var group by rememberSaveable { mutableStateOf(Group.Debrid) }
     val focus = LocalFocusManager.current
     val railFocus = remember { Group.entries.associateWith { FocusRequester() } }
-    Row(
-        Modifier
-            .fillMaxSize()
-            .padding(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 24.dp)
-            // Coming down from the tabs lands on the current category, not the nearest control.
-            .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Down) railFocus.getValue(group).requestFocus() } }
-            .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-    ) {
-        // Compact rows; the rail scrolls when the screen is short or the text is large,
-        // and focus brings the chosen row into view.
-        Column(
-            Modifier.width(230.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+    // A setting's choices open in a panel over the right; OK picks and Back closes, and
+    // focus goes back to the setting's row.
+    var picker by remember { mutableStateOf<Picker?>(null) }
+    var lastPicker by remember { mutableStateOf<Picker?>(null) }
+    val pickerRows = remember { Picker.entries.associateWith { FocusRequester() } }
+    val open = { p: Picker -> lastPicker = p; picker = p }
+    BackHandler(enabled = picker != null) { picker = null }
+    LaunchedEffect(picker) {
+        if (picker == null) lastPicker?.let { p ->
+            kotlinx.coroutines.delay(50)
+            runCatching { pickerRows.getValue(p).requestFocus() }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 24.dp)
+                // Coming down from the tabs lands on the current category, not the nearest control.
+                .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Down) railFocus.getValue(group).requestFocus() } }
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
         ) {
-            Group.entries.forEach { g ->
-                DenseListItem(
-                    selected = g == group,
-                    // Moving through the rail shows each category; OK steps into it.
-                    onClick = { focus.moveFocus(FocusDirection.Right) },
-                    modifier = Modifier.focusRequester(railFocus.getValue(g)).onFocusChanged { if (it.isFocused) group = g },
-                    leadingContent = { Icon(painterResource(g.icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
-                    headlineContent = { Text(g.label) },
-                    shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
-                    colors = ListItemDefaults.colors(
-                        containerColor = Color.Transparent,
-                        contentColor = Palette.text,
-                        selectedContainerColor = Palette.surfaceHigh,
-                        selectedContentColor = Palette.text,
-                        focusedContainerColor = Palette.text,
-                        focusedContentColor = Palette.background,
-                        focusedSelectedContainerColor = Palette.text,
-                        focusedSelectedContentColor = Palette.background,
-                    ),
-                    scale = ListItemDefaults.scale(focusedScale = 1f),
-                )
+            // Compact rows; the rail scrolls when the screen is short or the text is large,
+            // and focus brings the chosen row into view.
+            Column(
+                Modifier.width(230.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Group.entries.forEach { g ->
+                    DenseListItem(
+                        selected = g == group,
+                        // Moving through the rail shows each category; OK steps into it.
+                        onClick = { focus.moveFocus(FocusDirection.Right) },
+                        modifier = Modifier.focusRequester(railFocus.getValue(g)).onFocusChanged { if (it.isFocused) group = g },
+                        leadingContent = { Icon(painterResource(g.icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
+                        headlineContent = { Text(g.label) },
+                        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+                        colors = ListItemDefaults.colors(
+                            containerColor = Color.Transparent,
+                            contentColor = Palette.text,
+                            selectedContainerColor = Palette.surfaceHigh,
+                            selectedContentColor = Palette.text,
+                            focusedContainerColor = Palette.text,
+                            focusedContentColor = Palette.background,
+                            focusedSelectedContainerColor = Palette.text,
+                            focusedSelectedContentColor = Palette.background,
+                        ),
+                        scale = ListItemDefaults.scale(focusedScale = 1f),
+                    )
+                }
+            }
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight().background(Palette.panel, RoundedCornerShape(16.dp)),
+            ) {
+                when (group) {
+                    Group.Phone -> item { PhoneSetupGroup(app) }
+                    Group.Debrid -> item { DebridGroup(app) }
+                    Group.Sources -> item { SourcesGroup(app) }
+                    Group.Catalog -> item { CatalogGroup(app) }
+                    Group.Playback -> item { PlaybackGroup(app, pickerRows, open) }
+                    Group.Subtitles -> item { SubtitlesGroup(app) }
+                    Group.About -> item { AboutGroup() }
+                }
             }
         }
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            modifier = Modifier.weight(1f).fillMaxHeight().background(Palette.panel, RoundedCornerShape(16.dp)),
-        ) {
-            when (group) {
-                Group.Phone -> item { PhoneSetupGroup(app) }
-                Group.Debrid -> item { DebridGroup(app) }
-                Group.Sources -> item { SourcesGroup(app) }
-                Group.Catalog -> item { CatalogGroup(app) }
-                Group.Playback -> item { PlaybackGroup(app) }
-                Group.Subtitles -> item { SubtitlesGroup(app) }
-                Group.About -> item { AboutGroup() }
+        val prefs by app.settings.state.collectAsState()
+        when (picker) {
+            Picker.Play -> ChoicePanel("When you press Play", null, PlayMode.entries, prefs.playMode, { it.label }, { it.help }) { mode ->
+                app.settings.update { it.copy(playMode = mode) }
+                picker = null
             }
+            Picker.Skip -> ChoicePanel("Skip intros and recaps", INTRODB_NOTE, SkipMode.entries, prefs.skipMode, { it.label }, { it.help }) { mode ->
+                app.settings.update { it.copy(skipMode = mode) }
+                picker = null
+            }
+            null -> Unit
         }
     }
 }
+
+/** Settings whose choices open in a panel. */
+private enum class Picker { Play, Skip }
+
+private const val INTRODB_NOTE =
+    "Times come from IntroDB, a shared list kept by viewers, and also say when the credits start. It gets the IMDb ID, season and episode you play."
 
 @Composable
 internal fun Header(title: String, body: String?) {
@@ -226,57 +263,139 @@ private fun CatalogGroup(app: KinemaApp) {
 }
 
 @Composable
-private fun PlaybackGroup(app: KinemaApp) {
+private fun PlaybackGroup(app: KinemaApp, rows: Map<Picker, FocusRequester>, onOpen: (Picker) -> Unit) {
     val prefs by app.settings.state.collectAsState()
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Header("Playback", null)
-        Column(
-            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("When you press Play", style = MaterialTheme.typography.titleSmall, color = Palette.text)
-                Text(
-                    "Play the best source starts the release like the last one you played, else the best one. " +
-                        "Play from your account plays only a source already in your debrid account; with none, the list opens. " +
-                        "Releases with DTS or TrueHD audio are passed over unless External player is on. Sources on the title's page always shows the list.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.muted,
-                )
-            }
-            Choice(PlayMode.entries, prefs.playMode, { it.label }) { mode -> app.settings.update { it.copy(playMode = mode) } }
+        ValueRow("When you press Play", prefs.playMode.label, prefs.playMode.help, Modifier.focusRequester(rows.getValue(Picker.Play))) {
+            onOpen(Picker.Play)
         }
-        SwitchRow(
-            "Play the next episode",
-            "When the credits start, count down from 10, then play the next one in a release like this one. Choose Watch credits to stay.",
-            prefs.autoplayNext,
-        ) { on -> app.settings.update { it.copy(autoplayNext = on) } }
-        Column(
-            Modifier.fillMaxWidth().background(Palette.raised, RoundedCornerShape(12.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Skip intros and recaps", style = MaterialTheme.typography.titleSmall, color = Palette.text)
-                Text(
-                    "Times come from IntroDB, a shared list kept by viewers, and also tell Kinema when the credits start. " +
-                        "Kinema sends it the IMDb ID, season and episode you play. Off stops this.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.muted,
-                )
-            }
-            Choice(SkipMode.entries, prefs.skipMode, { it.label }) { mode -> app.settings.update { it.copy(skipMode = mode) } }
+        SwitchRow("Play the next episode", "Counts down from 10 when the credits start.", prefs.autoplayNext) { on ->
+            app.settings.update { it.copy(autoplayNext = on) }
         }
+        ValueRow(
+            "Skip intros and recaps",
+            prefs.skipMode.label,
+            if (prefs.skipMode == SkipMode.Off) prefs.skipMode.help else "Times come from IntroDB, which gets the episode you play.",
+            Modifier.focusRequester(rows.getValue(Picker.Skip)),
+        ) { onOpen(Picker.Skip) }
         SwitchRow(
             "External player",
-            "Open sources in another app, such as VLC, for formats this TV can't play. That app receives the debrid link, and progress isn't tracked.",
+            "For formats this TV can't play, such as DTS audio. That app gets the debrid link, and progress isn't tracked.",
             prefs.externalPlayer,
         ) { on -> app.settings.update { it.copy(externalPlayer = on) } }
     }
 }
 
 /**
+ * A setting with a few choices: its name, and its value on the right. OK opens
+ * the choices. Like [SwitchRow], the row turns white on focus and only then
+ * shows its line of help.
+ */
+@Composable
+private fun ValueRow(title: String, value: String, help: String, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.raised,
+            contentColor = Palette.text,
+            focusedContainerColor = Palette.text,
+            focusedContentColor = Palette.background,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Row(
+            // As tall as a switch row, so the rows line up.
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp).heightIn(min = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = if (focused) Palette.background else Palette.text)
+                if (focused) Text(help, style = MaterialTheme.typography.bodySmall, color = Palette.outline)
+            }
+            Text(
+                value,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = if (focused) Palette.background else Palette.muted,
+            )
+            Icon(
+                painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = if (focused) Palette.background else Palette.muted,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The choices of one setting, in a panel over the right of the screen. Each has
+ * one line saying what it does, and the chosen one is ticked and takes focus.
+ * OK picks it; Back closes the panel (the caller's BackHandler).
+ */
+@Composable
+private fun <T> ChoicePanel(
+    title: String,
+    note: String?,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    help: (T) -> String,
+    onPick: (T) -> Unit,
+) {
+    val chosen = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(50)
+        runCatching { chosen.requestFocus() }
+    }
+    Box(Modifier.fillMaxSize().background(Color(0x9908090C)), contentAlignment = Alignment.CenterEnd) {
+        Column(
+            Modifier
+                .width(460.dp)
+                .fillMaxHeight()
+                .background(Palette.surface)
+                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+            Spacer(Modifier.height(14.dp))
+            options.forEach { o ->
+                val on = o == selected
+                ListItem(
+                    selected = false,
+                    onClick = { onPick(o) },
+                    modifier = Modifier.fillMaxWidth().then(if (on) Modifier.focusRequester(chosen) else Modifier),
+                    leadingContent = {
+                        Box(Modifier.size(20.dp)) {
+                            if (on) Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                    },
+                    headlineContent = { Text(label(o), fontWeight = if (on) FontWeight.SemiBold else null) },
+                    supportingContent = { Text(help(o)) },
+                    shape = ListItemDefaults.shape(RoundedCornerShape(10.dp)),
+                    colors = ListItemDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = if (on) Palette.accent else Palette.text,
+                        focusedContainerColor = Palette.text,
+                        focusedContentColor = Palette.background,
+                    ),
+                    scale = ListItemDefaults.scale(focusedScale = 1f),
+                )
+            }
+        }
+    }
+}
+
+/**
  * An on/off setting. The whole row takes focus and turns white, like a focused
- * chip, and OK flips it. The word beside the switch says the state, so it reads
+ * chip, and only then shows its line of help; OK flips it. The word beside the switch says the state, so it reads
  * the same with or without focus.
  */
 @Composable
@@ -301,7 +420,7 @@ internal fun SwitchRow(title: String, body: String, checked: Boolean, onChange: 
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = if (focused) Palette.background else Palette.text)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = if (focused) Palette.outline else Palette.muted)
+                if (focused) Text(body, style = MaterialTheme.typography.bodySmall, color = Palette.outline)
             }
             Text(
                 if (checked) "On" else "Off",
