@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Features · Kinema for Android TV</title>
-<meta name="description" content="Everything Kinema for Android TV does today: ranked sources that remember your release, a file choice that never guesses, subtitles in your language, keys from your phone, and a player made for the remote.">
+<meta name="description" content="Everything Kinema for Android TV does: search as you type, a page for every category and title, ranked sources that remember your release, subtitles in your language, a Resume screen, and a player made for the remote.">
 <link rel="canonical" href="https://kinematv.yeshandev.com/features/">
 <meta name="theme-color" content="#0b0b0d">
 <meta property="og:type" content="website">
@@ -42,25 +42,92 @@
   <section class="page-head">
     <div class="wrap">
       <h1>Everything Kinema does, from couch to credits.</h1>
-      <p class="lede">All of this is in the latest release. What comes next is on the <a href="/roadmap/">roadmap</a>.</p>
-      <nav class="toc" aria-label="Sections">
-        <a href="#choose">Choose</a>
-        <a href="#watch">Watch</a>
-        <a href="#pick-up">Pick up</a>
-        <a href="#set-up">Set up</a>
-        <a href="#new-in-1-1">New in 1.1</a>
-        <a href="#new-in-1-0">New in 1.0</a>
-        <a href="#under-the-hood">Under the hood</a>
-      </nav>
+      <p class="lede">All of this is in the latest release. How to use it is in the <a href="/guide/">guide</a>; what comes next is on the <a href="/roadmap/">roadmap</a>.</p>
+      <ul class="tiles" aria-label="Sections">
+        <li><a class="t1" href="#find"><b>Find</b><span>Search, categories, people</span></a></li>
+        <li><a class="t2" href="#choose"><b>Choose</b><span>Title pages and sources</span></a></li>
+        <li><a class="t3" href="#watch"><b>Watch</b><span>The player and subtitles</span></a></li>
+        <li><a class="t4" href="#pick-up"><b>Pick up</b><span>Resume, Watchlist, history</span></a></li>
+        <li><a class="t5" href="#set-up"><b>Set up</b><span>Keys from your phone</span></a></li>
+        <li><a class="t6" href="#whats-new"><span class="new">1.2</span><b>What's new</b><span>Each release at a glance</span></a></li>
+        <li><a class="t8" href="#under-the-hood"><b>Under the hood</b><span>Open source, Kotlin and Rust</span></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="group" id="find" aria-labelledby="find-title">
+    <div class="wrap">
+      <h2 id="find-title">Find</h2>
+      <p>Type a few letters, pick a category, or follow an actor. Results change as you go.</p>
+
+      <div class="items">
+        <div class="item wide" id="search">
+          <div class="tv"><div class="screen"><img src="/img/search.webp" width="1600" height="900" loading="lazy" alt="Search for crime: Kinema's keyboard on the left with Crime shows and Crime movies suggested as categories under it, then matching titles, and a grid of results with All, Shows and Movies filters on the right"></div></div>
+          <div>
+            <h3>Search as you type <span class="new">1.2</span></h3>
+            <p style="margin-top:10px">Kinema's own keyboard sits on the left, so the results beside it stay in view and change with every letter. Under it, suggestions: categories (<i>Crime shows</i>), people and the best matching titles. Before you type, the categories to browse. The TV's keyboard is one key away for other languages, and the microphone listens inside Kinema: it pulses while it hears you and the words fill the box. Searches that led somewhere wait under the keys.</p>
+          </div>
+        </div>
+        <div class="item wide" id="categories">
+          <div class="tv"><div class="screen"><img src="/img/category.webp" width="1600" height="900" loading="lazy" alt="The Crime category page with Shows and Top rated selected: Breaking Bad, Better Call Saul, The Sopranos, MobLand, Good Boy and The Wire in the first row"></div></div>
+          <div>
+            <h3>A page for every category <span class="new">1.2</span></h3>
+            <p style="margin-top:10px">Thirteen genres, plus Anime, Korean and Indian with TMDB. Each opens a page of shows or movies that keeps loading as you go down; with TMDB, ordered by <i>Popular</i>, <i>Top rated</i> or <i>Newest</i>. Coming back from a title puts you on the poster you left.</p>
+          </div>
+        </div>
+        <div class="item" id="people">
+          <div class="tv"><div class="screen"><img src="/img/person.webp" width="1600" height="900" loading="lazy" alt="Keanu Reeves's page with Movies selected: The Matrix, Ballerina, John Wick: Chapter 4, Sonic the Hedgehog 3, Toy Story 4 and John Wick: Chapter 2"></div></div>
+          <h3>People <span class="new">1.2</span></h3>
+          <p>Type a name and pick the person from the suggestions. Their page lists the shows and movies they're best known for first. Needs TMDB.</p>
+        </div>
+        <div class="item" id="home-rows">
+          <div class="tv"><div class="screen"><img src="/img/home-categories.webp" width="1600" height="900" loading="lazy" alt="Home with a Browse by category row of tinted tiles (Action, Comedy, Drama, Crime, Thriller, Sci-fi) above Trending shows"></div></div>
+          <h3>Home that knows what you watch</h3>
+          <p>Continue watching and your Watchlist first, then a row of categories, titles like the last one you watched, and rows for the genres you watch most. With TMDB, Home, Shows and Movies also get <i>Trending</i> and <i>Top rated</i>.</p>
+        </div>
+        <div class="item" id="catalog">
+          <h3>Cinemeta or TMDB</h3>
+          <p>Popular and genre rows for movies and series, seasons and episodes, ratings and descriptions. Cinemeta needs no key; TMDB is optional, with your own free token, and adds people, Anime, Korean and Indian, and more ways to order a category.</p>
+        </div>
+        <div class="item" id="coming">
+          <h3>Titles not out yet</h3>
+          <p>Films and series that haven't come out stay out of the browse rows, since nothing can play yet. Search still finds them, with the release day on the poster, and their page says when they come out.</p>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="group" id="choose" aria-labelledby="choose-title">
     <div class="wrap">
       <h2 id="choose-title">Choose</h2>
-      <p>Find a title, then pick the source to play, with everything you need to choose in one row.</p>
+      <p>Every title has a page, and every source says what it is before you play it.</p>
 
       <div class="items">
+        <div class="item wide" id="title-page">
+          <div class="tv"><div class="screen"><img src="/img/title-page.webp" width="1600" height="900" loading="lazy" alt="FROM's page: the backdrop, 2022, 4 seasons, TMDB 8.5, a three-line story, S2 E7 with 47 min left, Continue S2 E7 in gold, round buttons with More like this focused and named, season tabs with Season 2 picked, and a row of episode stills"></div></div>
+          <div>
+            <h3>A page for every title</h3>
+            <p style="margin-top:10px">The backdrop, the facts and a three-line story, then how far in you are and one gold button that says <i>Continue S2 E7</i>, <i>Resume</i> or <i>Play</i>. Round buttons beside it name themselves when focused: <i>Trailer</i>, <i>Watchlist</i>, <i>Mark watched</i> for a film, and with TMDB <i>Cast</i> and <i>More like this</i>. Seasons are tabs, and each one's episodes sit in a row of stills that starts at the one to watch next; hold OK on an episode to mark it watched.</p>
+          </div>
+        </div>
+        <div class="item" id="cast">
+          <div class="tv"><div class="screen"><img src="/img/cast.webp" width="1600" height="900" loading="lazy" alt="The Matrix's cast: twelve round photos with names and roles, from Keanu Reeves as Neo to Paul Goddard as Agent Brown"></div></div>
+          <h3>Cast <span class="new">1.2</span></h3>
+          <p>Up to twelve people, with photos and the parts they play. It loads the first time you open it.</p>
+        </div>
+        <div class="item" id="more-like-this">
+          <div class="tv"><div class="screen"><img src="/img/more-like-this.webp" width="1600" height="900" loading="lazy" alt="More like this for The Matrix: a row of posters starting with Terminator Genisys, The Electric State and The Creator"></div></div>
+          <h3>More like this <span class="new">1.2</span></h3>
+          <p>TMDB's picks for people who liked this title. OK on a poster opens it, and Back brings you back.</p>
+        </div>
+        <div class="item" id="trailer">
+          <h3>Trailers in YouTube <span class="new">1.2</span></h3>
+          <p>The Trailer button plays the title's trailer in the YouTube app on the TV, straight away, and Back returns to the page. It shows only when there is a trailer and YouTube is installed.</p>
+        </div>
+        <div class="item" id="never-guess">
+          <h3>Plays the episode you chose, or tells you why not</h3>
+          <p>Kinema picks the one file in a source that matches your season and episode. Anything other than one clear match stops with a message to try another source; it never plays "the largest file". <a class="code" href="https://github.com/PasinduYeshan/kinema-tv/blob/main/core/src/lib.rs">The rule in the code</a>.</p>
+        </div>
         <div class="item wide" id="release-memory">
           <div class="tv"><div class="screen"><img src="/img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources in columns for quality, release, size and seeders, with a Filter button. The first row is marked Like the last episode you played, and two rows are labelled In your account"></div></div>
           <div>
@@ -68,14 +135,9 @@
             <p style="margin-top:10px">Kinema remembers which version of a show you last played. On the next episode, the version from the same uploader at the same quality goes to the top, marked <i>Like the last episode you played</i>, so the picture and sound stay the same through a season. When nothing matches closely enough, nothing is marked.</p>
           </div>
         </div>
-
         <div class="item" id="sources">
           <h3>Ranked sources</h3>
-          <p>Sources from Torrentio or Peerflix, ranked by Kinema's rules, in columns for quality, release name, size and seeders. Cinema recordings and repeats of the same release are hidden. The list opens on the best four of each quality, with releases in the film's own language first, and Show all has the rest, large files included.</p>
-        </div>
-        <div class="item" id="coming">
-          <h3>Titles not out yet</h3>
-          <p>Films and series that haven't come out stay out of the browse rows, since nothing can play yet. Search still finds them, with the release day on the poster, and their page says when they come out.</p>
+          <p>Sources from Torrentio or Peerflix, ranked by Kinema's rules, in columns for quality, release name, size and seeders. Cinema recordings and repeats of the same release are hidden. The list opens on the best four of each quality, with releases in the film's own language first, and <i>Show all</i> has the rest, large files included.</p>
         </div>
         <div class="item" id="labels">
           <h3>Labels you can read at a glance</h3>
@@ -85,40 +147,22 @@
           <h3>In your account</h3>
           <p>Sources already in your debrid account are marked <i>In your account</i>, so you know they start at once. Kinema only reads the account list; nothing is added to it.</p>
         </div>
+        <div class="item" id="filters-text">
+          <h3>Quality and audio filters</h3>
+          <p><i>Filter</i> opens a panel beside the list: quality (4K, 1080p, 720p or Other) in one column, audio language for dubbed releases in the other. Each choice shows how many sources it leaves, and the list changes as you pick. <a href="#filters">See it</a>.</p>
+        </div>
         <div class="item wide" id="filters">
-          <div class="tv"><div class="screen"><img src="/img/filters.webp" width="1600" height="900" loading="lazy" alt="The Filter sources panel beside the list: Quality with 4K checked and Audio with English checked, each choice with a count, 33 sources, and Clear filters. Above the list, 4K and English audio show as the filters that are on"></div></div>
+          <div class="tv"><div class="screen"><img src="/img/filters.webp" width="1600" height="900" loading="lazy" alt="The Filter sources panel beside the list: Quality with 4K checked and Audio with English checked, each choice with a count, 33 sources, and Clear filters"></div></div>
           <div>
-            <h3>Quality and audio filters</h3>
-            <p style="margin-top:10px"><i>Filter</i> opens a panel beside the list: quality (4K, 1080p, 720p or Other) in one column, audio language for dubbed releases, such as Hindi or Spanish, in the other. Each choice shows how many sources it leaves, and the list changes as you pick. The filters that are on show above the list.</p>
+            <h3>Filter, then pick</h3>
+            <p style="margin-top:10px">The filters that are on show above the list, and <i>Show all</i> keeps to them. Back closes the panel and puts you on Filter again; <i>Clear filters</i> resets both columns.</p>
           </div>
         </div>
         <div class="item wide" id="play-best">
-          <div class="tv"><div class="screen"><img src="/img/other-sources.webp" width="1600" height="900" loading="lazy" alt="Sources opened from the player: the source playing is first, marked Playing now, OK carries on, under a line that says the source you pick starts at 29:50, where you were"></div></div>
+          <div class="tv"><div class="screen"><img src="/img/play-choice.webp" width="1600" height="900" loading="lazy" alt="Settings, Playback, When you press Play: Show the list, Best 4K (ticked, the best source up to 4K), Best 1080p and From your account"></div></div>
           <div>
-            <h3>Play without the list</h3>
-            <p style="margin-top:10px">In Settings, <i>When you press Play</i> can show the list, play the best source up to 4K or up to 1080p (the release like the last one you played when it is within that quality, else the best one), or play from your account (only a source already in your debrid account; with none, the list opens). Releases with DTS or TrueHD audio are passed over unless an external player is on. Press Back while it prepares, or choose <i>Other sources</i> in the player, to pick one yourself; from the player, it starts where you were. If a source won't play, <i>Pick another source</i> opens the list at the same place.</p>
-          </div>
-        </div>
-        <div class="item" id="never-guess">
-          <h3>Plays the episode you chose, or tells you why not</h3>
-          <p>Kinema picks the one file in a source that matches your season and episode. Anything other than one clear match stops with a message to try another source; it never plays "the largest file". <a class="code" href="https://github.com/PasinduYeshan/kinema-tv/blob/main/core/src/lib.rs">The rule in the code</a>.</p>
-        </div>
-        <div class="item" id="catalog">
-          <h3>Cinemeta or TMDB</h3>
-          <p>Popular and genre rows for movies and series, seasons and episodes, ratings and descriptions. Cinemeta needs no key; TMDB is optional, with your own free token, and adds Trending and Top rated rows. Home also has a row of categories, and rows from what you watch: titles like the last one, and the genres you watch most.</p>
-        </div>
-        <div class="item wide" id="search">
-          <div class="tv"><div class="screen"><img src="/img/search.webp" width="1280" height="720" loading="lazy" alt="Search with Kinema's own keyboard on the left, title suggestions under it, and Dune results beside it"></div></div>
-          <div>
-            <h3>Search as you type</h3>
-            <p style="margin-top:10px">Kinema's own keyboard sits on the left, so the results beside it stay in view and change as you type. Under it, suggestions: categories (<i>Crime shows</i>), people, and the best matching titles. Before you type, the categories to browse. The TV's keyboard is one key away, for other languages, and a remote's number keys type too.</p>
-          </div>
-        </div>
-        <div class="item wide" id="categories">
-          <div class="tv"><div class="screen"><img src="/img/category.webp" width="1280" height="720" loading="lazy" alt="The Crime category page: Shows selected, ordered by Popular, with Top rated and Newest beside it"></div></div>
-          <div>
-            <h3>Categories</h3>
-            <p style="margin-top:10px">Thirteen genres, plus Anime, Korean and Indian with TMDB. Each opens a page of shows or movies that keeps loading as you go down; with TMDB, ordered by Popular, Top rated or Newest. Pick a person in Search and their page lists what they're best known for first.</p>
+            <h3>When you press Play <span class="new">1.2</span></h3>
+            <p style="margin-top:10px">Settings › Playback chooses what Play does: <i>Show the list</i>; <i>Best 4K</i> or <i>Best 1080p</i>, the best source up to that quality (the release like the last one you played comes first); or <i>From your account</i>, a source already in your debrid account, with the list when there is none. Releases with DTS or TrueHD audio are passed over unless an external player is on. Press Back while it prepares to pick one yourself.</p>
           </div>
         </div>
       </div>
@@ -131,27 +175,11 @@
       <p>A player built on Media3 for a TV remote, with subtitles in your language from the first frame.</p>
 
       <div class="items">
-        <div class="item wide" id="subtitles">
-          <div class="tv"><div class="screen"><img src="/img/tracks.webp" width="1600" height="900" loading="lazy" alt="Subtitles and audio panel with the audio track, subtitle tracks, Find more online and Style"></div></div>
-          <div>
-            <h3>Subtitles and audio, in your language</h3>
-            <p style="margin-top:10px">Every track the TV can play, with readable names like <i>English · SDH</i> or <i>Japanese · 5.1</i>. Set your subtitle languages in order and an audio language once: subtitles in them come on by themselves, forced subtitles for foreign dialogue always show, and your choice carries over to the next episode.</p>
-          </div>
-        </div>
-
-        <div class="item" id="opensubtitles">
-          <h3>OpenSubtitles from the player</h3>
-          <p>No subtitles in your language? <i>Find more online</i> searches OpenSubtitles for the movie or episode, and sends the playing file's hash, so subtitles made for that exact file can be found. Uses your own free API key; sign in if you download more than a few a day.</p>
-        </div>
-        <div class="item" id="subtitle-style">
-          <h3>Subtitle style</h3>
-          <p>White text with a soft shadow or on a black box, in three sizes. Subtitles move up while the controls are on screen, so nothing covers them.</p>
-        </div>
         <div class="item wide" id="player">
           <div class="tv"><div class="screen"><img src="/img/panel.webp" width="1280" height="720" loading="lazy" alt="Title panel over a paused episode with Resume playing, Play from beginning, Next episode, Other sources and Episodes and more"></div></div>
           <div>
             <h3>A player for the remote</h3>
-            <p style="margin-top:10px">Back while playing opens a title panel with Resume, Play from beginning, Next episode and Other sources; <i>Episodes and more</i> leaves for the title page. Media keys work too.</p>
+            <p style="margin-top:10px">Back while playing pauses and opens the title panel: <i>Resume playing</i>, <i>Play from beginning</i>, <i>Next episode</i>, <i>Other sources</i> and <i>Episodes and more</i>. Back again leaves the player for the title's page, with your place saved. Media keys work too.</p>
             <div class="scroll" style="margin-top:14px">
               <table class="keys">
                 <thead><tr><th>Where</th><th>Key</th><th>Does</th></tr></thead>
@@ -160,12 +188,49 @@
                   <tr><td>Playing</td><td>Left, Right</td><td>Seeks 10 seconds</td></tr>
                   <tr><td>Playing</td><td>Back</td><td>Pauses and opens the title panel</td></tr>
                   <tr><td>Controls</td><td>Captions</td><td>Subtitles, audio and online search</td></tr>
-                  <tr><td>Title panel</td><td>Back</td><td>Leaves the player; your place is saved</td></tr>
+                  <tr><td>Title panel</td><td>Back</td><td>Leaves for the title's page; your place is saved</td></tr>
                   <tr><td>Top bar</td><td>Back</td><td>Asks before leaving Kinema</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
+        </div>
+        <div class="item wide" id="other-sources">
+          <div class="tv"><div class="screen"><img src="/img/other-sources.webp" width="1600" height="900" loading="lazy" alt="Sources opened from the player: the source playing is first, marked Playing now, OK carries on, under a line that says the source you pick starts at 29:50, where you were"></div></div>
+          <div>
+            <h3>Other sources, without losing your place <span class="new">1.2</span></h3>
+            <p style="margin-top:10px">Wrong language, or not the picture you hoped for? <i>Other sources</i> in the title panel opens the list with the playing source first, and the one you pick starts where you were. If a source won't play on your TV, <i>Pick another source</i> opens the list with that one marked.</p>
+          </div>
+        </div>
+        <div class="item wide" id="autoplay">
+          <div class="tv"><div class="screen"><img src="/img/up-next-card.webp" width="960" height="540" loading="lazy" alt="End credits with a card in the corner: Next episode in 5 seconds, S1 E7, The Eye, with a countdown ring, Play now and Watch credits"></div></div>
+          <div>
+            <h3>The next episode, automatically</h3>
+            <p style="margin-top:10px">When the credits start (or thirty seconds before the end), a card shows the next episode with a 10-second countdown. Then it starts in the same version you were watching, with no source list; if that version isn't there, the list opens. The countdown waits while the video is paused, <i>Watch credits</i> keeps you on the credits, and Settings › Playback turns it off.</p>
+          </div>
+        </div>
+        <div class="item" id="skip-intro">
+          <h3>Skip intros, recaps and credits</h3>
+          <p>A small <i>Skip intro</i> or <i>Skip recap</i> button appears in the corner while one plays, already focused, so OK skips it. Settings › Playback chooses <i>Show a button</i>, <i>Skip automatically</i> or <i>Off</i>. Times come from <a href="https://introdb.app">IntroDB</a>, which gets the IMDb ID, season and episode.</p>
+        </div>
+        <div class="item" id="up-next-screen">
+          <h3>Up next and Finished</h3>
+          <p>Stayed for the credits? A full screen shows the next episode with its story and Play. After a film or the last episode, a Finished screen marks it watched, with <i>Watch again</i>.</p>
+        </div>
+        <div class="item wide" id="subtitles">
+          <div class="tv"><div class="screen"><img src="/img/tracks.webp" width="1600" height="900" loading="lazy" alt="Subtitles and audio panel with the audio track, subtitle tracks, Find more online and Style"></div></div>
+          <div>
+            <h3>Subtitles and audio, in your language</h3>
+            <p style="margin-top:10px">Every track the TV can play, with readable names like <i>English · SDH</i> or <i>Japanese · 5.1</i>. Set your subtitle languages in order and an audio language once: subtitles in them come on by themselves, forced subtitles for foreign dialogue always show, and your choice carries over to the next episode.</p>
+          </div>
+        </div>
+        <div class="item" id="opensubtitles">
+          <h3>OpenSubtitles from the player</h3>
+          <p>No subtitles in your language? <i>Find more online</i> searches OpenSubtitles for the movie or episode, and sends the playing file's hash, so subtitles made for that exact file can be found. Uses your own free API key.</p>
+        </div>
+        <div class="item" id="subtitle-style">
+          <h3>Subtitle style</h3>
+          <p>White text with a soft shadow or on a black box, in three sizes. Subtitles move up while the controls are on screen, so nothing covers them.</p>
         </div>
         <div class="item" id="external">
           <h3>External player</h3>
@@ -184,18 +249,30 @@
       <h2 id="pick-up-title">Pick up</h2>
       <p>Kinema keeps your place, on the TV, in a local library.</p>
       <div class="items">
-        <div class="item" id="continue">
-          <div class="tv"><div class="screen"><img src="/img/home.webp" width="1280" height="720" loading="lazy" alt="Home tab with Continue watching and the library"></div></div>
-          <h3>Continue watching</h3>
-          <p>Resume points for every movie and episode, with a progress bar on Home, marked watched at 90%. OK on a poster opens a Resume screen: OK again carries on where you stopped, or play from the beginning, the next episode, or the title's page. A series page opens on the episode to watch next. Hold OK on a poster to take it off the row; it keeps its place and comes back when you play it again.</p>
+        <div class="item wide" id="resume">
+          <div class="tv"><div class="screen"><img src="/img/resume.webp" width="1600" height="900" loading="lazy" alt="FROM's Resume screen: S2:E7 Belly of the Beast with its story, a progress line with 47 min left, Resume S2 E7 focused, then Play from beginning, Episodes and more and Next episode S2 E8"></div></div>
+          <div>
+            <h3>A Resume screen for Continue watching <span class="new">1.2</span></h3>
+            <p style="margin-top:10px">OK on a poster in Continue watching opens the episode you were on, with how far in you are and <i>Resume</i> focused, so OK again carries on. Under it: <i>Play from beginning</i>, <i>Episodes and more</i> and <i>Next episode</i>. It loads only the season you're in, so it opens quickly.</p>
+          </div>
         </div>
-        <div class="item" id="library">
+        <div class="item" id="continue">
+          <div class="tv"><div class="screen"><img src="/img/continue-watching.webp" width="1600" height="900" loading="lazy" alt="Continue watching on Home: posters with episode badges, progress bars and the time left"></div></div>
+          <h3>Where you are, on every poster</h3>
+          <p>A progress bar, the episode (S2 E4) and the time left (19 min left) on Home and in every row; marked watched at 90%. Hold OK on a poster in Continue watching to take it off the row; it keeps its place and comes back when you play it again.</p>
+        </div>
+        <div class="item" id="watchlist">
+          <div class="tv"><div class="screen"><img src="/img/watchlist.webp" width="1600" height="900" loading="lazy" alt="Watchlist tab with All, Shows and Movies filters and posters marked Next: S4 E6, Not started and Watched"></div></div>
           <h3>Watchlist</h3>
-          <p>Add a title from its page to your Watchlist, which knows each show's next episode. <a href="#watchlist">More</a>.</p>
+          <p>Add a title from its page. The Watchlist tab has All, Shows and Movies, and each show says what's next, such as <i>Next: S4 E6</i>; one with an episode out in the last 14 days gets a <i>New episode</i> badge.</p>
         </div>
         <div class="item" id="history">
           <h3>Watch history</h3>
-          <p>History, in the Watchlist tab, lists each movie and episode you played under its day, with the time and where it stands: Watched or the time left. Select one to open it. Clear history empties the list and keeps your places.</p>
+          <p><i>History</i>, in the Watchlist tab, lists each movie and episode you played under its day, with the time and where it stands. Select one to open it. <i>Clear history</i> empties the list and keeps your places.</p>
+        </div>
+        <div class="item" id="share-home">
+          <h3>Stays on the TV</h3>
+          <p>Your places, Watchlist and history are kept in a file on the TV. Nothing is synced or sent anywhere.</p>
         </div>
       </div>
     </div>
@@ -204,7 +281,7 @@
   <section class="group" id="set-up" aria-labelledby="set-up-title">
     <div class="wrap">
       <h2 id="set-up-title">Set up</h2>
-      <p>One debrid account is all Kinema needs. There is no Kinema account.</p>
+      <p>One debrid account is all Kinema needs. There is no Kinema account. Step by step, it's in the <a href="/guide/#start">guide</a>.</p>
       <div class="items">
         <div class="item wide" id="phone-setup">
           <div class="tv"><div class="screen"><img src="/img/phone.webp" width="1600" height="900" loading="lazy" alt="From your phone: a QR code beside a checklist of keys and their status"></div></div>
@@ -225,80 +302,58 @@
     </div>
   </section>
 
-  <section class="group" id="new-in-1-1" aria-labelledby="new11-title">
+  <section class="group" id="whats-new" aria-labelledby="new-title">
     <div class="wrap">
-      <h2 id="new11-title">New in 1.1</h2>
-      <div class="items">
-        <div class="item wide" id="title-page">
-          <div class="tv"><div class="screen"><img src="/img/title-page.webp" width="1600" height="900" loading="lazy" alt="A series page: the backdrop, the title, a three-line story, how far in (S2 E7, 47 min left), Continue S2 E7 in gold, round buttons for Trailer, Watchlist, Cast, More like this and About, season tabs and a row of episode stills"></div></div>
+      <h2 id="new-title">What's new</h2>
+      <p>Each release installs over the last and keeps your settings, places and Watchlist. Full notes are on <a href="https://github.com/PasinduYeshan/kinema-tv/releases">GitHub</a>.</p>
+      <ol class="releases">
+        <li>
+          <div class="ver">1.2<small>December 2026</small></div>
           <div>
-            <h3>A page for every title</h3>
-            <p style="margin-top:10px">The backdrop fills the screen behind the title, its facts and a three-line story. A line above the buttons says how far in you are, such as S1 E8 · 34 min left, and the first button just says Continue S1 E8, Resume or Play. Round buttons beside it say their name when focused: Trailer opens it in the YouTube app, then Watchlist, Mark watched for a film, and with TMDB Cast and More like this, which load when you open them. About appears when the story is longer than three lines. Seasons are tabs, and each one's episodes sit in a row of stills that starts at the episode to continue. Hold OK on an episode to mark it watched or unwatched. Pages open as soon as the first details arrive, and the rest fills in.</p>
+            <p>Search as you type, a page for every category, and Continue watching that picks up where you were.</p>
+            <ul>
+              <li><a href="#search">Search as you type</a></li>
+              <li><a href="#categories">Categories</a></li>
+              <li><a href="#people">People</a></li>
+              <li><a href="#resume">Resume screen</a></li>
+              <li><a href="#cast">Cast</a></li>
+              <li><a href="#more-like-this">More like this</a></li>
+              <li><a href="#trailer">Trailers</a></li>
+              <li><a href="#play-best">When you press Play</a></li>
+              <li><a href="#filters">Filters</a></li>
+              <li><a href="#in-account">In your account</a></li>
+              <li><a href="#other-sources">Other sources</a></li>
+              <li><a href="#coming">Titles not out yet</a></li>
+            </ul>
           </div>
-        </div>
-        <div class="item" id="skip-intro">
-          <h3>Skip intros, recaps and credits</h3>
-          <p>A small Skip intro or Skip recap button appears in the corner while one plays, already focused, so OK skips it. When the credits start, the next episode button fills up over 10 seconds, with Watch credits beside it. Settings › Playback chooses Show a button, Skip automatically or Off. Times come from <a href="https://introdb.app">IntroDB</a>, which gets the IMDb ID, season and episode.</p>
-        </div>
-        <div class="item" id="trending">
-          <h3>Trending and Top rated</h3>
-          <p>With a TMDB token, Home, Shows and Movies get Trending and Top rated rows. Without one, they're left out.</p>
-        </div>
-        <div class="item" id="voice-search">
-          <h3>Voice and recent searches</h3>
-          <p>Press the microphone beside the search box and say a title; the words fill the box as you speak. The first time, Kinema asks to use the microphone. Searches that led to a title wait under the keyboard, kept on the TV, with Clear.</p>
-        </div>
-        <div class="item" id="tidy-continue">
-          <h3>Continue watching you can tidy</h3>
-          <p>Hold OK on a poster in Continue watching to take it off the row. Its place stays, and playing it again brings it back. History in the Watchlist tab lists what you played, by day.</p>
-        </div>
-        <div class="item" id="steadier-playback">
-          <h3>Steadier playback</h3>
-          <p>Video starts on the player's own surface, so TVs that showed a green screen with sound now show the picture. Subtitles move up only as far as the overlay that's showing, and a paused video shows its frame when you come back.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="group" id="new-in-1-0" aria-labelledby="next-title">
-    <div class="wrap">
-      <h2 id="next-title">New in 1.0</h2>
-      <div class="items">
-        <div class="item wide" id="autoplay">
-          <div class="tv"><div class="screen"><img src="/img/up-next-card.webp" width="960" height="540" loading="lazy" alt="End credits with a card in the corner: Next episode in 5 seconds, S1 E7, The Eye, with a countdown ring, Play now and Watch credits"></div></div>
+        </li>
+        <li>
+          <div class="ver">1.1<small>December 2026</small></div>
           <div>
-            <h3>The next episode, automatically</h3>
-            <p style="margin-top:10px">Thirty seconds before an episode ends, a card shows the next one, with its picture, its name and a 10-second countdown. When the countdown ends, or on Play now, the next episode starts in the same version you were watching, with no source list. If that version isn't there for the next episode, the source list opens so you can pick. The countdown waits while the video is paused, and Settings › Playback turns it off.</p>
+            <p>A page for every title, skip intros and credits, and steadier playback.</p>
+            <ul>
+              <li><a href="#title-page">Title page</a></li>
+              <li><a href="#skip-intro">Skip intros and credits</a></li>
+              <li><a href="#home-rows">Trending and Top rated</a></li>
+              <li><a href="#search">Voice and recent searches</a></li>
+              <li><a href="#continue">Tidy Continue watching</a></li>
+              <li><a href="#history">Watch history</a></li>
+            </ul>
           </div>
-        </div>
-        <div class="item" id="up-next-screen">
-          <div class="tv"><div class="screen"><img src="/img/up-next-screen.webp" width="960" height="540" loading="lazy" alt="Up next screen after S1 E1: a still from S1 E2, Adrift, its overview, Play S1 E2 and Back to the show"></div></div>
-          <h3>Up next screen</h3>
-          <p>Chose Watch credits, or turned the countdown off? When the episode ends, a full screen shows the next one with its story, Play and Back to the show.</p>
-        </div>
-        <div class="item" id="finished-screen">
-          <div class="tv"><div class="screen"><img src="/img/finished.webp" width="960" height="540" loading="lazy" alt="Finished screen for a film: its poster and backdrop, Marked as watched, Back and Watch again"></div></div>
-          <h3>Finished screen</h3>
-          <p>After a film or the last episode, a Finished screen with the poster and backdrop marks it watched, with Back and Watch again.</p>
-        </div>
-        <div class="item" id="poster-progress">
-          <div class="tv"><div class="screen"><img src="/img/continue-watching.webp" width="1600" height="900" loading="lazy" alt="Continue watching on Home: posters with episode badges, progress bars and the time left"></div></div>
-          <h3>Where you are, on every poster</h3>
-          <p>Posters on Home and in every row show a progress bar, the episode, such as S2 E4, and the time left under the name, such as 19 min left or 1 h 56 min left.</p>
-        </div>
-        <div class="item" id="watchlist">
-          <div class="tv"><div class="screen"><img src="/img/watchlist.webp" width="1600" height="900" loading="lazy" alt="Watchlist tab with All, Shows and Movies filters and posters marked Next: S4 E6, Not started and Watched"></div></div>
-          <h3>Watchlist</h3>
-          <p>A Watchlist button on every title, a Watchlist row on Home, and a Watchlist tab in place of My library, with All, Shows and Movies filters. Each poster says where you are: S2 E4 · 19 min left, Next: S4 E6, Not started or Watched. A show with an episode out in the last 14 days gets a New episode badge.</p>
-        </div>
-        <div class="item wide" id="continue-next">
-          <div class="tv"><div class="screen"><img src="/img/title-continue.webp" width="960" height="540" loading="lazy" alt="A series page with Continue S01E02 and a Watchlist button above the season tabs"></div></div>
+        </li>
+        <li>
+          <div class="ver">1.0<small>December 2026</small></div>
           <div>
-            <h3>Continue, not start over</h3>
-            <p style="margin-top:10px">Finish an episode, and the show's page offers the next one, such as Continue S01E02, instead of starting from the beginning.</p>
+            <p>The next episode by itself, and your place on every poster.</p>
+            <ul>
+              <li><a href="#autoplay">Next episode</a></li>
+              <li><a href="#up-next-screen">Up next and Finished</a></li>
+              <li><a href="#continue">Progress on posters</a></li>
+              <li><a href="#watchlist">Watchlist</a></li>
+            </ul>
           </div>
-        </div>
-      </div>
+        </li>
+      </ol>
     </div>
   </section>
 
@@ -317,7 +372,7 @@
         </div>
         <div class="item" id="speed">
           <h3>Smooth on the TV you already have</h3>
-          <p>8 to 20 ms a frame in the release build, on a 32-bit TV too. Rows and searches are cached in memory.</p>
+          <p>8 to 20 ms a frame in the release build, on a 32-bit TV too. Details and rows are cached in memory for recent titles, and rows return to the poster you left.</p>
         </div>
         <div class="item" id="devices">
           <h3>Runs on</h3>

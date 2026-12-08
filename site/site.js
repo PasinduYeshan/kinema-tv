@@ -87,3 +87,25 @@
     start();
   }
 })();
+
+/* Guide: mark the guide being read in the side list. */
+(function () {
+  var links = document.querySelectorAll(".side a[href^='#']");
+  if (!links.length || !("IntersectionObserver" in window)) return;
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
+  function mark(id) {
+    links.forEach(function (a) {
+      var on = a === byId[id];
+      a.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+  }
+  var seen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) mark(e.target.id); });
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  Object.keys(byId).forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) seen.observe(el);
+  });
+})();

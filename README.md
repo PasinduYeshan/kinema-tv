@@ -14,6 +14,7 @@ language. No account with us, no ads, no tracking.
 **[Download the APK](https://github.com/PasinduYeshan/kinema-tv/releases/latest)**
 · [Website](https://kinematv.yeshandev.com)
 · [Features](https://kinematv.yeshandev.com/features/)
+· [Guide](https://kinematv.yeshandev.com/guide/)
 · [Roadmap](https://kinematv.yeshandev.com/roadmap/)
 
 > Based on **[Kinema](https://github.com/ThilinaTLM/kinema)** by
@@ -26,6 +27,7 @@ language. No account with us, no ads, no tracking.
 ## Contents
 
 - [What makes it different](#what-makes-it-different)
+- [New in 1.2](#new-in-12)
 - [New in 1.1](#new-in-11)
 - [New in 1.0](#new-in-10)
 - [Also in the app](#also-in-the-app)
@@ -61,42 +63,80 @@ language. No account with us, no ads, no tracking.
 
 ![Sources for an episode in columns for quality, release, size and seeders, with a Filter button. The first row is marked Like the last episode you played, two rows are labelled In your account, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg)
 
+## New in 1.2
+
+- **Search as you type.** Search has its own keyboard beside the results, so
+  they change with every letter. Suggestions under it offer categories
+  (*Crime shows*), people and titles; before you type, the categories to
+  browse. The TV's own keyboard is one key away for other languages, and the
+  microphone now listens inside Kinema: it pulses while it hears you and the
+  words fill the box.
+
+  ![Typing crime on Kinema's keyboard: with each letter the results beside it change, and the suggestions under the keys become Crime shows, Crime movies and matching titles](docs/media/search.gif)
+
+- **A page for every category, and for people.** Every genre, plus Anime,
+  Korean and Indian with TMDB, lists shows or movies and loads more as you go
+  down, ordered by *Popular*, *Top rated* or *Newest*. Pick an actor in
+  Search to see what they're best known for. Home gets a row of categories,
+  titles like the last one you watched, and rows for the genres you watch
+  most.
+
+  ![Home's Browse by category row: Crime opens a page of crime shows; moving down loads more, and Top rated reorders them](docs/media/categories.gif)
+
+- **Continue watching opens a Resume screen.** The episode you were on, how
+  far in, and *Resume* focused, so OK again carries on. *Play from
+  beginning*, *Episodes and more* and *Next episode* are under it. After you
+  watch, Back takes you to the title's page.
+- **A cleaner title page.** *Play* (or *Continue*, *Resume*) in gold, then
+  round buttons that name themselves on focus: *Trailer*, which plays in the
+  YouTube app, *Watchlist*, *Mark watched* for a film, and with TMDB *Cast*
+  and *More like this*.
+
+  ![FROM in Continue watching opens its Resume screen with Resume S2 E7 focused; Episodes and more opens the title page, where focus moves along the round buttons and each names itself](docs/media/resume.gif)
+
+- **When you press Play.** Settings → Playback chooses *Show the list*,
+  *Best 4K* or *Best 1080p* (the best source up to that quality, the release
+  like the last one you played first), or *From your account* (only a source
+  already in your debrid account). When Kinema picks, it passes over DTS and
+  TrueHD audio unless External player is on. Back while it prepares shows the
+  list.
+- **Sources that are easier to pick from.** An *In your account* label on
+  releases ready to stream, and *Filter*, a panel with quality and audio
+  language side by side, each choice showing how many sources it leaves.
+
+  ![The sources list for an episode. Filter opens a panel beside it; 4K and then English are picked, the counts change with each choice, and Back shows the list with 4K and English audio above it](docs/media/source-filters.gif)
+
+- **Other sources from the player.** The Back panel has *Other sources*: the
+  playing source is first, and the one you pick starts where you were. A
+  source that won't play offers *Pick another source*.
+
+  ![An episode playing. Back opens the title panel; Other sources opens the list, where the playing source is first, marked Playing now, OK carries on, under a line saying the source you pick starts where you were](docs/media/other-sources.gif)
+
+- **Titles not out yet** stay off the rows. Search still finds them, with the
+  release day on the poster, and their page says when they come out.
+- More TVs that showed a green screen with sound now show the picture, and
+  poster rows return to the poster you left.
+
 ## New in 1.1
 
+- **A page for every title.** The backdrop, *Continue S2 E7* with how far you
+  got, and the seasons with their episodes in a row: move along it to read
+  each episode's story, and hold OK to mark one watched.
 - **Skip intros, recaps and credits.** A small *Skip intro* or *Skip recap*
   button shows while one plays; OK skips it. Settings → Playback can skip them
   automatically instead, or turn this off. Times come from
   [IntroDB](https://introdb.app), a shared list kept by viewers: Kinema sends
   it the IMDb ID, season and episode you play, in the background, so playback
   never waits on it. An episode nobody has timed plays as before.
+- **Trending and Top rated** rows on Home, Shows and Movies with a TMDB token.
+- **Voice and recent searches.** Say a title; searches that led somewhere
+  wait under the keyboard.
 - **Continue watching you can tidy.** Hold OK on a poster in *Continue
   watching* to take it off the row; it keeps its place and comes back when
   you play it again.
 - **Watch history.** *History* in the Watchlist tab lists each movie and
   episode you played, by day, with the time and where it stands. *Clear
   history* empties it. It stays on the TV.
-- **A page for every title.** The backdrop, *Continue S2 E7* with how far you
-  got, and the seasons with their episodes in a row: move along it to read
-  each episode's story, and hold OK to mark one watched. With TMDB, round
-  buttons open the trailer in the YouTube app, the cast, and titles like this
-  one.
-- **Filter the sources.** *Filter* opens a panel beside the list: quality
-  (4K, 1080p, 720p) in one column, audio language for dubbed releases in the
-  other, with how many sources each choice leaves. Sources already in your
-  debrid account are marked *In your account*: they start at once.
-
-  ![The sources list for an episode. Filter opens a panel beside it; 4K and then English are picked, the counts change with each choice, and Back shows the list with 4K and English audio above it](docs/media/source-filters.gif)
-
-- **Play without the list.** Settings → Playback → *When you press Play* can
-  play the best source up to 4K (*Best 4K*) or up to 1080p (*Best 1080p*),
-  taking the release like the last one you played when it is within that
-  quality, or only one already in your debrid account. Releases with DTS or
-  TrueHD audio are passed over unless External player is on. Not the one you
-  wanted? *Other sources* in the player opens the list with the playing source
-  first, and the one you pick starts where you were. A source that won't play
-  offers *Pick another source*.
-
-  ![An episode playing. Back opens the title panel; Other sources opens the list, where the playing source is first, marked Playing now, OK carries on, under a line saying the source you pick starts where you were](docs/media/other-sources.gif)
 
 ## New in 1.0
 
@@ -120,37 +160,21 @@ language. No account with us, no ads, no tracking.
 ## Also in the app
 
 - **Catalog from Cinemeta or TMDB**: popular and genre rows, seasons and
-  episodes, and ratings. TMDB is optional and uses your own token; with it,
-  Home, Shows and Movies also get *Trending* and *Top rated* rows. Home has a
-  row of categories, titles like the last one you watched, and rows for the
-  genres you watch most.
-- **Categories**: a page for every genre (plus Anime, Korean and Indian with
-  TMDB), with shows or movies, loading more as you go down; with TMDB,
-  ordered by *Popular*, *Top rated* or *Newest*.
-- **Search as you type** on Kinema's own keyboard, with the results beside it
-  and suggestions under it: categories, people (with TMDB) and titles. Before
-  you type, the categories to browse. The TV's keyboard is one key away, and
-  the microphone fills the box as you speak. Searches that led somewhere wait
-  under the keyboard, kept on the TV.
+  episodes, and ratings. TMDB is optional and uses your own token; it adds
+  people, cast, *More like this*, Trending and Top rated, and Anime, Korean
+  and Indian.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
-  Dolby Vision, HDR10+, audio, codec and language labels, and a *Filter* for
-  quality and audio language. Cinema recordings (CAM, telesync, screener) and repeats of the same
-  release are hidden. The list opens on the best four of each quality, with
-  the film's own audio language first, and *Show all* has the rest; size
-  never hides a source.
-- **Titles not out yet** stay out of the browse rows. Search still finds
-  them, with the release day on the poster, and their page says when they
-  come out instead of offering Play.
+  Dolby Vision, HDR10+, audio, codec and language labels. Cinema recordings
+  (CAM, telesync, screener) and repeats of the same release are hidden. The
+  list opens on the best four of each quality, with the film's own audio
+  language first, and *Show all* has the rest; size never hides a source.
 - **A player for the remote** (Media3): OK pauses, Left and Right seek 10
-  seconds, Back opens the title panel with *Other sources*. Media keys work too. All the keys are
-  on the [website](https://kinematv.yeshandev.com/features/#player).
+  seconds, Back opens the title panel. Media keys work too. All the keys are
+  in the [guide](https://kinematv.yeshandev.com/guide/#watching).
 - **Subtitle style**: a soft shadow or a black box, in three sizes, lifted
   above the player controls.
 - **External player**: hand a stream to VLC or Kodi for formats your TV can't
   play.
-- **Continue watching**, with resume points and the next episode, kept on
-  the TV. OK on a poster opens Resume, so OK again carries on where you
-  stopped.
 - **Your tokens stay on the TV**, encrypted with an Android Keystore key.
 
 ## What it doesn't do
@@ -163,8 +187,9 @@ language. No account with us, no ads, no tracking.
 - **No DTS or TrueHD in the built-in player** on TVs that can't decode them.
   Use an external player such as VLC or Kodi for those.
 
-Version 1.0. If something doesn't work on your TV,
-[open an issue](https://github.com/PasinduYeshan/kinema-tv/issues) with its model.
+If something doesn't work on your TV,
+[open an issue](https://github.com/PasinduYeshan/kinema-tv/issues) with its
+model and Kinema's version from Settings → About.
 
 ## Install
 
@@ -209,9 +234,11 @@ are kept.
    [OpenSubtitles](https://www.opensubtitles.com) API key (under *API
    consumers* in your OpenSubtitles profile), and sign in if you download
    more than a few files a day.
-4. Pick a title, choose a source, and play.
+4. Pick a title and press Play. Choose a source, or let Kinema choose:
+   **Settings → Playback → When you press Play**.
 
-What each setting does is in the [guide](https://kinematv.yeshandev.com/guide/).
+Step-by-step guides, with pictures, are on the
+[website](https://kinematv.yeshandev.com/guide/).
 
 ## FAQ
 
@@ -224,6 +251,9 @@ preferred languages (English unless you change it), when the video has them.
 While playing, press OK, then choose the captions button to pick another track
 or *Off*. To keep them off, choose *Off* under Subtitles in
 Settings → Subtitles and audio.
+
+**The source I picked isn't right.** Press Back while playing and choose
+*Other sources*. The source you pick starts where you were.
 
 **Is it the same as Stremio?** No. It uses some of the same public addons
 (Cinemeta, Torrentio) but is a separate app with its own library and player.

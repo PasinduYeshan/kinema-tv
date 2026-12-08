@@ -42,71 +42,234 @@
   <section class="page-head">
     <div class="wrap">
       <h1>Set up once, then just watch.</h1>
-      <p class="lede">What you need to start, and what each part of Settings does. Every setting is kept on the TV.</p>
-      <nav class="toc" aria-label="Sections">
-        <a href="#start">Get started</a>
-        <a href="#phone">From your phone</a>
-        <a href="#debrid">Debrid account</a>
-        <a href="#sources">Sources</a>
-        <a href="#catalog">Catalog</a>
-        <a href="#playback">Playback</a>
-        <a href="#subtitles">Subtitles and audio</a>
-      </nav>
+      <p class="lede">Step-by-step guides for everything Kinema does, from the first key to the last episode. Every setting is kept on the TV.</p>
     </div>
   </section>
 
-  <section class="group" id="start" aria-labelledby="start-title">
-    <div class="wrap">
-      <h2 id="start-title">Get started</h2>
-      <div class="items">
-        <div class="item wide">
-          <ol>
-            <li><a href="/#install">Install the APK</a> on your TV and open Kinema.</li>
-            <li>Go to <b>Settings › From your phone</b>, scan the QR code, and paste your Real-Debrid or AllDebrid token on your phone. That is the only key you need.</li>
-            <li>Pick a title, then a source. Kinema remembers that version for the next episode.</li>
-          </ol>
-        </div>
-      </div>
-    </div>
-  </section>
+  <div class="wrap guide">
+    <nav class="side" aria-label="Guides">
+      <p>Guides</p>
+      <a href="#start"><i>1</i>Get started</a>
+      <a href="#find"><i>2</i>Find something to watch</a>
+      <a href="#play"><i>3</i>Play a title</a>
+      <a href="#watching"><i>4</i>While you watch</a>
+      <a href="#pick-up"><i>5</i>Pick up where you were</a>
+      <a href="#settings"><i>6</i>Settings</a>
+      <a href="#help"><i>7</i>When something's wrong</a>
+    </nav>
 
-  <section class="group" id="settings" aria-label="Settings">
-    <div class="wrap">
-      <div class="items">
-        <div class="item" id="phone">
-          <h3>From your phone</h3>
-          <p>Shows which keys are set. Scan the QR code to type them on your phone instead of the remote; the TV checks each one and ticks it off on both screens. The page runs on the TV only while this screen is open, so use it on your home network.</p>
-        </div>
-        <div class="item" id="debrid">
-          <h3>Debrid account</h3>
-          <p>Choose Real-Debrid or AllDebrid and add its token (from <i>real-debrid.com/apitoken</i> or <i>alldebrid.com/apikeys</i>). Every stream plays through this account. Kinema shows <i>Connected</i> once the token works.</p>
-        </div>
-        <div class="item" id="sources">
-          <h3>Sources</h3>
-          <p>The indexer asked for streams: Torrentio or Peerflix. No account details are sent to it. Try the other one if a title has few sources.</p>
-        </div>
-        <div class="item" id="catalog">
-          <h3>Catalog</h3>
-          <p>Browse and search with Cinemeta (no key) or TMDB first; the other only fills in missing details. TMDB needs your own <i>API Read Access Token</i> from themoviedb.org/settings/api. With it, Home, Shows and Movies also get <i>Trending</i> and <i>Top rated</i> rows; without it they are left out.</p>
-          <p><b>Search</b>: type on the keyboard on the left, or press the microphone and say a title. Results change as you type, with suggestions under the keys; the keyboard key at the bottom opens the TV's own keyboard. The first time, Kinema asks to use the microphone. Searches that led somewhere are listed under the keys, kept on the TV; <i>Clear recent searches</i> removes them. People and the Anime, Korean and Indian categories need TMDB.</p>
-        </div>
-        <div class="item" id="playback">
-          <h3>Playback</h3>
-          <p><b>When you press Play</b>: <i>Show the list</i>; <i>Best 4K</i> or <i>Best 1080p</i>, the best source up to that quality, taking the release like the last one you played when it is within it; or <i>From your account</i>, only a source already in your debrid account, with the list when there is none. Releases with DTS or TrueHD audio are passed over unless External player is on. Back while it prepares, or <i>Other sources</i> in the player, opens the list; from the player, the one you pick starts where you were.</p>
-          <p><b>Play the next episode</b>: when the credits start, a 10-second countdown plays the next one in the same version. <i>Watch credits</i> stays.</p>
-          <p><b>Skip intros and recaps</b>: <i>Show a button</i> (press OK to skip), <i>Skip automatically</i>, or <i>Off</i>. Times come from <a href="https://introdb.app">IntroDB</a>, which gets the IMDb ID, season and episode you play.</p>
-          <p><b>External player</b>: opens sources in an app such as VLC, for formats the TV can't play. That app gets the stream link, and Kinema can't track your progress there.</p>
-        </div>
-        <div class="item" id="subtitles">
-          <h3>Subtitles and audio</h3>
-          <p><b>Subtitles</b> on when available, in your languages, most wanted first. Forced subtitles for foreign dialogue always show.</p>
-          <p><b>Audio language</b>, or the video's default. <b>Subtitle style</b>: a soft shadow or a black box, in three sizes.</p>
-          <p><b>OpenSubtitles</b> (optional): with your free API key, the player's captions button can search online when a video has nothing in your language. Signing in raises the daily download limit.</p>
-        </div>
-      </div>
-      <p style="margin-top:24px">The keys in the player are on the <a href="/features/#player">features page</a>. Something not working? <a href="https://github.com/PasinduYeshan/kinema-tv/issues">Open an issue</a> with your TV model.</p>
+    <div>
+      <section class="walk" id="start" aria-labelledby="start-title">
+        <header>
+          <span class="eyebrow">Guide 1 · About five minutes</span>
+          <h2 id="start-title">Get started</h2>
+          <p>All Kinema needs is your Real-Debrid or AllDebrid account. There is no Kinema account, and nothing to sign up for.</p>
+        </header>
+        <ol class="do">
+          <li>
+            <h3>Install the APK</h3>
+            <p>On the TV, open the free <i>Downloader</i> app and enter <code>github.com/PasinduYeshan/kinema-tv/releases/latest/download/kinema-tv.apk</code>, or use adb from a computer. Both are on the <a href="/#install">home page</a>. A newer APK installs over the old one and keeps everything.</p>
+          </li>
+          <li>
+            <h3>Add your debrid key from your phone</h3>
+            <p>Open <b>Settings › From your phone</b> and scan the QR code. On the page it opens, paste your token from <i>real-debrid.com/apitoken</i> or <i>alldebrid.com/apikeys</i>. The TV checks it and ticks it off on both screens.</p>
+            <div class="tv"><div class="screen"><img src="/img/phone.webp" width="1600" height="900" loading="lazy" alt="Settings, From your phone: a QR code beside a checklist with the debrid account Connected and TMDB and OpenSubtitles Not set"></div></div>
+            <p class="tip"><b>Home network only.</b> The page runs on the TV itself, only while that screen is open, at an address that changes each time. You can also type keys with the remote in Settings › Debrid account.</p>
+          </li>
+          <li>
+            <h3>Optional: add TMDB</h3>
+            <p>A free <i>API Read Access Token</i> from <i>themoviedb.org/settings/api</i>, pasted the same way, adds people, cast, More like this, Trending and Top rated rows, Anime, Korean and Indian, and more ways to order a category. Switch <b>Settings › Catalog</b> to TMDB to browse with it first.</p>
+          </li>
+          <li>
+            <h3>Optional: your languages</h3>
+            <p>In <b>Settings › Subtitles and audio</b>, put your subtitle languages in order and pick an audio language. To search for subtitles online, add a free OpenSubtitles API key.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="walk" id="find" aria-labelledby="find-title">
+        <header>
+          <span class="eyebrow">Guide 2</span>
+          <h2 id="find-title">Find something to watch</h2>
+          <p>Browse Home, search as you type, open a category, or follow an actor.</p>
+        </header>
+        <ol class="do">
+          <li>
+            <h3>Start on Home</h3>
+            <p>Continue watching and your Watchlist come first. Below them, <i>Browse by category</i>, titles like the last one you watched, and rows for the genres you watch most. Shows and Movies have their own tabs.</p>
+            <div class="tv"><div class="screen"><img src="/img/home-categories.webp" width="1600" height="900" loading="lazy" alt="Home with a Browse by category row of tinted tiles (Action, Comedy, Drama, Crime, Thriller, Sci-fi) above Trending shows"></div></div>
+          </li>
+          <li>
+            <h3>Search as you type</h3>
+            <p>Press Up to the top bar and choose the magnifier. Type on the keyboard on the left; results change beside it with each letter, and suggestions under the keys offer categories, people and titles. <span class="key">Space</span> <span class="key">⌫</span> and <span class="key">Clear</span> sit under the letters, and the keyboard key opens the TV's own keyboard for other languages.</p>
+            <div class="tv"><div class="screen"><img src="/img/search.webp" width="1600" height="900" loading="lazy" alt="Search for crime: Kinema's keyboard on the left with Crime shows and Crime movies suggested as categories under it, then matching titles, and a grid of results with All, Shows and Movies filters on the right"></div></div>
+            <p class="tip"><b>Say it instead.</b> Press the microphone beside the box and say a title: it pulses while it listens and the words fill the box. The first time, Kinema asks to use the microphone.</p>
+          </li>
+          <li>
+            <h3>Follow a person</h3>
+            <p>Type a name and pick the person from the suggestions. Their page lists what they're best known for, as Shows or Movies. Needs TMDB.</p>
+            <div class="pair">
+              <figure><div class="tv"><div class="screen"><img src="/img/search-person.webp" width="1600" height="900" loading="lazy" alt="Search for keanu with Keanu Reeves suggested as a person at the top of the list"></div></div><figcaption>Pick the person from the suggestions.</figcaption></figure>
+              <figure><div class="tv"><div class="screen"><img src="/img/person.webp" width="1600" height="900" loading="lazy" alt="Keanu Reeves's page with Movies selected: The Matrix, Ballerina, John Wick: Chapter 4 and more"></div></div><figcaption>Their page, best known first.</figcaption></figure>
+            </div>
+          </li>
+          <li>
+            <h3>Browse a category</h3>
+            <p>Pick a tile on Home or in Search, or a suggestion such as <i>Crime shows</i>. Choose Shows or Movies and, with TMDB, Popular, Top rated or Newest. More titles load as you go down.</p>
+            <div class="tv"><div class="screen"><img src="/img/category.webp" width="1600" height="900" loading="lazy" alt="The Crime category page with Shows and Top rated selected"></div></div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="walk" id="play" aria-labelledby="play-title">
+        <header>
+          <span class="eyebrow">Guide 3</span>
+          <h2 id="play-title">Play a title</h2>
+          <p>Open a title, press Play, and either pick a source or let Kinema pick one for you.</p>
+        </header>
+        <ol class="do">
+          <li>
+            <h3>Read the title page</h3>
+            <p>The gold button plays: it says <i>Continue S2 E7</i>, <i>Resume</i> or <i>Play</i>. The round buttons beside it say their name when focused.</p>
+            <ul class="rbtns" aria-label="Title page buttons">
+              <li class="play"><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>Play</span>Continue, Resume or Play</li>
+              <li><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m10 8 5 4-5 4Z"/></svg></span>Trailer</li>
+              <li><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span>Watchlist</li>
+              <li><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></span>Mark watched (films)</li>
+              <li><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Cast</li>
+              <li><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="16" rx="1"/><rect x="14" y="4" width="6" height="16" rx="1"/></svg></span>More like this</li>
+              <li><span class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>About</li>
+            </ul>
+            <div class="tv"><div class="screen"><img src="/img/title-movie.webp" width="1600" height="900" loading="lazy" alt="The Matrix's page: 1999, 136 min, TMDB 8.3, its story, Play in gold, and round buttons with Trailer focused and named"></div></div>
+            <p>Cast and More like this need TMDB; the trailer opens in the YouTube app and Back returns here. For a show, pick a season tab and an episode in the row under it; <span class="key hold">OK</span> on an episode marks it watched or not.</p>
+          </li>
+          <li>
+            <h3>Choose what Play does</h3>
+            <p>In <b>Settings › Playback › When you press Play</b>:</p>
+            <dl class="defs">
+              <dt>Show the list</dt><dd>Every press of Play opens the sources so you pick.</dd>
+              <dt>Best 4K</dt><dd>Starts the best source up to 4K. The release like the last one you played comes first.</dd>
+              <dt>Best 1080p</dt><dd>The same, never above 1080p. Good for slower connections and TVs that struggle with 4K.</dd>
+              <dt>From your account</dt><dd>Only a source already in your debrid account, so it starts at once. With none, the list opens and says so.</dd>
+            </dl>
+            <div class="tv"><div class="screen"><img src="/img/play-choice.webp" width="1600" height="900" loading="lazy" alt="Settings, Playback, When you press Play: Show the list, Best 4K (ticked), Best 1080p and From your account"></div></div>
+            <p class="tip"><b>Change your mind?</b> Press <span class="key">Back</span> while a source prepares to see the list instead. When Kinema picks, it passes over DTS and TrueHD audio unless External player is on.</p>
+          </li>
+          <li>
+            <h3>Pick a source</h3>
+            <p>Sources are ranked best first, in columns for quality, release, size and seeders. What the labels mean:</p>
+            <dl class="defs">
+              <dt>Like the last episode you played</dt><dd>The same version as last time, so the picture and sound match.</dd>
+              <dt>In your account</dt><dd>Already in your debrid account; it starts at once.</dd>
+              <dt>DV, HDR10+, HDR10</dt><dd>Dolby Vision and HDR. Your TV needs to support them.</dd>
+              <dt>DDP 5.1, Atmos</dt><dd>The audio. DTS and TrueHD may need an external player.</dd>
+            </dl>
+            <div class="tv"><div class="screen"><img src="/img/sources.webp" width="1600" height="900" loading="lazy" alt="Sources in columns for quality, release, size and seeders, with a Filter button. The first row is marked Like the last episode you played, and two rows are labelled In your account"></div></div>
+          </li>
+          <li>
+            <h3>Filter the list</h3>
+            <p><i>Filter</i>, at the top right, opens Quality and Audio side by side. Each choice shows how many sources it leaves. <span class="key">Back</span> closes the panel; <i>Clear filters</i> resets both. The list opens on the best four of each quality; <i>Show all</i> has the rest.</p>
+            <div class="tv"><div class="screen"><img src="/img/filters.webp" width="1600" height="900" loading="lazy" alt="The Filter sources panel beside the list: Quality with 4K checked and Audio with English checked, each choice with a count, and Clear filters"></div></div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="walk" id="watching" aria-labelledby="watching-title">
+        <header>
+          <span class="eyebrow">Guide 4</span>
+          <h2 id="watching-title">While you watch</h2>
+          <p>The player is made for the remote. These are all the keys you need.</p>
+        </header>
+        <ol class="do">
+          <li>
+            <h3>The keys</h3>
+            <dl class="defs">
+              <dt><span class="key">OK</span></dt><dd>Pause, and show the controls.</dd>
+              <dt><span class="key">◀</span> <span class="key">▶</span></dt><dd>Back or forward 10 seconds.</dd>
+              <dt><span class="key">Back</span></dt><dd>Pause and open the title panel.</dd>
+              <dt><span class="key">Back</span> <span class="key">Back</span></dt><dd>Leave for the title's page. Your place is saved.</dd>
+              <dt>Captions button</dt><dd>In the controls: subtitles, audio and online search.</dd>
+            </dl>
+          </li>
+          <li>
+            <h3>The title panel</h3>
+            <p><span class="key">Back</span> while playing opens it over the paused picture: <i>Resume playing</i>, <i>Play from beginning</i>, <i>Next episode</i>, <i>Other sources</i> and <i>Episodes and more</i>.</p>
+            <div class="pair">
+              <figure><div class="tv"><div class="screen"><img src="/img/panel.webp" width="1280" height="720" loading="lazy" alt="Title panel over a paused episode with Resume playing, Play from beginning, Next episode, Other sources and Episodes and more"></div></div><figcaption>Back opens the title panel.</figcaption></figure>
+              <figure><div class="tv"><div class="screen"><img src="/img/other-sources.webp" width="1600" height="900" loading="lazy" alt="Sources opened from the player with the playing source first, marked Playing now, OK carries on"></div></div><figcaption>Other sources starts where you were.</figcaption></figure>
+            </div>
+          </li>
+          <li>
+            <h3>Subtitles and audio</h3>
+            <p>Press <span class="key">OK</span>, then the captions button. Pick a subtitle or audio track, <i>Off</i>, or <i>Find more online</i> to search OpenSubtitles. Your choice carries over to the next episode. <i>Style</i> sets a shadow or a black box, in three sizes.</p>
+            <div class="tv"><div class="screen"><img src="/img/tracks.webp" width="1600" height="900" loading="lazy" alt="Subtitles and audio panel with the audio track, subtitle tracks, Find more online and Style"></div></div>
+          </li>
+          <li>
+            <h3>Skip, and the next episode</h3>
+            <p>A <i>Skip intro</i> or <i>Skip recap</i> button appears in the corner, already focused: press <span class="key">OK</span>. When the credits start, the next episode counts down from 10 and starts in the same version; <i>Watch credits</i> stays. Both can be changed in Settings › Playback.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="walk" id="pick-up" aria-labelledby="pickup-title">
+        <header>
+          <span class="eyebrow">Guide 5</span>
+          <h2 id="pickup-title">Pick up where you were</h2>
+          <p>Kinema remembers your place in every movie and episode, on the TV.</p>
+        </header>
+        <ol class="do">
+          <li>
+            <h3>Continue watching</h3>
+            <p>OK on a poster in Continue watching opens a Resume screen with <i>Resume</i> focused: press <span class="key">OK</span> again to carry on. <i>Play from beginning</i>, <i>Episodes and more</i> and <i>Next episode</i> are under it.</p>
+            <div class="tv"><div class="screen"><img src="/img/resume.webp" width="1600" height="900" loading="lazy" alt="FROM's Resume screen: S2:E7 Belly of the Beast with its story, 47 min left, Resume S2 E7 focused, then Play from beginning, Episodes and more and Next episode S2 E8"></div></div>
+          </li>
+          <li>
+            <h3>Tidy the row</h3>
+            <p><span class="key hold">OK</span> on a poster in Continue watching takes it off the row. Its place is kept, and playing it again brings it back.</p>
+          </li>
+          <li>
+            <h3>Watchlist and history</h3>
+            <p>The Watchlist tab lists what you added, with what's next for each show. <i>History</i>, in the same tab, lists what you played by day; <i>Clear history</i> empties it and keeps your places.</p>
+            <div class="tv"><div class="screen"><img src="/img/watchlist.webp" width="1600" height="900" loading="lazy" alt="Watchlist tab with All, Shows and Movies filters and posters marked Next: S4 E6, Not started and Watched"></div></div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="walk" id="settings" aria-labelledby="settings-title">
+        <header>
+          <span class="eyebrow">Guide 6</span>
+          <h2 id="settings-title">Settings</h2>
+          <p>What each part of Settings does. Press <span class="key">Right</span> from the menu to change a page; only the focused choice shows its help.</p>
+        </header>
+        <div class="tv" style="max-width:760px;margin-bottom:30px"><div class="screen"><img src="/img/playback.webp" width="1600" height="900" loading="lazy" alt="Settings, Playback: When you press Play set to Best 4K, Play the next episode on, Skip intros and recaps set to Show a button, and External player off"></div></div>
+        <dl class="defs">
+          <dt id="phone">From your phone</dt><dd>Which keys are set, and a QR code to type them on your phone instead of the remote.</dd>
+          <dt id="debrid">Debrid account</dt><dd>Real-Debrid or AllDebrid, and its token. Every stream plays through this account; <i>Connected</i> means the token works.</dd>
+          <dt id="sources">Sources</dt><dd>Where streams are found: Torrentio or Peerflix. No account details are sent to it. Try the other one if a title has few sources.</dd>
+          <dt id="catalog">Catalog</dt><dd>Browse with Cinemeta (no key) or TMDB first; the other fills in missing details. Your TMDB token goes here too.</dd>
+          <dt id="playback">Playback</dt><dd><i>When you press Play</i>, <i>Play the next episode</i>, <i>Skip intros and recaps</i> (a button, automatically, or off) and <i>External player</i>, which hands streams to an app such as VLC. That app gets the stream link, and Kinema can't track your progress there.</dd>
+          <dt id="subtitles">Subtitles and audio</dt><dd>Subtitle languages in order, audio language, subtitle style, and your OpenSubtitles key.</dd>
+          <dt id="about">About</dt><dd>The version, credits, and a QR code to this site.</dd>
+        </dl>
+      </section>
+
+      <section class="walk" id="help" aria-labelledby="help-title">
+        <header>
+          <span class="eyebrow">Guide 7</span>
+          <h2 id="help-title">When something's wrong</h2>
+          <p>The usual fixes. If none helps, <a href="https://github.com/PasinduYeshan/kinema-tv/issues">open an issue</a> with your TV model and Kinema's version from Settings › About.</p>
+        </header>
+        <dl class="defs">
+          <dt>"Try another stream"</dt><dd>Kinema couldn't tell which file in that source is your episode, so it stopped instead of playing the wrong one. Pick another source.</dd>
+          <dt>A source won't play</dt><dd>Choose <i>Pick another source</i>. The one that failed stays marked in the list, so you can tell them apart.</dd>
+          <dt>No sound, or no picture</dt><dd>The release may use audio or video your TV can't decode, such as DTS, TrueHD or Dolby Vision. Pick another, or turn on External player and use VLC or Kodi.</dd>
+          <dt>Nothing "In your account"</dt><dd>From your account only plays what's already in your debrid account; with none, the list opens. Pick one there.</dd>
+          <dt>No people, cast or Trending</dt><dd>These need a TMDB token. Add it from your phone.</dd>
+          <dt>Few or no sources</dt><dd>Switch Settings › Sources to the other provider. A title that isn't out yet has none.</dd>
+        </dl>
+      </section>
     </div>
-  </section>
+  </div>
 </main>
 
 <footer class="site-foot">
@@ -125,5 +288,6 @@
     </div>
   </div>
 </footer>
+<script src="/site.js" defer></script>
 </body>
 </html>
