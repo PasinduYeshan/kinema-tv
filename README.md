@@ -28,8 +28,6 @@ language. No account with us, no ads, no tracking.
 
 - [What makes it different](#what-makes-it-different)
 - [New in 1.2](#new-in-12)
-- [New in 1.1](#new-in-11)
-- [New in 1.0](#new-in-10)
 - [Also in the app](#also-in-the-app)
 - [What it doesn't do](#what-it-doesnt-do)
 - [Install](#install)
@@ -117,65 +115,43 @@ language. No account with us, no ads, no tracking.
 - More TVs that showed a green screen with sound now show the picture, and
   poster rows return to the poster you left.
 
-## New in 1.1
-
-- **A page for every title.** The backdrop, *Continue S2 E7* with how far you
-  got, and the seasons with their episodes in a row: move along it to read
-  each episode's story, and hold OK to mark one watched.
-- **Skip intros, recaps and credits.** A small *Skip intro* or *Skip recap*
-  button shows while one plays; OK skips it. Settings → Playback can skip them
-  automatically instead, or turn this off. Times come from
-  [IntroDB](https://introdb.app), a shared list kept by viewers: Kinema sends
-  it the IMDb ID, season and episode you play, in the background, so playback
-  never waits on it. An episode nobody has timed plays as before.
-- **Trending and Top rated** rows on Home, Shows and Movies with a TMDB token.
-- **Voice and recent searches.** Say a title; searches that led somewhere
-  wait under the keyboard.
-- **Continue watching you can tidy.** Hold OK on a poster in *Continue
-  watching* to take it off the row; it keeps its place and comes back when
-  you play it again.
-- **Watch history.** *History* in the Watchlist tab lists each movie and
-  episode you played, by day, with the time and where it stands. *Clear
-  history* empties it. It stays on the TV.
-
-## New in 1.0
-
-- **The next episode, automatically.** When the credits start (or thirty
-  seconds before the end, if their time isn't known), the next one shows with
-  a 10-second countdown. Then the next episode
-  starts in the same version you were watching, with no source list; if that
-  version isn't there, the source list opens. The countdown waits while the
-  video is paused, *Watch credits* keeps you on the credits, and
-  Settings → Playback turns it off.
-- **Up next and Finished screens.** Stay for the credits and an *Up next*
-  screen shows the next episode's story. After a film or the last episode, a
-  *Finished* screen marks it watched, with *Watch again*.
-- **Where you are, on every poster.** A progress bar, the episode (S2 E4) and
-  the time left (19 min left) on Home and in every row.
-- **Watchlist.** A *Watchlist* button on every title, a Watchlist row on Home,
-  and a Watchlist tab with All, Shows and Movies filters. Each show says
-  *Next: S4 E6*, and one with an episode out in the last 14 days gets a
-  *New episode* badge.
-
 ## Also in the app
 
-- **Catalog from Cinemeta or TMDB**: popular and genre rows, seasons and
-  episodes, and ratings. TMDB is optional and uses your own token; it adds
-  people, cast, *More like this*, Trending and Top rated, and Anime, Korean
-  and Indian.
+- **A page for every title**: the backdrop, how far you got, and the seasons
+  with their episodes in a row; hold OK on one to mark it watched.
+- **The next episode, automatically**: when the credits start, a 10-second
+  countdown plays it in the same version you were watching. *Watch credits*
+  stays, and an *Up next* screen shows the next episode's story. After a film
+  or the last episode, a *Finished* screen offers *Watch again*.
+- **Skip intros, recaps and credits**: a small *Skip intro* button while one
+  plays, or skip automatically. Times come from
+  [IntroDB](https://introdb.app), which gets the IMDb ID, season and episode
+  you play.
+- **Where you are, on every poster**: a progress bar, the episode (S2 E4) and
+  the time left. Hold OK on a poster in *Continue watching* to take it off the
+  row.
+- **Watchlist and history**: each show says what's next (*Next: S4 E6*), new
+  episodes get a badge, and *History* lists what you played by day. All of it
+  stays on the TV.
+- **Catalog from Cinemeta or TMDB**: popular, genre, Trending and Top rated
+  rows, seasons, episodes and ratings. TMDB is optional and uses your own
+  token; it adds people, cast, *More like this*, and Anime, Korean and Indian.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
   Dolby Vision, HDR10+, audio, codec and language labels. Cinema recordings
-  (CAM, telesync, screener) and repeats of the same release are hidden. The
-  list opens on the best four of each quality, with the film's own audio
-  language first, and *Show all* has the rest; size never hides a source.
+  and repeats of the same release are hidden, and *Show all* has the rest;
+  size never hides a source.
 - **A player for the remote** (Media3): OK pauses, Left and Right seek 10
-  seconds, Back opens the title panel. Media keys work too. All the keys are
-  in the [guide](https://kinematv.yeshandev.com/guide/#watching).
+  seconds, Back opens the title panel. All the keys are in the
+  [guide](https://kinematv.yeshandev.com/guide/#watching).
 - **Subtitle style**: a soft shadow or a black box, in three sizes, lifted
   above the player controls.
 - **External player**: hand a stream to VLC or Kodi for formats your TV can't
   play.
 - **Your tokens stay on the TV**, encrypted with an Android Keystore key.
+
+Every feature, with pictures, is on the
+[features page](https://kinematv.yeshandev.com/features/); what changed in
+each version is in [Releases](https://github.com/PasinduYeshan/kinema-tv/releases).
 
 ## What it doesn't do
 
