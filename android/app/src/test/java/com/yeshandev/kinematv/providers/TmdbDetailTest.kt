@@ -84,6 +84,45 @@ class TmdbDetailTest {
     }
 
     @Test
+    fun theTrailerIsAnOfficialYouTubeTrailerBeforeATeaser() {
+        val videos = kotlinx.serialization.json.Json.parseToJsonElement(
+            """[{"site":"Vimeo","type":"Trailer","key":"abcdefghijk","official":true},
+               {"site":"YouTube","type":"Teaser","key":"teaser00001","official":true},
+               {"site":"YouTube","type":"Trailer","key":"fanmade0001","official":false},
+               {"site":"YouTube","type":"Trailer","key":"official001","official":true},
+               {"site":"YouTube","type":"Trailer","key":"bad key!","official":true}]""",
+        ).let { it as kotlinx.serialization.json.JsonArray }
+        assertEquals("official001", Tmdb.trailer(videos))
+        assertEquals("teaser00001", Tmdb.trailer(videos.filter { it.toString().contains("Teaser") }))
+        assertEquals(null, Tmdb.trailer(emptyList()))
+    }
+
+    @Test
+    fun castComesInBillingOrderUpToTwelveAndOnlyWhenAsked() = runBlocking {
+        val tmdb = Tmdb({ "token" }, server.url("/"))
+        val ref = TitleRef("tmdb:movie:9", Kind.Movie, "Film")
+        val people = (1..15).reversed().joinToString(",") { """{"name":"P$it","character":"R$it","order":$it,"profile_path":"/p$it.jpg"}""" }
+        reply("""{"cast":[$people]}""")
+        val cast = tmdb.cast(ref)
+        assertEquals(12, cast.size)
+        assertEquals("P1", cast.first().name)
+        assertEquals("R1", cast.first().role)
+        assertEquals("https://image.tmdb.org/t/p/w185/p1.jpg", cast.first().photo)
+        assertEquals("/movie/9/credits", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
+    fun moreLikeThisFallsBackToSimilarWhenThereAreNoRecommendations() = runBlocking {
+        val tmdb = Tmdb({ "token" }, server.url("/"))
+        val ref = TitleRef("tmdb:tv:7", Kind.Series, "Show")
+        reply("""{"results":[]}""")
+        reply("""{"results":[{"id":8,"name":"Other","first_air_date":"2020-01-01"}]}""")
+        val similar = tmdb.similar(ref)
+        assertEquals(listOf("tmdb:tv:8"), similar.map { it.id })
+        assertEquals(listOf("/tv/7/recommendations", "/tv/7/similar"), listOf(server.takeRequest(), server.takeRequest()).map { it.url.encodedPath })
+    }
+
+    @Test
     fun detailCarriesTheReleaseDayAndOriginalLanguage() = runBlocking {
         val tmdb = Tmdb({ "token" }, server.url("/"))
         reply("""{"id":8,"title":"Le Bossu","imdb_id":"tt7654321","release_date":"2027-02-03","original_language":"FR"}""")

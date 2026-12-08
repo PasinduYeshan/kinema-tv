@@ -81,6 +81,8 @@ data class TitleDetail(
     val originalLanguage: String? = null,
     /** The main language of the production country, a guess for when nothing states it. */
     val countryLanguage: String? = null,
+    /** The YouTube video ID of the title's trailer (TMDB). */
+    val trailer: String? = null,
 ) {
     /** The film's own audio language: stated if known, else guessed from its country. */
     val ownLanguage: String? get() = originalLanguage ?: countryLanguage
@@ -100,6 +102,9 @@ data class TitleDetail(
             .firstOrNull { it.season > season || (it.season == season && it.episode > episode) }
     }
 }
+
+/** Someone in a title's cast: their name, who they play, and a photo when there is one. */
+data class CastMember(val name: String, val role: String? = null, val photo: String? = null)
 
 /** One catalog row on Home. */
 data class Shelf(val title: String, val items: List<TitleRef>)

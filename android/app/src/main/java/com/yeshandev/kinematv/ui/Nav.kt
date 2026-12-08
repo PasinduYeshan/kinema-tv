@@ -31,9 +31,6 @@ object Handoff {
     /** The sources page whose playback starts at the beginning, not where it stopped: Play from beginning went to it. Read once. */
     @Volatile var fromStart: String? = null
 
-    /** The sources page to show as a list even with Play without the list on: the Sources button went to it. Read once. */
-    @Volatile var listOnly: String? = null
-
     /**
      * The source the player left for the list (Other sources, or after it failed), so the
      * list can put it first and mark it. Read once by the sources page of [Switched.key].

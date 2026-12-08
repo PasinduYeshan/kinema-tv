@@ -29,6 +29,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" android:mimeType="video/*" />
         </intent>
+        <!-- Trailers: the YouTube app. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="vnd.youtube" />
+        </intent>
         <!-- Voice search: the TV's speech service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

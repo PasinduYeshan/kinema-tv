@@ -21,7 +21,7 @@ language. No account with us, no ads, no tracking.
 > and series. This is an unofficial Android TV client that reuses Kinema's
 > `kinema-core` rules. Please report issues with this app here, not upstream.
 
-![Kinema on Android TV: a show's page with its backdrop, Continue S2 E7 with 47 min left, the seasons, and the episodes in a row that moves with the remote](docs/media/title-page.gif)
+![Kinema on Android TV: a show's page with its backdrop, Continue S2 E7 with 47 min left, round buttons for Trailer, Watchlist, Cast, More like this and About that name themselves on focus, the seasons, and the episodes in a row that moves with the remote](docs/media/title-page.gif)
 
 ## Contents
 
@@ -77,7 +77,9 @@ language. No account with us, no ads, no tracking.
   history* empties it. It stays on the TV.
 - **A page for every title.** The backdrop, *Continue S2 E7* with how far you
   got, and the seasons with their episodes in a row: move along it to read
-  each episode's story, and hold OK to mark one watched.
+  each episode's story, and hold OK to mark one watched. With TMDB, round
+  buttons open the trailer in the YouTube app, the cast, and titles like this
+  one.
 - **Filter the sources.** *Filter* opens a panel beside the list: quality
   (4K, 1080p, 720p) in one column, audio language for dubbed releases in the
   other, with how many sources each choice leaves. Sources already in your
