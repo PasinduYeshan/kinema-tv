@@ -31,9 +31,18 @@ object Handoff {
     /** The sources page to show as a list even with Play without the list on: the Sources button went to it. Read once. */
     @Volatile var listOnly: String? = null
 
+    /**
+     * The source the player left for the list (Other sources, or after it failed), so the
+     * list can put it first and mark it. Read once by the sources page of [Switched.key].
+     */
+    @Volatile var switched: Switched? = null
+
     /** The audio and subtitle tracks of the episode just left for the next one, by title ID. */
     @Volatile var carriedTracks: Pair<String, List<uniffi.kinema_tv_core.Track>>? = null
 }
+
+/** A source the player left: `stream` is its info hash and file index; `failed` when it couldn't play. */
+class Switched(val key: String, val stream: String, val failed: Boolean)
 
 /** What the player needs. `url` is the debrid link: memory only. */
 class PlayRequest(val target: PlayTarget, val url: String, val stream: StreamCandidate, val fileName: String)

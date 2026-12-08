@@ -26,6 +26,7 @@ language. No account with us, no ads, no tracking.
 ## Contents
 
 - [What makes it different](#what-makes-it-different)
+- [New in 1.1](#new-in-11)
 - [New in 1.0](#new-in-10)
 - [Also in the app](#also-in-the-app)
 - [What it doesn't do](#what-it-doesnt-do)
@@ -58,7 +59,7 @@ language. No account with us, no ads, no tracking.
 - **Smooth on the TV you already have.** 8 to 20 ms a frame in the release
   build, on a 32-bit TV too.
 
-![Sources for an episode in columns for quality, release, size and seeders. The first row is marked Like the last episode you played, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg)
+![Sources for an episode in columns for quality, release, size and seeders, with a Filter button. The first row is marked Like the last episode you played, two rows are labelled In your account, and others carry Dolby Vision, HDR10+, audio and codec labels](docs/screenshots/sources.jpg)
 
 ## New in 1.1
 
@@ -77,6 +78,22 @@ language. No account with us, no ads, no tracking.
 - **A page for every title.** The backdrop, *Continue S2 E7* with how far you
   got, and the seasons with their episodes in a row: move along it to read
   each episode's story, and hold OK to mark one watched.
+- **Filter the sources.** *Filter* opens a panel beside the list: quality
+  (4K, 1080p, 720p) in one column, audio language for dubbed releases in the
+  other, with how many sources each choice leaves. Sources already in your
+  debrid account are marked *In your account*: they start at once.
+
+  ![The sources list for an episode. Filter opens a panel beside it; 4K and then English are picked, the counts change with each choice, and Back shows the list with 4K and English audio above it](docs/media/source-filters.gif)
+
+- **Play without the list.** Settings → Playback → *When you press Play* can
+  play the best source (the release like the last one you played, else the
+  best one) or only one already in your debrid account. Releases with DTS or
+  TrueHD audio are passed over unless External player is on. Not the one you
+  wanted? *Other sources* in the player opens the list with the playing source
+  first, and the one you pick starts where you were. A source that won't play
+  offers *Pick another source*.
+
+  ![An episode playing. Back opens the title panel; Other sources opens the list, where the playing source is first, marked Playing now, OK carries on, under a line saying the source you pick starts where you were](docs/media/other-sources.gif)
 
 ## New in 1.0
 
@@ -106,25 +123,16 @@ language. No account with us, no ads, no tracking.
   the words fill it as you speak. The first time, Kinema asks to use the
   microphone. Searches that led to a title wait under the box, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
-  Dolby Vision, HDR10+, audio, codec and language labels. *Filter* opens a
-  panel to narrow them by quality (4K, 1080p, 720p) and by audio language
-  for dubbed releases, with a count beside each choice. Sources
-  already in your debrid account are marked *In your account*: they start at
-  once. Cinema recordings (CAM, telesync, screener) and repeats of the same
+  Dolby Vision, HDR10+, audio, codec and language labels, and a *Filter* for
+  quality and audio language. Cinema recordings (CAM, telesync, screener) and repeats of the same
   release are hidden. The list opens on the best four of each quality, with
   the film's own audio language first, and *Show all* has the rest; size
   never hides a source.
-- **When you press Play** (a setting): *Show the list*, *Play the best
-  source* (the release like the last one you played, else the best one), or
-  *Play from your account* (only a source already in your debrid account;
-  with none, the list opens). Releases with DTS or TrueHD audio are passed
-  over unless External player is on. Back while it prepares, or *Sources* on
-  the title's page, opens the list.
 - **Titles not out yet** stay out of the browse rows. Search still finds
   them, with the release day on the poster, and their page says when they
   come out instead of offering Play.
 - **A player for the remote** (Media3): OK pauses, Left and Right seek 10
-  seconds, Back opens the title panel. Media keys work too. All the keys are
+  seconds, Back opens the title panel with *Other sources*. Media keys work too. All the keys are
   on the [website](https://kinematv.yeshandev.com/features/#player).
 - **Subtitle style**: a soft shadow or a black box, in three sizes, lifted
   above the player controls.

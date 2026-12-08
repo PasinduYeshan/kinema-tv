@@ -160,7 +160,13 @@ private const val SUBTITLE_DIR = "subtitles"
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNext: (PlayTarget, Boolean) -> Unit) {
+fun PlayerScreen(
+    app: KinemaApp,
+    request: PlayRequest,
+    onExit: () -> Unit,
+    onNext: (PlayTarget, Boolean) -> Unit,
+    onSources: (failed: Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val target = request.target
     var error by remember { mutableStateOf<String?>(null) }
@@ -866,6 +872,7 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                     player.play()
                 },
                 onNext = ::goNext,
+                onSources = { onSources(false) },
                 onExit = onExit,
             )
             Overlay.UpNext -> next?.let { n ->
@@ -922,7 +929,10 @@ fun PlayerScreen(app: KinemaApp, request: PlayRequest, onExit: () -> Unit, onNex
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(message, style = MaterialTheme.typography.titleMedium, color = Palette.error)
-                Button(onClick = onExit, modifier = Modifier.focusRequester(actionFocus)) { Text("Back") }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
+                    Button(onClick = { onSources(true) }, modifier = Modifier.focusRequester(actionFocus)) { Text("Pick another source") }
+                    OutlinedButton(onClick = onExit) { Text("Back") }
+                }
             }
         } else if (ended) {
             val n = next
@@ -1379,6 +1389,7 @@ private fun InfoPanel(
     onResume: () -> Unit,
     onRestart: () -> Unit,
     onNext: (PlayTarget) -> Unit,
+    onSources: () -> Unit,
     onExit: () -> Unit,
 ) {
     val episode = detail?.episodes?.firstOrNull { it.season == target.season && it.episode == target.episode }
@@ -1420,6 +1431,7 @@ private fun InfoPanel(
             PanelAction(R.drawable.ic_play, "Resume playing", onResume, Modifier.focusRequester(firstFocus))
             PanelAction(R.drawable.ic_restart, "Play from beginning", onRestart)
             if (next != null) PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${next.label}", { onNext(next) })
+            PanelAction(R.drawable.ic_sources, "Other sources", onSources)
             PanelAction(R.drawable.ic_close, "Exit player", onExit)
         }
     }

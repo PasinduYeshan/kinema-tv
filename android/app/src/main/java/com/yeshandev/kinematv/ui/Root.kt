@@ -172,12 +172,15 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             if (auto) Handoff.autoPlay = null
             val listOnly = remember(key) { key != null && Handoff.listOnly == key }
             if (listOnly) Handoff.listOnly = null
+            val switched = remember(key) { Handoff.switched?.takeIf { it.key == key } }
+            if (switched != null) Handoff.switched = null
             if (target == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
             else SourcesScreen(
                 app,
                 target,
                 autoPlay = auto,
-                listOnly = listOnly,
+                listOnly = listOnly || switched != null,
+                switched = switched,
                 onPlay = { request ->
                     nav.navigate(Routes.player(Handoff.play(request))) {
                         popUpTo(Routes.SOURCES) { inclusive = true }
@@ -201,6 +204,14 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                 onExit = {
                     key?.let(Handoff::dropPlay)
                     nav.popBackStack()
+                },
+                // The list in place of the player; the source picked there resumes where this one was.
+                onSources = { failed ->
+                    key?.let(Handoff::dropPlay)
+                    nav.popBackStack()
+                    val target = Handoff.target(request.target)
+                    Handoff.switched = Switched(target, "${request.stream.infoHash}:${request.stream.fileIndex}", failed)
+                    nav.navigate(Routes.sources(target))
                 },
                 onNext = { next, auto ->
                     key?.let(Handoff::dropPlay)
