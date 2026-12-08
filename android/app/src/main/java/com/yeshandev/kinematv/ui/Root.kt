@@ -48,6 +48,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
+import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleRef
@@ -73,6 +74,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
     val openTitle: (TitleRef) -> Unit = { nav.navigate(Routes.detail(Handoff.title(it))) }
     val openResume: (TitleRef) -> Unit = { nav.navigate(Routes.resume(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
+    val openCategory: (Category, Kind?) -> Unit = { c, kind -> nav.navigate(Routes.category(Handoff.category(c), kind)) }
 
     // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
     val context = LocalContext.current
@@ -152,7 +154,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     val list = rememberLazyListState()
                     SideEffect { tabList = list }
                     when (tabs[tab]) {
-                        TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, list)
+                        TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list)
                         TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, list)
                         TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, list)
                         TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)
@@ -161,7 +163,13 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                 }
             }
         }
-        composable(Routes.SEARCH) { SearchScreen(app, openTitle) }
+        composable(Routes.SEARCH) { SearchScreen(app, openTitle, openCategory) }
+        composable(Routes.CATEGORY) { entry ->
+            val category = entry.arguments?.getString("key")?.let(Handoff::category)
+            val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
+            if (category == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
+            else CategoryScreen(app, category, kind, openTitle)
+        }
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)
             if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })

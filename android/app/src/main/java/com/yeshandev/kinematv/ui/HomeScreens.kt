@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,6 +29,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,7 +71,10 @@ import com.yeshandev.kinematv.data.releasedRecently
 import com.yeshandev.kinematv.data.resumePoint
 import com.yeshandev.kinematv.data.timeLeft
 import com.yeshandev.kinematv.model.TitleDetail
+import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.Genre
+import com.yeshandev.kinematv.data.genreRows
+import com.yeshandev.kinematv.data.historyTitles
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleRef
@@ -87,6 +94,7 @@ fun HomeScreen(
     open: (TitleRef) -> Unit,
     openResume: (TitleRef) -> Unit,
     prefetchResume: (TitleRef) -> Unit,
+    openCategory: (Category, Kind?) -> Unit,
     listState: LazyListState,
 ) {
     val library by app.library.state.collectAsState()
@@ -97,6 +105,22 @@ fun HomeScreen(
     // out of the list, not drawn empty: an empty row would stop Down from reaching the rows below.
     val trending = remember(prefs.providers) { app.catalog.listingSource(Listing.Trending) != null }
     val topRated = remember(prefs.providers) { app.catalog.listingSource(Listing.TopRated) != null }
+    val categories = remember(prefs.providers) { app.catalog.categories() }
+    // Rows from what was watched: titles like the last one, and the genres watched most.
+    val watched = remember(library.history) { library.historyTitles() }
+    val lastWatched = watched.firstOrNull()
+    val genreRows = remember(library.history, library.genres) { library.genreRows() }
+    // Genre rows leave out what the Popular rows already show, as on the Shows and Movies tabs.
+    var popularShows by remember { mutableStateOf(app.catalog.cachedRow(Kind.Series)?.map { it.id }?.toSet().orEmpty()) }
+    var popularMovies by remember { mutableStateOf(app.catalog.cachedRow(Kind.Movie)?.map { it.id }?.toSet().orEmpty()) }
+    val popularIds: (Kind) -> Set<String> = { if (it == Kind.Movie) popularMovies else popularShows }
+    LaunchedEffect(watched.map { it.id }) {
+        // Genres of titles played before they were kept: one light request each, once.
+        watched.filter { it.id !in app.library.state.value.genres }.forEach { ref ->
+            val genres = try { app.catalog.genresOf(ref) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { return@forEach }
+            app.library.noteGenres(ref.id, genres)
+        }
+    }
     // Long press on Continue watching asks to take a title off the row. Focus then goes to
     // the poster that took its place, or to the next row when the row is gone.
     var removing by remember { mutableStateOf<TitleRef?>(null) }
@@ -132,13 +156,25 @@ fun HomeScreen(
             }
         }
         if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }, firstFocus = nextRow) }
-        val catalogFocus = if (saved.isEmpty()) nextRow else null
+        // The row after Continue watching takes focus when that row goes.
+        val tilesFocus = if (saved.isEmpty()) nextRow else null
+        val catalogFocus = tilesFocus.takeIf { categories.isEmpty() }
+        if (categories.isNotEmpty()) {
+            item(key = "categories") { CategoryRow(categories, openCategory, tilesFocus) }
+        }
         if (trending) {
             item(key = "trending-series") { CatalogShelf(app, "Trending shows", Kind.Series, null, open, listing = Listing.Trending, firstFocus = catalogFocus) }
             item(key = "trending-movies") { CatalogShelf(app, "Trending movies", Kind.Movie, null, open, listing = Listing.Trending) }
         }
-        item(key = "series") { CatalogShelf(app, "Popular shows", Kind.Series, null, open, firstFocus = catalogFocus.takeIf { !trending }) }
-        item(key = "movies") { CatalogShelf(app, "Popular movies", Kind.Movie, null, open) }
+        if (lastWatched != null && app.catalog.extrasActive) {
+            item(key = "because-${lastWatched.id}") { SimilarShelf(app, lastWatched, open) }
+        }
+        item(key = "series") {
+            CatalogShelf(app, "Popular shows", Kind.Series, null, open, firstFocus = catalogFocus.takeIf { !trending }, onLoaded = { l -> popularShows = l.map { it.id }.toSet() })
+        }
+        genreRows.getOrNull(0)?.let { row -> item(key = "taste-${row.genre}-${row.kind}") { CatalogShelf(app, row.title, row.kind, row.genre, open, exclude = popularIds(row.kind)) } }
+        item(key = "movies") { CatalogShelf(app, "Popular movies", Kind.Movie, null, open, onLoaded = { l -> popularMovies = l.map { it.id }.toSet() }) }
+        genreRows.getOrNull(1)?.let { row -> item(key = "taste-${row.genre}-${row.kind}") { CatalogShelf(app, row.title, row.kind, row.genre, open, exclude = popularIds(row.kind)) } }
         if (topRated) {
             item(key = "top-series") { CatalogShelf(app, "Top rated shows", Kind.Series, null, open, listing = Listing.TopRated) }
             item(key = "top-movies") { CatalogShelf(app, "Top rated movies", Kind.Movie, null, open, listing = Listing.TopRated) }
@@ -163,6 +199,44 @@ fun HomeScreen(
             onDismiss = keep,
         )
     }
+}
+
+/** Every category as a row of tiles; each opens its page. */
+@Composable
+private fun CategoryRow(categories: List<Category>, openCategory: (Category, Kind?) -> Unit, firstFocus: FocusRequester?) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "Browse by category",
+            style = MaterialTheme.typography.titleMedium,
+            color = Palette.text,
+            modifier = Modifier.padding(start = 48.dp, bottom = 10.dp),
+        )
+        // Sixteen tiles at most: a plain scrolling row. Coming back to it lands on the tile left last.
+        Row(
+            Modifier.focusRestorer().horizontalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            categories.forEachIndexed { i, c ->
+                CategoryTile(
+                    c,
+                    onClick = { openCategory(c, null) },
+                    modifier = Modifier.width(148.dp).then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                )
+            }
+        }
+    }
+}
+
+/** Titles like the last one watched, from TMDB. Left out until it has some. */
+@Composable
+private fun SimilarShelf(app: KinemaApp, title: TitleRef, open: (TitleRef) -> Unit) {
+    val library by app.library.state.collectAsState()
+    var items by remember(title.id) { mutableStateOf<List<TitleRef>?>(null) }
+    LaunchedEffect(title.id) {
+        items = try { app.catalog.similar(title) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    }
+    val list = items?.filter { it.id != title.id && library.titles.none { s -> s.title.id == it.id } }
+    if (!list.isNullOrEmpty()) Shelf("Because you watched ${title.name}", list, open, info = { resumeInfo(library, it) })
 }
 
 /** Shows or Movies: popular, trending and top rated titles, then one row per genre. Rows load as they scroll into view. */
@@ -295,161 +369,6 @@ fun watchlistInfo(library: LibraryData, title: TitleRef, detail: TitleDetail?, n
         )
     }
     return PosterInfo(caption = if (detail != null) "Watched" else last.episodeLabel?.let { "Last: $it" })
-}
-
-/** Search: type a title, see movies and series. */
-@Composable
-fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<Pair<List<TitleRef>, List<TitleRef>>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val fieldFocus = remember { FocusRequester() }
-    var searchJob by remember { mutableStateOf<Job?>(null) }
-    val recent by app.recentSearches.state.collectAsState()
-    val firstRecent = remember { FocusRequester() }
-    val micFocus = remember { FocusRequester() }
-    val showRecent = results == null && query.isBlank() && recent.isNotEmpty()
-    // A search that led to a title is kept, so it is one press next time.
-    val openResult: (TitleRef) -> Unit = { app.recentSearches.add(query); open(it) }
-
-    // Voice search: the words fill the box as they are said, and the search runs on them.
-    val voice = rememberVoiceSearch(onPartial = { query = it }, onResult = { query = it })
-    val canSpeak = voice.available
-    val listening = voice.state == Mic.Listening
-    // "Didn't catch that" goes once there is text in the box.
-    val micLine = micMessage(voice.state)?.takeIf { voice.state != Mic.NotHeard || query.isBlank() }
-
-    LaunchedEffect(Unit) {
-        // Opened from the search icon with nothing typed: go straight to the box.
-        if (query.isEmpty()) runCatching { fieldFocus.requestFocus() }
-    }
-
-    suspend fun run(text: String) {
-        if (text.trim().length < 2) {
-            results = null
-            error = null
-            return
-        }
-        busy = true
-        error = null
-        try {
-            results = app.catalog.search(text)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = e.message
-        } finally {
-            busy = false
-        }
-    }
-
-    LaunchedEffect(query) {
-        // Coming back to earlier results shows them at once; new text waits for typing to pause.
-        searchJob?.cancel()
-        app.catalog.cachedSearch(query)?.let { results = it; error = null; return@LaunchedEffect }
-        delay(700)
-        run(query)
-    }
-
-    LazyColumn(contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        item {
-            Column(Modifier.padding(horizontal = 48.dp)) {
-                Text("Search", style = MaterialTheme.typography.headlineSmall, color = Palette.text, modifier = Modifier.padding(bottom = 16.dp))
-                Text("Title", style = MaterialTheme.typography.labelMedium, color = Palette.muted)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it.take(200) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleMedium.copy(color = Palette.text),
-                    cursorBrush = SolidColor(Palette.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    // Tracked, so typing on cancels it and older results can't land after newer ones.
-                    keyboardActions = KeyboardActions(onSearch = { searchJob?.cancel(); searchJob = scope.launch { run(query) } }),
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .fillMaxWidth(0.6f)
-                        // Down goes to the newest search, not to whichever chip is nearest (Clear, often).
-                        .focusProperties { if (showRecent) down = firstRecent }
-                        // Right goes to the microphone; the on-screen keyboard has its own arrows for the text.
-                        .onPreviewKeyEvent {
-                            if (canSpeak && it.key == Key.DirectionRight && it.type == KeyEventType.KeyDown) {
-                                runCatching { micFocus.requestFocus() }
-                                true
-                            } else {
-                                false
-                            }
-                        }
-                        .focusRequester(fieldFocus)
-                        .dpadExit()
-                        .onFocusChanged { focused = it.isFocused }
-                        .border(2.dp, if (focused) Palette.accent else Palette.surfaceHigh, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    decorationBox = { inner ->
-                        if (query.isEmpty()) Text(if (listening) "Listening…" else "Movie or show name", color = Palette.muted, style = MaterialTheme.typography.titleMedium)
-                        inner()
-                    },
-                )
-                if (canSpeak) {
-                    MicButton(
-                        listening = listening,
-                        onClick = { if (listening) voice.stop() else voice.start() },
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .focusRequester(micFocus)
-                            // Moving off the microphone stops listening, keeping what was heard.
-                            .onFocusChanged { if (!it.isFocused) voice.stop() },
-                    )
-                }
-                }
-                micLine?.let { (text, color) ->
-                    Text(text, color = color, modifier = Modifier.padding(top = 12.dp))
-                }
-            }
-        }
-        val r = results
-        when {
-            error != null -> item { Message("Search failed", error) }
-            busy && r == null -> item { Loading("Searching…") }
-            showRecent -> item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Recent searches", style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(horizontal = 48.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), contentPadding = PaddingValues(horizontal = 48.dp)) {
-                        itemsIndexed(recent) { i, q ->
-                            FilterChip(
-                                selected = false,
-                                // Focus waits on the microphone, not the box, so the keyboard stays shut
-                                // and Down goes to the results.
-                                onClick = { query = q; runCatching { (if (canSpeak) micFocus else fieldFocus).requestFocus() } },
-                                colors = chipColors(), scale = chipScale(),
-                                modifier = if (i == 0) Modifier.focusRequester(firstRecent) else Modifier,
-                            ) { Text(q, maxLines = 1) }
-                        }
-                        item {
-                            FilterChip(selected = false, onClick = { app.recentSearches.clear(); runCatching { fieldFocus.requestFocus() } }, colors = chipColors(), scale = chipScale()) {
-                                Text("Clear")
-                            }
-                        }
-                    }
-                }
-            }
-            r == null -> if (micLine == null) item {
-                Text(
-                    if (canSpeak) "Type at least two letters, or press the microphone." else "Type at least two letters.",
-                    color = Palette.muted,
-                    modifier = Modifier.padding(horizontal = 48.dp),
-                )
-            }
-            r.first.isEmpty() && r.second.isEmpty() -> item { Message("No titles match \"${query.trim()}\"", "Check the spelling or try a shorter name.") }
-            else -> {
-                if (r.first.isNotEmpty()) item { Shelf("Movies", r.first, openResult) }
-                if (r.second.isNotEmpty()) item { Shelf("Shows", r.second, openResult) }
-            }
-        }
-    }
 }
 
 private enum class LibraryView(val label: String, val kind: Kind?) { All("All", null), Shows("Shows", Kind.Series), Movies("Movies", Kind.Movie), History("History", null) }

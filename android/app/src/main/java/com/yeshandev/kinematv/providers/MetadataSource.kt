@@ -1,9 +1,12 @@
 package com.yeshandev.kinematv.providers
 
+import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
+import com.yeshandev.kinematv.model.Page
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 
@@ -21,6 +24,12 @@ interface MetadataSource {
 
     /** The titles of [listing]; only called when [offers] says so. */
     suspend fun listing(kind: Kind, listing: Listing): List<TitleRef> = emptyList()
+
+    /** The orders this provider can list [category]'s [kind] in, the default first. Empty: it can't list it. */
+    fun sorts(category: Category, kind: Kind): List<Sort> = emptyList()
+
+    /** One page of [category], counted from 1; only called with a sort [sorts] gives. */
+    suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page = Page(emptyList(), more = false)
     /**
      * Null when this provider doesn't know the title. With [episodes] false a
      * provider that needs extra requests for them may leave them out; get them

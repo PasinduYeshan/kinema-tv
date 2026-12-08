@@ -1,6 +1,7 @@
 package com.yeshandev.kinematv.data
 
 import android.util.AtomicFile
+import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,8 @@ data class LibraryData(
     val history: List<HistoryEntry> = emptyList(),
     /** False until the history was first filled from the progress saved before it existed. */
     val historyStarted: Boolean = false,
+    /** Our genres ([Genre] names) of titles in the history, by title ID, for Home's rows. */
+    val genres: Map<String, List<String>> = emptyMap(),
 ) {
     /** [progress] by title ID, so a poster's lookup doesn't scan every saved episode. Built once per state, when read. */
     internal val byTitle: Map<String, List<Map.Entry<String, Progress>>> by lazy {
@@ -150,7 +153,14 @@ class Library(dir: File) {
     /** Takes a title off Continue watching. Its progress and watched episodes stay. */
     fun hideFromContinue(id: String) = change { it.copy(hiddenFromContinue = it.hiddenFromContinue + id) }
 
-    fun clearHistory() = change { it.copy(history = emptyList()) }
+    fun clearHistory() = change { it.copy(history = emptyList(), genres = emptyMap()) }
+
+    /** Keeps a history title's genres, so Home can pick rows from what was watched. */
+    fun noteGenres(id: String, genres: List<Genre>) = change { data ->
+        // Only titles still in the history, so the map doesn't grow without end.
+        val kept = data.history.mapTo(HashSet()) { it.title.id }
+        data.copy(genres = (data.genres + (id to genres.map { it.name })).filterKeys { it in kept })
+    }
 
     fun setWatched(id: String, season: Int?, episode: Int?, watched: Boolean) = change { data ->
         val key = progressKey(id, season, episode)

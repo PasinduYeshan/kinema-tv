@@ -1,5 +1,7 @@
 package com.yeshandev.kinematv.ui
 
+import com.yeshandev.kinematv.model.Category
+import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
 import com.yeshandev.kinematv.model.TitleRef
@@ -15,7 +17,13 @@ object Handoff {
     private val plays = ConcurrentHashMap<String, PlayRequest>()
     private var next = 0L
 
+    private val people = ConcurrentHashMap<String, Category>()
+
     fun title(ref: TitleRef): String = ref.id.also { titles[it] = ref }
+
+    /** A genre or region needs only its key; a person's name is kept here. */
+    fun category(category: Category): String = category.key.also { if (category is Category.Person) people[it] = category }
+    fun category(key: String): Category? = Category.parse(key) ?: people[key]
     fun title(key: String): TitleRef? = titles[key]
 
     @Synchronized fun target(target: PlayTarget): String = "t${next++}".also { targets[it] = target }
@@ -54,8 +62,12 @@ object Routes {
     const val RESUME = "resume/{key}"
     const val SOURCES = "sources/{key}"
     const val PLAYER = "player/{key}"
+    const val CATEGORY = "category/{key}/{kind}"
     fun detail(key: String) = "detail/${android.net.Uri.encode(key)}"
     fun resume(key: String) = "resume/${android.net.Uri.encode(key)}"
     fun sources(key: String) = "sources/$key"
     fun player(key: String) = "player/$key"
+
+    /** [kind] is the one to show first; null lets the page choose. */
+    fun category(key: String, kind: Kind?) = "category/${android.net.Uri.encode(key)}/${kind?.name ?: "any"}"
 }

@@ -8,10 +8,14 @@ import com.yeshandev.kinematv.data.long
 import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.data.text
 import com.yeshandev.kinematv.model.CastMember
+import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
+import com.yeshandev.kinematv.model.Page
+import com.yeshandev.kinematv.model.Release
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.async
@@ -96,19 +100,97 @@ class Tmdb(
     private fun results(body: JsonElement, kind: Kind): List<TitleRef> {
         val rows = body["results"].arr() ?: throw ProviderException.Malformed(name)
         // Lists are keyed by ID, so a repeated row is dropped.
-        return rows.take(20).mapNotNull { r ->
-            val id = r["id"].long()?.takeIf { it > 0 } ?: return@mapNotNull null
-            val title = (if (kind == Kind.Movie) r["title"] else r["name"]).text() ?: return@mapNotNull null
-            val date = (if (kind == Kind.Movie) r["release_date"] else r["first_air_date"]).text()
-            TitleRef(
-                id = "tmdb:${kindPath(kind)}:$id",
-                kind = kind,
-                name = title,
-                poster = image(r["poster_path"].str()),
-                year = date?.take(4),
-                released = date,
+        return rows.take(20).mapNotNull { ref(it, kind) }.distinctBy { it.id }
+    }
+
+    private fun ref(r: JsonElement, kind: Kind): TitleRef? {
+        val id = r["id"].long()?.takeIf { it > 0 } ?: return null
+        val title = (if (kind == Kind.Movie) r["title"] else r["name"]).text() ?: return null
+        val date = (if (kind == Kind.Movie) r["release_date"] else r["first_air_date"]).text()
+        return TitleRef(
+            id = "tmdb:${kindPath(kind)}:$id",
+            kind = kind,
+            name = title,
+            poster = image(r["poster_path"].str()),
+            year = date?.take(4),
+            released = date,
+        )
+    }
+
+    override fun sorts(category: Category, kind: Kind): List<Sort> = when {
+        !active -> emptyList()
+        // A person's titles come in one list, most popular first.
+        category is Category.Person -> listOf(Sort.Popular)
+        category is Category.OfGenre && (if (kind == Kind.Movie) category.genre.tmdbMovie else category.genre.tmdbTv) == null -> emptyList()
+        else -> Sort.entries
+    }
+
+    override suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page {
+        if (category is Category.Person) {
+            return Page(if (page == 1) credits(category.id, kind) else emptyList(), more = false)
+        }
+        val filters = when (category) {
+            is Category.OfGenre -> listOfNotNull(((if (kind == Kind.Movie) category.genre.tmdbMovie else category.genre.tmdbTv) ?: return Page(emptyList(), false)).let { "with_genres" to it.toString() })
+            is Category.OfRegion -> listOfNotNull(
+                category.region.genre?.let { g -> (if (kind == Kind.Movie) g.tmdbMovie else g.tmdbTv)?.let { "with_genres" to it.toString() } },
+                category.region.language?.let { "with_original_language" to it },
+                category.region.country?.let { "with_origin_country" to it },
             )
-        }.distinctBy { it.id }
+            is Category.Person -> emptyList()
+        }
+        val date = if (kind == Kind.Movie) "primary_release_date" else "first_air_date"
+        val order = when (sort) {
+            Sort.Popular -> listOf("sort_by" to "popularity.desc")
+            // Enough votes to mean something, fewer than the Top rated row asks: a genre is a smaller pool.
+            Sort.TopRated -> listOf("sort_by" to "vote_average.desc", "vote_count.gte" to if (kind == Kind.Movie) "500" else "200")
+            // Out already, and with a few votes, so the list isn't filled with titles nobody has seen.
+            Sort.Newest -> listOf("sort_by" to "$date.desc", "$date.lte" to Release.today(), "vote_count.gte" to "10")
+        }
+        val body = call(
+            "discover/${kindPath(kind)}",
+            *(filters + order + listOf("include_adult" to "false", "page" to page.toString())).toTypedArray(),
+        )
+        val pages = body["total_pages"].long() ?: 1
+        return Page(results(body, kind), more = page < pages && page < MAX_PAGES)
+    }
+
+    /** People whose names match [query], best known first: actors and directors only. */
+    suspend fun people(query: String): List<Category.Person> {
+        if (!active) return emptyList()
+        val rows = call("search/person", "query" to query.trim().take(200), "page" to "1", "include_adult" to "false")["results"].arr()
+            ?: throw ProviderException.Malformed(name)
+        return rows.mapNotNull { r ->
+            val id = r["id"].long()?.takeIf { it > 0 } ?: return@mapNotNull null
+            val person = r["name"].text() ?: return@mapNotNull null
+            if (r["known_for_department"].text() !in setOf("Acting", "Directing")) return@mapNotNull null
+            // Someone people would search for, not every extra who shares a word of the name.
+            if ((r["popularity"].toString().toDoubleOrNull() ?: 0.0) < MIN_PERSON_POPULARITY) return@mapNotNull null
+            Category.Person(id, person)
+        }.distinctBy { it.id }.take(5)
+    }
+
+    /** What one person acted in or directed, most popular first. */
+    private suspend fun credits(person: Long, kind: Kind): List<TitleRef> {
+        val body = call("person/$person/combined_credits")
+        val media = kindPath(kind)
+        val rows = body["cast"].arr().orEmpty() + body["crew"].arr().orEmpty().filter { it["job"].text() == "Director" }
+        return rows
+            .filter { it["media_type"].text() == media }
+            // Talk shows and award nights list everyone who sat on a couch once.
+            .filterNot { kind == Kind.Series && it["genre_ids"].arr().orEmpty().any { g -> g.long() in TALK_GENRES } }
+            // Playing themselves: interviews, documentaries, award shows.
+            .filterNot { it["character"].text()?.let(SELF::containsMatchIn) == true }
+            // Real roles first (a few episodes, or high in the billing, or directing), then the most popular.
+            .sortedWith(
+                compareBy<JsonElement> {
+                    val major = it["job"].text() == "Director" ||
+                        (if (kind == Kind.Series) (it["episode_count"].long() ?: 0) >= 3 else (it["order"].long() ?: Long.MAX_VALUE) <= 10)
+                    if (major) 0 else 1
+                }.thenByDescending { it["popularity"].toString().toDoubleOrNull() ?: 0.0 },
+            )
+            .mapNotNull { ref(it, kind) }
+            .distinctBy { it.id }
+            .take(60)
     }
 
     /** IMDb ID to TMDB ID. More than one match is an error, never "take the first". */
@@ -253,6 +335,15 @@ class Tmdb(
             .filter { it["type"].text() == "Trailer" || it["type"].text() == "Teaser" }
             .sortedWith(compareBy({ if (it["type"].text() == "Trailer") 0 else 1 }, { if (it["official"].toString() == "true") 0 else 1 }))
             .firstOrNull()["key"].text()
+
+        private const val MIN_PERSON_POPULARITY = 2.0
+
+        /** Pages of a category, at 20 titles each. */
+        private const val MAX_PAGES = 20
+
+        /** TMDB's TV genres News and Talk. */
+        private val TALK_GENRES = setOf(10763L, 10767L)
+        private val SELF = Regex("^(self|himself|herself|themselves)\\b", RegexOption.IGNORE_CASE)
 
         private val PATH = Regex("/[A-Za-z0-9_.-]{1,255}")
         private val LANGUAGE = Regex("[a-z]{2}")

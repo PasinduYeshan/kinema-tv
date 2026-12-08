@@ -121,10 +121,17 @@ language. No account with us, no ads, no tracking.
 
 - **Catalog from Cinemeta or TMDB**: popular and genre rows, seasons and
   episodes, and ratings. TMDB is optional and uses your own token; with it,
-  Home, Shows and Movies also get *Trending* and *Top rated* rows.
-- **Search** by typing or by voice: press the microphone beside the box and
-  the words fill it as you speak. The first time, Kinema asks to use the
-  microphone. Searches that led to a title wait under the box, kept on the TV.
+  Home, Shows and Movies also get *Trending* and *Top rated* rows. Home has a
+  row of categories, titles like the last one you watched, and rows for the
+  genres you watch most.
+- **Categories**: a page for every genre (plus Anime, Korean and Indian with
+  TMDB), with shows or movies, loading more as you go down; with TMDB,
+  ordered by *Popular*, *Top rated* or *Newest*.
+- **Search as you type** on Kinema's own keyboard, with the results beside it
+  and suggestions under it: categories, people (with TMDB) and titles. Before
+  you type, the categories to browse. The TV's keyboard is one key away, and
+  the microphone fills the box as you speak. Searches that led somewhere wait
+  under the keyboard, kept on the TV.
 - **Sources from Torrentio or Peerflix**, ranked by Kinema's rules, with
   Dolby Vision, HDR10+, audio, codec and language labels, and a *Filter* for
   quality and audio language. Cinema recordings (CAM, telesync, screener) and repeats of the same
