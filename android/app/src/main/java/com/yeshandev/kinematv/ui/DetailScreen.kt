@@ -2,6 +2,22 @@
 
 package com.yeshandev.kinematv.ui
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.focusable
+import androidx.tv.material3.ButtonDefaults
+import androidx.tv.material3.OutlinedIconButtonDefaults
+import androidx.tv.material3.OutlinedIconButton
+import com.yeshandev.kinematv.model.CastMember
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.aspectRatio
@@ -83,7 +99,7 @@ import uniffi.kinema_tv_core.defaultSeason
 
 /** Detail: decide to watch this title (or episode). */
 @Composable
-fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, onSources: (PlayTarget) -> Unit, onOpenTitle: (TitleRef) -> Unit) {
+fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, onOpenTitle: (TitleRef) -> Unit) {
     // What is already known draws on the first frame: a title opened before, or one
     // prefetched while its card had focus.
     var detail by remember { mutableStateOf(app.catalog.knownDetail(ref)) }
@@ -109,7 +125,7 @@ fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, on
     when {
         error != null && d == null -> Message("Couldn't load ${ref.name}", error, action = "Try again", onAction = { attempt++ })
         d == null -> DetailPlaceholder(ref)
-        else -> DetailBody(app, d, complete, library, onPlay, onSources)
+        else -> DetailBody(app, d, complete, library, onPlay, onOpenTitle)
     }
 }
 
@@ -126,17 +142,35 @@ private fun DetailPlaceholder(ref: TitleRef) {
 }
 
 @Composable
-private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, library: LibraryData, onPlay: (PlayTarget) -> Unit, onSources: (PlayTarget) -> Unit) {
+private fun DetailBody(
+    app: KinemaApp,
+    d: TitleDetail,
+    complete: Boolean,
+    library: LibraryData,
+    onPlay: (PlayTarget) -> Unit,
+    onOpenTitle: (TitleRef) -> Unit,
+) {
     val title = d.ref
     val playFocus = remember { FocusRequester() }
     var playFocusedOnce by remember { mutableStateOf(false) }
-    val moreFocus = remember { FocusRequester() }
+    // The round buttons, so Back from a panel returns to the one that opened it.
+    val panelFocus = remember { Extra.entries.associateWith { FocusRequester() } }
     val inLibrary = library.titles.any { it.title.id == title.id }
     val seasons = d.seasons
     val counts = remember(d) { seasons.map { s -> SeasonCount(s.toUInt(), d.episodesIn(s).size.toUInt()) } }
     val scope = rememberCoroutineScope()
     val page = rememberLazyListState()
-    var showMore by remember { mutableStateOf(false) }
+    // The panel open over the page. Kept when a title from More like this is opened, so
+    // Back comes back to it.
+    var panel by rememberSaveable { mutableStateOf<Extra?>(null) }
+    // The story gets three lines; About appears only when it needs more.
+    var storyCut by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // The trailer opens in the YouTube app; without one (or without the app) there is no button.
+    val trailer = remember(d.trailer) {
+        d.trailer?.let { Intent(Intent.ACTION_VIEW, "vnd.youtube:$it".toUri()) }
+            ?.takeIf { it.resolveActivity(context.packageManager) != null }
+    }
 
     val continueAt = remember(d, library) { continuePoint(d, library) }
     // Kept while the rest of the title loads: only a new season list resets it.
@@ -165,7 +199,6 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
     val primaryFraction = primaryProgress?.takeIf { resuming }?.durationMs?.takeIf { it > 0 }?.let { (primaryProgress.positionMs.toFloat() / it).coerceIn(0f, 1f) }
     val primaryLeft = primaryProgress?.takeIf { resuming }?.durationMs?.let { timeLeft((it - primaryProgress.positionMs).coerceAtLeast(0)) }
 
-    val playBest = app.settings.state.collectAsState().value.playMode != com.yeshandev.kinematv.data.PlayMode.List
     LaunchedEffect(d.ref.id) { app.library.touch(title) }
     // Focus starts on the first button, and moves to Play when the episodes arrive and
     // name one, if it is still on the button row.
@@ -175,11 +208,12 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
         if (!playFocusedOnce || buttonsFocused) runCatching { playFocus.requestFocus() }
         playFocusedOnce = true
     }
-    BackHandler(enabled = showMore) { showMore = false }
-    // Back from More info: focus returns to its button (not on first show, where Play has it).
-    var moreOpened by remember { mutableStateOf(false) }
-    LaunchedEffect(showMore) {
-        if (showMore) moreOpened = true else if (moreOpened) runCatching { moreFocus.requestFocus() }
+    BackHandler(enabled = panel != null) { panel = null }
+    // Back from a panel: focus returns to its button (not on first show, where Play has it).
+    var lastPanel by remember { mutableStateOf<Extra?>(null) }
+    LaunchedEffect(panel) {
+        val was = lastPanel
+        if (panel != null) lastPanel = panel else if (was != null) runCatching { panelFocus.getValue(was).requestFocus() }
     }
 
     val episodes = remember(d, season) { season?.let { d.episodesIn(it) }.orEmpty() }
@@ -242,7 +276,15 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                     )
                     Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
                     d.description?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(0.55f))
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.text,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { layout -> storyCut = layout.hasVisualOverflow },
+                            modifier = Modifier.fillMaxWidth(0.55f),
+                        )
                     }
                     if (notOut) ComingLine(title)
                     // How far in, on its own line above the buttons: the buttons carry one label each.
@@ -264,31 +306,46 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
                         modifier = Modifier.padding(top = 8.dp).onFocusChanged { buttonsFocused = it.hasFocus }
                             .moveTo(Key.DirectionDown, seasonTab.takeIf { showEpisodes }),
                     ) {
+                        // Play in gold until focus reaches it; the rest are round buttons that say
+                        // their name when focused.
                         if (primaryTarget != null && primaryLabel != null) {
-                            Button(onClick = { onPlay(primaryTarget) }, modifier = Modifier.focusRequester(playFocus)) {
+                            Button(
+                                onClick = { onPlay(primaryTarget) },
+                                modifier = Modifier.focusRequester(playFocus),
+                                colors = ButtonDefaults.colors(
+                                    containerColor = Palette.accent,
+                                    contentColor = Palette.onAccent,
+                                    focusedContainerColor = Palette.text,
+                                    focusedContentColor = Palette.background,
+                                ),
+                            ) {
                                 Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(primaryLabel)
+                                Text(primaryLabel, fontWeight = FontWeight.SemiBold)
                             }
-                            // Play goes straight to a source; this keeps the list one press away.
-                            if (playBest) OutlinedButton(onClick = { onSources(primaryTarget) }) { Text("Sources") }
-                        }
-                        OutlinedButton(
-                            onClick = { app.library.toggle(title) },
-                            modifier = if (primaryTarget == null) Modifier.focusRequester(playFocus) else Modifier,
-                        ) {
-                            Icon(painterResource(if (inLibrary) R.drawable.ic_check else R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (inLibrary) "In watchlist" else "Watchlist")
                         }
+                        val firstRound = if (primaryTarget == null) Modifier.focusRequester(playFocus) else Modifier
+                        if (trailer != null) {
+                            RoundAction(R.drawable.ic_trailer, "Trailer", firstRound) { runCatching { context.startActivity(trailer) } }
+                        }
+                        RoundAction(
+                            if (inLibrary) R.drawable.ic_check else R.drawable.ic_add,
+                            if (inLibrary) "In watchlist" else "Watchlist",
+                            if (trailer == null) firstRound else Modifier,
+                        ) { app.library.toggle(title) }
                         if (title.kind == Kind.Movie && primaryTarget != null) {
                             val watched = library.entry(title.id)?.watched == true
-                            OutlinedButton(onClick = { app.library.setWatched(title.id, null, null, !watched) }) {
-                                Text(if (watched) "Mark unwatched" else "Mark watched")
+                            RoundAction(if (watched) R.drawable.ic_check else R.drawable.ic_watched, if (watched) "Watched" else "Mark watched") {
+                                app.library.setWatched(title.id, null, null, !watched)
                             }
                         }
-                        if (!d.description.isNullOrBlank()) {
-                            OutlinedButton(onClick = { showMore = true }, modifier = Modifier.focusRequester(moreFocus)) { Text("More info") }
+                        if (app.catalog.extrasActive) {
+                            RoundAction(R.drawable.ic_cast, "Cast", Modifier.focusRequester(panelFocus.getValue(Extra.Cast))) { panel = Extra.Cast }
+                            RoundAction(R.drawable.ic_similar, "More like this", Modifier.focusRequester(panelFocus.getValue(Extra.Similar))) { panel = Extra.Similar }
+                        }
+                        if (storyCut) {
+                            RoundAction(R.drawable.ic_info, "About", Modifier.focusRequester(panelFocus.getValue(Extra.About))) { panel = Extra.About }
                         }
                     }
                     if (title.imdbId == null && !notOut) {
@@ -339,7 +396,7 @@ private fun DetailBody(app: KinemaApp, d: TitleDetail, complete: Boolean, librar
             }
         }
         }
-        if (showMore) MoreInfo(d) { showMore = false }
+        panel?.let { ExtraPanel(app, d, it, onOpenTitle) { panel = null } }
     }
 }
 
@@ -462,25 +519,145 @@ internal fun ProgressLine(fraction: Float, modifier: Modifier = Modifier, square
     }
 }
 
-/** The whole story and facts, over the page; Back or Close returns. */
+/** What a round button opens over the page. */
+private enum class Extra(val heading: String) { Cast("Cast"), Similar("More like this"), About("About") }
+
+/**
+ * A round button: an icon, with its name under it while it has focus. The name
+ * hangs below the row, so the row keeps its height.
+ */
 @Composable
-private fun MoreInfo(d: TitleDetail, onClose: () -> Unit) {
-    val close = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
-    // Arrows stay here, so focus can't wander to the page underneath.
+private fun RoundAction(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(contentAlignment = Alignment.TopCenter) {
+        OutlinedIconButton(
+            onClick = onClick,
+            modifier = modifier.size(40.dp).onFocusChanged { focused = it.isFocused },
+            scale = OutlinedIconButtonDefaults.scale(focusedScale = FOCUS_GROWTH),
+            colors = OutlinedIconButtonDefaults.colors(
+                containerColor = Color.White.copy(alpha = 0.08f),
+                contentColor = Palette.text,
+                focusedContainerColor = Palette.text,
+                focusedContentColor = Palette.background,
+            ),
+        ) {
+            Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(18.dp))
+        }
+        if (focused) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = Palette.text,
+                maxLines = 1,
+                softWrap = false,
+                // Takes no room in the row: drawn centred under the button.
+                modifier = Modifier.layout { measurable, _ ->
+                    val p = measurable.measure(Constraints())
+                    layout(0, 0) { p.place(-p.width / 2, 48.dp.roundToPx()) }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Cast, titles like this one, or the whole story, over the page; Back returns.
+ * Cast and More like this load the first time they are opened.
+ */
+@Composable
+private fun ExtraPanel(app: KinemaApp, d: TitleDetail, extra: Extra, onOpenTitle: (TitleRef) -> Unit, onClose: () -> Unit) {
+    val hold = remember { FocusRequester() }
+    val firstPoster = remember { FocusRequester() }
+    var cast by remember { mutableStateOf<List<CastMember>?>(null) }
+    var similar by remember { mutableStateOf<List<TitleRef>?>(null) }
+    LaunchedEffect(extra) {
+        when (extra) {
+            Extra.Cast -> cast = runCatching { app.catalog.cast(d.ref) }.getOrElse { emptyList() }
+            Extra.Similar -> similar = runCatching { app.catalog.similar(d.ref) }.getOrElse { emptyList() }
+            Extra.About -> Unit
+        }
+    }
+    // Focus starts on the first poster when there are posters, else on the panel itself,
+    // which has nothing to press; it never moves to the page underneath.
+    val posters = extra == Extra.Similar && !similar.isNullOrEmpty()
+    LaunchedEffect(posters) { runCatching { if (posters) firstPoster.requestFocus() else hold.requestFocus() } }
     Box(
-        Modifier.fillMaxSize().background(Palette.background.copy(alpha = 0.94f)).onPreviewKeyEvent {
-            it.key == Key.DirectionUp || it.key == Key.DirectionDown || it.key == Key.DirectionLeft || it.key == Key.DirectionRight
-        },
-        contentAlignment = Alignment.CenterStart,
+        Modifier.fillMaxSize().background(Palette.background)
+            // Back closes the panel from anywhere in it: left to the focus system, Back on a
+            // poster would only move focus out of the row.
+            .onPreviewKeyEvent {
+                if (it.key != Key.Back) return@onPreviewKeyEvent false
+                if (it.type == KeyEventType.KeyUp) onClose()
+                true
+            }
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusGroup(),
     ) {
-        Column(Modifier.padding(horizontal = 96.dp).fillMaxWidth(0.75f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(d.ref.name, style = MaterialTheme.typography.headlineMedium, color = Palette.text)
-            val facts = listOfNotNull(d.ref.year, d.runtime, d.rating)
-            if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-            if (d.genres.isNotEmpty()) Text(d.genres.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
-            d.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Palette.text) }
-            Button(onClick = onClose, modifier = Modifier.padding(top = 8.dp).focusRequester(close)) { Text("Close") }
+        Column(
+            Modifier.padding(top = 40.dp).fillMaxWidth().focusRequester(hold).focusable(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 64.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(d.ref.name, style = MaterialTheme.typography.headlineMedium, color = Palette.text)
+                Text(extra.heading, style = MaterialTheme.typography.titleMedium, color = Palette.muted)
+            }
+            when (extra) {
+                Extra.About -> Column(Modifier.padding(horizontal = 64.dp).fillMaxWidth(0.75f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val facts = listOfNotNull(d.ref.year, d.runtime, d.rating)
+                    if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                    if (d.genres.isNotEmpty()) Text(d.genres.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
+                    d.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Palette.text) }
+                }
+                Extra.Cast -> {
+                    val list = cast
+                    when {
+                        list == null -> PanelNote("Loading the cast…")
+                        list.isEmpty() -> PanelNote("No cast is listed for this title.")
+                        else -> CastGrid(list)
+                    }
+                }
+                Extra.Similar -> {
+                    val list = similar
+                    when {
+                        list == null -> PanelNote("Loading titles like this…")
+                        list.isEmpty() -> PanelNote("No titles like this are listed.")
+                        else -> LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(horizontal = 64.dp, vertical = 8.dp),
+                        ) {
+                            items(list, key = { it.id }) { t ->
+                                PosterCard(t, onClick = { onOpenTitle(t) }, modifier = if (t == list.first()) Modifier.focusRequester(firstPoster) else Modifier)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelNote(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(horizontal = 64.dp, vertical = 8.dp))
+}
+
+/** Up to twelve faces, six to a row, with who each one plays. Only to read: nothing in it takes focus. */
+@Composable
+private fun CastGrid(cast: List<CastMember>) {
+    Column(Modifier.padding(horizontal = 52.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        cast.chunked(6).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                row.forEach { c ->
+                    Column(Modifier.width(104.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(80.dp).clip(CircleShape).background(Palette.surfaceHigh), contentAlignment = Alignment.Center) {
+                            Text(c.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString(""), style = MaterialTheme.typography.titleMedium, color = Palette.muted)
+                            if (c.photo != null) AsyncImage(model = c.photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                        Text(c.name, style = MaterialTheme.typography.labelLarge, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        c.role?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.data
 
+import com.yeshandev.kinematv.model.CastMember
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
@@ -220,6 +221,18 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
 
     suspend fun checkTmdb() = tmdb.check()
 
+    /** Whether cast and More like this can be shown: they come from TMDB. */
+    val extrasActive: Boolean get() = tmdb.active
+
+    private val casts = ConcurrentHashMap<String, List<CastMember>>()
+    private val similars = ConcurrentHashMap<String, List<TitleRef>>()
+
+    /** The main cast, loaded the first time it is asked for and kept for the session. */
+    suspend fun cast(ref: TitleRef): List<CastMember> = casts[ref.id] ?: tmdb.cast(ref).also { casts[ref.id] = it }
+
+    /** Titles like this one, loaded the first time they are asked for and kept for the session. */
+    suspend fun similar(ref: TitleRef): List<TitleRef> = similars[ref.id] ?: tmdb.similar(ref).also { similars[ref.id] = it }
+
     companion object {
         const val ROW_TTL_MS = 30 * 60 * 1000L
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
@@ -286,6 +299,7 @@ internal suspend fun mergeDetail(
             sources = merged.sources + p.name,
             originalLanguage = merged.originalLanguage ?: extra.originalLanguage,
             countryLanguage = merged.countryLanguage ?: extra.countryLanguage,
+            trailer = merged.trailer ?: extra.trailer,
         )
     }
     var episodes = ownEpisodes.await().ifEmpty { merged.episodes }

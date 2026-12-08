@@ -7,6 +7,7 @@ import com.yeshandev.kinematv.data.get
 import com.yeshandev.kinematv.data.long
 import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.data.text
+import com.yeshandev.kinematv.model.CastMember
 import com.yeshandev.kinematv.model.EpisodeInfo
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
@@ -148,7 +149,8 @@ class Tmdb(
         if (!active) return null
         val tmdbId = tmdbId(ref) ?: return null
         val kind = kindPath(ref.kind)
-        val body = call("$kind/$tmdbId", "append_to_response" to "external_ids")
+        // The video list is small, and says whether there is a trailer before the page draws its buttons.
+        val body = call("$kind/$tmdbId", "append_to_response" to "external_ids,videos")
         val top = body["imdb_id"].text()
         val external = body["external_ids"]["imdb_id"].text()
         if (top != null && external != null && top != external) throw ProviderException.Malformed(name)
@@ -181,7 +183,31 @@ class Tmdb(
             episodes = list,
             sources = listOf(name),
             originalLanguage = body["original_language"].text()?.lowercase()?.takeIf { LANGUAGE.matches(it) },
+            trailer = trailer(body["videos"]["results"].arr().orEmpty()),
         )
+    }
+
+    /** The main cast in billing order, up to twelve. Empty when TMDB has none. */
+    suspend fun cast(ref: TitleRef): List<CastMember> {
+        if (!active) return emptyList()
+        val id = tmdbId(ref) ?: return emptyList()
+        return call("${kindPath(ref.kind)}/$id/credits")["cast"].arr().orEmpty()
+            .sortedBy { it["order"].long() ?: Long.MAX_VALUE }
+            .mapNotNull { c ->
+                val name = c["name"].text() ?: return@mapNotNull null
+                CastMember(name, c["character"].text(), image(c["profile_path"].str(), size = "w185"))
+            }
+            .distinctBy { it.name }
+            .take(12)
+    }
+
+    /** TMDB's recommendations for the title, else its similar titles. */
+    suspend fun similar(ref: TitleRef): List<TitleRef> {
+        if (!active) return emptyList()
+        val id = tmdbId(ref) ?: return emptyList()
+        val path = "${kindPath(ref.kind)}/$id"
+        return results(call("$path/recommendations", "page" to "1"), ref.kind)
+            .ifEmpty { results(call("$path/similar", "page" to "1"), ref.kind) }
     }
 
     private fun seasonList(body: JsonElement): List<Int> = body["seasons"].arr().orEmpty()
@@ -216,6 +242,18 @@ class Tmdb(
     }
 
     companion object {
+        private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
+
+        /**
+         * The trailer to open: a YouTube video, a trailer before a teaser, an
+         * official one first. Null when there is none.
+         */
+        fun trailer(videos: List<JsonElement>): String? = videos
+            .filter { it["site"].text() == "YouTube" && it["key"].text()?.let(YOUTUBE_ID::matches) == true }
+            .filter { it["type"].text() == "Trailer" || it["type"].text() == "Teaser" }
+            .sortedWith(compareBy({ if (it["type"].text() == "Trailer") 0 else 1 }, { if (it["official"].toString() == "true") 0 else 1 }))
+            .firstOrNull()["key"].text()
+
         private val PATH = Regex("/[A-Za-z0-9_.-]{1,255}")
         private val LANGUAGE = Regex("[a-z]{2}")
 

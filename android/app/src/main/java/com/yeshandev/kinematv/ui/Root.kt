@@ -73,11 +73,6 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
     val openTitle: (TitleRef) -> Unit = { nav.navigate(Routes.detail(Handoff.title(it))) }
     val openResume: (TitleRef) -> Unit = { nav.navigate(Routes.resume(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
-    val openList: (PlayTarget) -> Unit = { target ->
-        val key = Handoff.target(target)
-        Handoff.listOnly = key
-        nav.navigate(Routes.sources(key))
-    }
 
     // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
     val context = LocalContext.current
@@ -170,7 +165,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)
             if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
-            else DetailScreen(app, ref, onPlay = openSources, onSources = openList, onOpenTitle = openTitle)
+            else DetailScreen(app, ref, onPlay = openSources, onOpenTitle = openTitle)
         }
         composable(Routes.RESUME) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)
@@ -195,8 +190,6 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             val target = key?.let(Handoff::target)
             val auto = remember(key) { key != null && Handoff.autoPlay == key }
             if (auto) Handoff.autoPlay = null
-            val listOnly = remember(key) { key != null && Handoff.listOnly == key }
-            if (listOnly) Handoff.listOnly = null
             val fromStart = remember(key) { key != null && Handoff.fromStart == key }
             if (fromStart) Handoff.fromStart = null
             val switched = remember(key) { Handoff.switched?.takeIf { it.key == key } }
@@ -206,7 +199,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                 app,
                 target,
                 autoPlay = auto,
-                listOnly = listOnly || switched != null,
+                listOnly = switched != null,
                 switched = switched,
                 onPlay = { picked ->
                     val request = if (fromStart) PlayRequest(picked.target, picked.url, picked.stream, picked.fileName, fromStart = true) else picked
