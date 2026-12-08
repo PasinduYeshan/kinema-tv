@@ -167,8 +167,11 @@ private fun DetailBody(
     var storyCut by remember { mutableStateOf(false) }
     val context = LocalContext.current
     // The trailer opens in the YouTube app; without one (or without the app) there is no button.
+    // A watch link, which YouTube for TV plays (a vnd.youtube: link only opens its home page).
+    // finish_on_ended has it play in YouTube's own player, which skips the profile picker and
+    // returns here on Back.
     val trailer = remember(d.trailer) {
-        d.trailer?.let { Intent(Intent.ACTION_VIEW, "vnd.youtube:$it".toUri()) }
+        d.trailer?.let { Intent(Intent.ACTION_VIEW, "https://www.youtube.com/watch?v=$it".toUri()).putExtra("finish_on_ended", true) }
             ?.takeIf { it.resolveActivity(context.packageManager) != null }
     }
 

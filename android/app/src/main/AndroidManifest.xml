@@ -32,7 +32,7 @@
         <!-- Trailers: the YouTube app. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="vnd.youtube" />
+            <data android:scheme="https" android:host="www.youtube.com" />
         </intent>
         <!-- Voice search: the TV's speech service. -->
         <intent>
