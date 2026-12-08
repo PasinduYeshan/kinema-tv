@@ -75,6 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,7 +124,7 @@ fun DetailScreen(app: KinemaApp, ref: TitleRef, onPlay: (PlayTarget) -> Unit, on
 
     val d = detail
     when {
-        error != null && d == null -> Message("Couldn't load ${ref.name}", error, action = "Try again", onAction = { attempt++ })
+        error != null && d == null -> Message("Couldn't load ${ref.name}", error, action = "Try again", onAction = { attempt++ }, takeFocus = true)
         d == null -> DetailPlaceholder(ref)
         else -> DetailBody(app, d, complete, library, onPlay, onOpenTitle)
     }
@@ -352,7 +353,13 @@ private fun DetailBody(
                         }
                     }
                     if (title.imdbId == null && !notOut) {
-                        Text("No IMDb ID is known for this title, so sources can't be looked up.", color = Palette.muted, style = MaterialTheme.typography.bodySmall)
+                        // Room above for the name a focused round button shows below itself.
+                        Text(
+                            "No IMDb ID is known for this title, so sources can't be looked up.",
+                            color = Palette.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 20.dp),
+                        )
                     }
                 }
             }
@@ -369,7 +376,7 @@ private fun DetailBody(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), contentPadding = PaddingValues(horizontal = 40.dp)) {
-                            items(seasons) { s ->
+                            items(seasons, key = { it }) { s ->
                                 SeasonTab(if (s == 0) "Specials" else "Season $s", selected = s == season, focus = tabFocus.getValue(s)) { season = s }
                             }
                         }
@@ -443,7 +450,8 @@ private fun EpisodeRow(
 ) {
     val row = rememberLazyListState()
     LaunchedEffect(episodes) { row.scrollToItem(start.coerceIn(0, (episodes.size - 1).coerceAtLeast(0))) }
-    LazyRow(modifier = Modifier.moveTo(Key.DirectionUp, up), state = row, horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp)) {
+    // Down from the season tabs comes back to the episode left last, not the one under the tab.
+    LazyRow(modifier = Modifier.focusRestorer().moveTo(Key.DirectionUp, up), state = row, horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp)) {
         items(episodes, key = { "${it.season}:${it.episode}" }) { e ->
             EpisodeCard(app, title, e, library, onFocus, onPlay)
         }

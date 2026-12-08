@@ -167,17 +167,17 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
         composable(Routes.CATEGORY) { entry ->
             val category = entry.arguments?.getString("key")?.let(Handoff::category)
             val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
-            if (category == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
+            if (category == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else CategoryScreen(app, category, kind, openTitle)
         }
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)
-            if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
+            if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else DetailScreen(app, ref, onPlay = openSources, onOpenTitle = openTitle)
         }
         composable(Routes.RESUME) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)
-            if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
+            if (ref == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else ResumeScreen(
                 app,
                 ref,
@@ -202,7 +202,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             if (fromStart) Handoff.fromStart = null
             val switched = remember(key) { Handoff.switched?.takeIf { it.key == key } }
             if (switched != null) Handoff.switched = null
-            if (target == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() })
+            if (target == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else SourcesScreen(
                 app,
                 target,
@@ -226,7 +226,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             // Held for this screen's life: the link is dropped on exit, and the screen must
             // not redraw as "expired" while it closes.
             val request = remember(key) { key?.let(Handoff::play) }
-            if (request == null) Message("This video link has expired.", action = "Back", onAction = { nav.popBackStack() })
+            if (request == null) Message("This video link has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else PlayerScreen(
                 app,
                 request,

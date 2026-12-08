@@ -392,7 +392,7 @@ fun SourcesScreen(
                 }
             }
             when {
-                loadError != null -> item { Message("Couldn't load sources", loadError, action = "Try again", onAction = { attempt++ }) }
+                loadError != null -> item { Message("Couldn't load sources", loadError, action = "Try again", onAction = { attempt++ }, takeFocus = true) }
                 shown == null -> item { if (preparing == null) Loading(if (list == null) "Finding sources…" else "Starting…") }
                 shown.isEmpty() && cinemaHidden > 0 && filter == null -> item {
                     val inLibrary = app.library.state.collectAsState().value.titles.any { it.title.id == target.title.id }

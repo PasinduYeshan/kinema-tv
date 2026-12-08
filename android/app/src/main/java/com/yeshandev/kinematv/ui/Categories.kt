@@ -200,7 +200,7 @@ private fun CategoryGrid(
     }
 
     when {
-        list == null && error != null -> Message("Couldn't load ${categoryTitle(category, kind).lowercase()}", error, "Try again", { attempt++ })
+        list == null && error != null -> Message("Couldn't load ${categoryTitle(category, kind).lowercase()}", error, "Try again", { attempt++ }, takeFocus = true)
         list == null -> Loading("Loading…")
         list.isEmpty() -> Message("Nothing here yet", "Try ${if (kind == Kind.Movie) "Shows" else "Movies"} or another order.")
         else -> LazyVerticalGrid(

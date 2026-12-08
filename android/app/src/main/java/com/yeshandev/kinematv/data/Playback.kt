@@ -68,7 +68,15 @@ class Playback(private val settings: Settings, private val secrets: SecretStore)
         }
     }
 
-    fun info(stream: StreamCandidate): ReleaseInfo = releaseInfo(stream.name, stream.filename)
+    /**
+     * What a release name says (resolution, audio, languages). The sources page asks
+     * for each source several times while it sorts, filters and draws, so each name is
+     * read by kinema-core once.
+     */
+    fun info(stream: StreamCandidate): ReleaseInfo =
+        infos.getOrPut(stream.name to stream.filename) { releaseInfo(stream.name, stream.filename) }
+
+    private val infos = BoundedCache<Pair<String, String?>, ReleaseInfo>(RELEASES_KEPT)
 
     /**
      * Index into [streams] of a release like [reference] (same group and
@@ -138,4 +146,9 @@ class Playback(private val settings: Settings, private val secrets: SecretStore)
     private fun baseName(file: DebridFile) = file.path.substringAfterLast('/')
 
     fun onCredentialChanged() = cache.reset()
+
+    private companion object {
+        /** As many as one indexer answer can hold. */
+        const val RELEASES_KEPT = 1000
+    }
 }
