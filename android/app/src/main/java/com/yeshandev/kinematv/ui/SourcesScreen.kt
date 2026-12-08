@@ -114,6 +114,10 @@ fun SourcesScreen(
     val revealFocus = remember { FocusRequester() }
     var loadError by remember { mutableStateOf<String?>(null) }
     var playError by remember { mutableStateOf<String?>(null) }
+    // Sources that wouldn't start, here or in the player: marked on the list and not tried again.
+    var failedKeys by remember { mutableStateOf(switched?.failedKeys.orEmpty()) }
+    // Said while the next source prepares after one couldn't be.
+    var retryNote by remember { mutableStateOf<String?>(null) }
     var preparing by remember { mutableStateOf<StreamCandidate?>(null) }
     // The player has the picked source: this page is on its way out.
     var handedOff by remember { mutableStateOf(false) }
@@ -201,31 +205,73 @@ fun SourcesScreen(
         }
     }
 
-    fun play(stream: StreamCandidate) {
+    /** True when the built-in player can play its audio, or an external player is on. */
+    fun plays(s: StreamCandidate): Boolean =
+        prefs.externalPlayer || SourceRules.builtInAudio(listOfNotNull(app.playback.info(s).audio, s.name, s.filename).joinToString(" "))
+
+    /** The sources to try in turn if [stream] won't start. */
+    fun fallbacksFor(stream: StreamCandidate): List<StreamCandidate> = SourceRules.fallbacks(
+        streams.orEmpty(),
+        stream,
+        rank = { SourceRules.qualityRank(it.quality ?: app.playback.info(it).resolution) },
+        playable = ::plays,
+        release = { SourceRules.releaseKey(it.name, it.size) },
+        skip = { streamKey(it) in failedKeys },
+    )
+
+    /**
+     * Prepares [first] and hands it to the player. When it can't be prepared, the next
+     * of its fallbacks is tried, and so on; the player gets the ones still left.
+     */
+    fun play(first: StreamCandidate) {
         playError = null
-        preparing = stream
+        retryNote = null
+        val chain = fallbacksFor(first)
         job = scope.launch {
+            var stream = first
+            val left = chain.toMutableList()
+            var tried = 0
             try {
-                val resolved = app.playback.resolve(target, stream)
-                app.library.rememberRelease(target.title.id, SavedRelease(stream.name, stream.filename ?: resolved.fileName, resolved.file.size))
-                app.library.touch(target.title)
-                if (app.settings.state.value.externalPlayer) {
-                    // The user chose an external player: it receives the debrid link.
-                    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(resolved.url), "video/*")
-                        .putExtra("title", "${target.title.name} ${target.label}")
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: ActivityNotFoundException) {
-                        playError = "No video player app is installed. Install one (for example VLC) or turn off External player in Settings."
+                while (true) {
+                    preparing = stream
+                    val resolved = try {
+                        app.playback.resolve(target, stream)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failedKeys = failedKeys + streamKey(stream)
+                        val next = left.removeFirstOrNull()
+                        if (next == null) {
+                            retryNote = null
+                            playError = if (tried > 0) {
+                                "None of these sources could be prepared. Pick another."
+                            } else {
+                                e.message ?: "Couldn't prepare this stream."
+                            }
+                            return@launch
+                        }
+                        tried++
+                        retryNote = "That source couldn't be prepared. Trying another  ·  $tried of ${chain.size}"
+                        stream = next
+                        continue
                     }
-                } else {
-                    handedOff = true
-                    onPlay(PlayRequest(target, resolved.url, stream, resolved.fileName))
+                    app.library.rememberRelease(target.title.id, SavedRelease(stream.name, stream.filename ?: resolved.fileName, resolved.file.size))
+                    app.library.touch(target.title)
+                    if (app.settings.state.value.externalPlayer) {
+                        // The user chose an external player: it receives the debrid link.
+                        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(resolved.url), "video/*")
+                            .putExtra("title", "${target.title.name} ${target.label}")
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: ActivityNotFoundException) {
+                            playError = "No video player app is installed. Install one (for example VLC) or turn off External player in Settings."
+                        }
+                    } else {
+                        handedOff = true
+                        onPlay(PlayRequest(target, resolved.url, stream, resolved.fileName, fallbacks = left, triedBefore = tried, failed = failedKeys))
+                    }
+                    return@launch
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                playError = e.message ?: "Couldn't prepare this stream."
             } finally {
                 preparing = null
             }
@@ -243,20 +289,17 @@ fun SourcesScreen(
     // flash up on the way to the player. Back while it prepares shows the list.
     val startsAlone = autoPlay || (!listOnly && (prefs.playMode.maxResolution != null || prefs.playMode == PlayMode.Account))
     var decided by remember { mutableStateOf(false) }
-    val starting = startsAlone && (!decided || (autoPick != null && (preparing == autoPick || handedOff)))
+    val starting = startsAlone && (!decided || (autoPick != null && (preparing != null || handedOff)))
     LaunchedEffect(streams, ready) {
         val all = streams ?: return@LaunchedEffect
         if (autoStarted || accountMiss) return@LaunchedEffect
         // DTS and TrueHD are passed over: the built-in player may not play them; an external player can.
-        val plays = { s: StreamCandidate ->
-            prefs.externalPlayer || SourceRules.builtInAudio(listOfNotNull(app.playback.info(s).audio, s.name, s.filename).joinToString(" "))
-        }
         // Best 1080p never starts a 4K release; a lower quality is fine when there is no 1080p.
         val cap = prefs.playMode.maxResolution
         val fits = { s: StreamCandidate -> SourceRules.withinQuality(s.quality ?: app.playback.info(s).resolution, cap) }
         val best = {
             liked?.takeIf(fits) ?: SourceRules.shortList(
-                all.filter { plays(it) && fits(it) },
+                all.filter { plays(it) && fits(it) && streamKey(it) !in failedKeys },
                 { filterOf(qualityLabel(it, app.playback.info(it))) },
                 { it.seeders },
             ).firstOrNull()
@@ -378,7 +421,12 @@ fun SourcesScreen(
                         val back = if (autoStarted) "Press Back to pick another source." else "Press Back to cancel."
                         Text("Preparing on ${prefs.debrid.label}… This can take up to a minute. $back", color = Palette.accent)
                     }
+                    if (preparing != null) retryNote?.let { Text(it, color = Palette.accent) }
                     playError?.let { Text(it, color = Palette.error) }
+                    // From the player, after more than one source wouldn't start there.
+                    if (switched != null && switched.failedKeys.size > 1 && preparing == null && playError == null) {
+                        Text("${switched.failedKeys.size} sources wouldn't start on this TV. They're marked below.", color = Palette.error)
+                    }
                 // From the player: whichever source is picked starts where it left off.
                 if (switched != null && preparing == null) {
                     val at = library.entry(target.title.id, target.season, target.episode)
@@ -414,11 +462,14 @@ fun SourcesScreen(
                     )
                 }
                 else -> {
+                    // Focus starts on the first source that hasn't failed.
+                    val focusIndex = shown.indexOfFirst { streamKey(it) !in failedKeys }.coerceAtLeast(0)
                     itemsIndexed(shown, key = { _, s -> "${s.infoHash}:${s.fileIndex}" }) { index, s ->
                         SourceRow(
                             app, s, labels[s].orEmpty(),
                             inAccount = s.infoHash in ready.orEmpty(),
                             like = when {
+                                streamKey(s) in failedKeys -> "COULDN'T PLAY ON THIS TV"
                                 switched != null && streamKey(s) == switched.stream ->
                                     if (switched.failed) "COULDN'T PLAY ON THIS TV" else "PLAYING NOW · OK CARRIES ON"
                                 s != liked -> null
@@ -428,7 +479,7 @@ fun SourcesScreen(
                             enabled = preparing == null,
                             onClick = { play(s) },
                             modifier = when {
-                                index == 0 -> Modifier.focusRequester(firstFocus)
+                                index == focusIndex -> Modifier.focusRequester(firstFocus)
                                 showAll && index == short.orEmpty().size -> Modifier.focusRequester(revealFocus)
                                 else -> Modifier
                             },
@@ -717,8 +768,6 @@ private fun SourceRow(app: KinemaApp, s: StreamCandidate, quality: String, inAcc
 }
 
 /** A source as the player names it to the list: info hash and file index. */
-private fun streamKey(s: StreamCandidate) = "${s.infoHash}:${s.fileIndex}"
-
 /** A position as 23:41, or 1:02:11 past an hour. */
 private fun clock(ms: Long): String {
     val t = ms / 1000

@@ -210,7 +210,14 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                 listOnly = switched != null,
                 switched = switched,
                 onPlay = { picked ->
-                    val request = if (fromStart) PlayRequest(picked.target, picked.url, picked.stream, picked.fileName, fromStart = true) else picked
+                    val request = if (fromStart) {
+                        PlayRequest(
+                            picked.target, picked.url, picked.stream, picked.fileName, fromStart = true,
+                            fallbacks = picked.fallbacks, triedBefore = picked.triedBefore, failed = picked.failed,
+                        )
+                    } else {
+                        picked
+                    }
                     nav.navigate(Routes.player(Handoff.play(request))) {
                         popUpTo(Routes.SOURCES) { inclusive = true }
                     }
@@ -252,11 +259,11 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     }
                 },
                 // The list in place of the player; the source picked there resumes where this one was.
-                onSources = { failed ->
+                onSources = { stream, failed, failedKeys ->
                     key?.let(Handoff::dropPlay)
                     nav.popBackStack()
                     val target = Handoff.target(request.target)
-                    Handoff.switched = Switched(target, "${request.stream.infoHash}:${request.stream.fileIndex}", failed)
+                    Handoff.switched = Switched(target, streamKey(stream), failed, failedKeys)
                     nav.navigate(Routes.sources(target))
                 },
                 onNext = { next, auto ->

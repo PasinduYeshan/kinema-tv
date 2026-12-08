@@ -49,11 +49,31 @@ object Handoff {
     @Volatile var carriedTracks: Pair<String, List<uniffi.kinema_tv_core.Track>>? = null
 }
 
-/** A source the player left: `stream` is its info hash and file index; `failed` when it couldn't play. */
-class Switched(val key: String, val stream: String, val failed: Boolean)
+/**
+ * A source the player left: `stream` is its [streamKey]; `failed` when it couldn't play.
+ * `failedKeys` are every source that wouldn't start on the way here, marked on the list.
+ */
+class Switched(val key: String, val stream: String, val failed: Boolean, val failedKeys: Set<String> = emptySet())
 
-/** What the player needs. `url` is the debrid link: memory only. */
-class PlayRequest(val target: PlayTarget, val url: String, val stream: StreamCandidate, val fileName: String, val fromStart: Boolean = false)
+/**
+ * What the player needs. `url` is the debrid link: memory only. `fallbacks` are the
+ * sources to try in turn if this one won't start; `triedBefore` is how many were
+ * already tried before this one (it is itself a fallback when above 0), and
+ * `failed` the keys of those that wouldn't start.
+ */
+class PlayRequest(
+    val target: PlayTarget,
+    val url: String,
+    val stream: StreamCandidate,
+    val fileName: String,
+    val fromStart: Boolean = false,
+    val fallbacks: List<StreamCandidate> = emptyList(),
+    val triedBefore: Int = 0,
+    val failed: Set<String> = emptySet(),
+)
+
+/** One source of one torrent: its info hash and file index. */
+internal fun streamKey(s: StreamCandidate) = "${s.infoHash}:${s.fileIndex}"
 
 object Routes {
     const val HOME = "home"
