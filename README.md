@@ -86,8 +86,9 @@ language. No account with us, no ads, no tracking.
   ![The sources list for an episode. Filter opens a panel beside it; 4K and then English are picked, the counts change with each choice, and Back shows the list with 4K and English audio above it](docs/media/source-filters.gif)
 
 - **Play without the list.** Settings → Playback → *When you press Play* can
-  play the best source (the release like the last one you played, else the
-  best one) or only one already in your debrid account. Releases with DTS or
+  play the best source up to 4K (*Best 4K*) or up to 1080p (*Best 1080p*),
+  taking the release like the last one you played when it is within that
+  quality, or only one already in your debrid account. Releases with DTS or
   TrueHD audio are passed over unless External player is on. Not the one you
   wanted? *Other sources* in the player opens the list with the playing source
   first, and the one you pick starts where you were. A source that won't play

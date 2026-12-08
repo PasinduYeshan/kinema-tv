@@ -46,6 +46,18 @@ object SourceRules {
         }
     }
 
+    private val RESOLUTION_RANK = mapOf("2160p" to 4, "1080p" to 3, "720p" to 2, "480p" to 1)
+
+    /** 4 for 2160p down to 1 for 480p; 0 for any other or unknown resolution. */
+    fun qualityRank(resolution: String?): Int = RESOLUTION_RANK[resolution] ?: 0
+
+    /**
+     * True when a release of [resolution] is within [max] (a resolution such as
+     * "1080p"), or there is no limit. An unknown resolution is taken as within.
+     */
+    fun withinQuality(resolution: String?, max: String?): Boolean =
+        max == null || qualityRank(resolution) <= qualityRank(max)
+
     // Audio the built-in player can't decode on many TVs: DTS (DTS-HD, DTS-X) and TrueHD.
     private val HEAVY_AUDIO = Regex("(?<![\\p{L}\\p{N}])(dts|truehd)", RegexOption.IGNORE_CASE)
 

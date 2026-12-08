@@ -68,8 +68,6 @@ import uniffi.kinema_tv_core.languageName
 import androidx.tv.material3.LocalContentColor
 import kotlinx.coroutines.launch
 
-private val QUALITY_RANK = mapOf("2160p" to 4, "1080p" to 3, "720p" to 2, "480p" to 1)
-
 // Widths of the quality, size and seeders columns, shared by the header and the rows.
 private val QUALITY_W = 64.dp
 private val SIZE_W = 72.dp
@@ -177,7 +175,7 @@ fun SourcesScreen(
             val infos = kept.associateWith { app.playback.info(it) }
             // Best quality first; within a quality the film's own audio, then yours, then seeders.
             val sorted = kept.sortedWith(
-                compareByDescending<StreamCandidate> { QUALITY_RANK[it.quality ?: infos.getValue(it).resolution] ?: 0 }
+                compareByDescending<StreamCandidate> { SourceRules.qualityRank(it.quality ?: infos.getValue(it).resolution) }
                     .thenBy { SourceRules.audioGroup(infos.getValue(it).languages, own, mine) }
                     .thenByDescending { it.seeders ?: -1 },
             )
@@ -228,9 +226,10 @@ fun SourcesScreen(
     }
 
     // From the next-episode countdown: start the release like the last one played, when
-    // there is one. With Play set to the best source, start that release, else the top of
-    // the short list; set to your account, start that release or the best one already in
-    // the debrid account. Otherwise, or with no pick, the list stays up.
+    // there is one. With Play set to Best 4K or Best 1080p, start that release when it is
+    // within the quality, else the top of the short list within it; set to your account,
+    // start that release or the best one already in the debrid account. Otherwise, or
+    // with no pick, the list stays up.
     var autoStarted by remember { mutableStateOf(false) }
     LaunchedEffect(streams, ready) {
         val all = streams ?: return@LaunchedEffect
@@ -239,14 +238,20 @@ fun SourcesScreen(
         val plays = { s: StreamCandidate ->
             prefs.externalPlayer || SourceRules.builtInAudio(listOfNotNull(app.playback.info(s).audio, s.name, s.filename).joinToString(" "))
         }
-        val pick = when {
-            autoPlay -> liked
-            listOnly -> null
-            prefs.playMode == PlayMode.Best -> liked ?: SourceRules.shortList(
-                all.filter(plays),
+        // Best 1080p never starts a 4K release; a lower quality is fine when there is no 1080p.
+        val cap = prefs.playMode.maxResolution
+        val fits = { s: StreamCandidate -> SourceRules.withinQuality(s.quality ?: app.playback.info(s).resolution, cap) }
+        val best = {
+            liked?.takeIf(fits) ?: SourceRules.shortList(
+                all.filter { plays(it) && fits(it) },
                 { filterOf(qualityLabel(it, app.playback.info(it))) },
                 { it.seeders },
             ).firstOrNull()
+        }
+        val pick = when {
+            autoPlay -> if (cap != null) best() else liked
+            listOnly -> null
+            cap != null -> best()
             prefs.playMode == PlayMode.Account -> {
                 val inAccount = ready ?: return@LaunchedEffect
                 // The list is already best first; seeders don't matter for a ready torrent.

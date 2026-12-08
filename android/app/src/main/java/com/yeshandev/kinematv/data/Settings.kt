@@ -11,9 +11,22 @@ enum class Indexer(val label: String) { Torrentio("Torrentio"), Peerflix("Peerfl
 enum class SubtitleStyle(val label: String) { Shadow("Soft shadow"), Box("Black box") }
 enum class SubtitleSize(val label: String, val scale: Float) { Small("Small", 0.85f), Medium("Medium", 1f), Large("Large", 1.2f) }
 /** What happens when an intro or recap starts. */
-enum class SkipMode(val label: String) { Button("Show a button"), Auto("Skip automatically"), Off("Off") }
-/** What Play on a title's page does: open the sources list, or start a source at once. */
-enum class PlayMode(val label: String) { List("Show the list"), Best("Play the best source"), Account("Play from your account") }
+enum class SkipMode(val label: String, val help: String) {
+    Button("Show a button", "A Skip button appears in intros and recaps."),
+    Auto("Skip automatically", "Intros and recaps are skipped without asking."),
+    Off("Off", "Kinema doesn't ask IntroDB."),
+}
+/**
+ * What Play on a title's page does: open the sources list, or start a source at
+ * once. The best-source modes start the best one up to [maxResolution]; Best
+ * keeps its stored name from when it had no limit, so it stays 4K.
+ */
+enum class PlayMode(val label: String, val help: String, val maxResolution: String? = null) {
+    List("Show the list", "You pick the source."),
+    Best("Best 4K", "The best source, up to 4K.", "2160p"),
+    Best1080("Best 1080p", "The best source, up to 1080p. Starts sooner.", "1080p"),
+    Account("From your account", "Only what's in your debrid account, else the list."),
+}
 enum class DebridService(val label: String) { RealDebrid("Real-Debrid"), AllDebrid("AllDebrid") }
 
 data class Prefs(
