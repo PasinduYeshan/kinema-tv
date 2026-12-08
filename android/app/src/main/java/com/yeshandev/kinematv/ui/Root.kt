@@ -248,6 +248,18 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     if (auto) Handoff.autoPlay = target
                     nav.navigate(Routes.sources(target))
                 },
+                // To the title's page: the one under the player when it came from there,
+                // else in place of the Resume screen (or on top of whatever was under it).
+                onTitle = {
+                    key?.let(Handoff::dropPlay)
+                    nav.popBackStack()
+                    // A page under the player is this title's: it is where Play was pressed.
+                    val below = nav.currentBackStackEntry?.destination?.route
+                    if (below != Routes.DETAIL) {
+                        if (below == Routes.RESUME) nav.popBackStack()
+                        nav.navigate(Routes.detail(Handoff.title(request.target.title)))
+                    }
+                },
             )
         }
     }

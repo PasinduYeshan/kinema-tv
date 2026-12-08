@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.yeshandev.kinematv.data.episodeLabel
+import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.EpisodeInfo
 import android.graphics.Typeface
 import android.net.Uri
@@ -166,6 +167,8 @@ fun PlayerScreen(
     onExit: () -> Unit,
     onNext: (PlayTarget, Boolean) -> Unit,
     onSources: (failed: Boolean) -> Unit,
+    /** Leaves the player for the title's page. */
+    onTitle: () -> Unit,
 ) {
     val context = LocalContext.current
     val target = request.target
@@ -874,7 +877,7 @@ fun PlayerScreen(
                 },
                 onNext = ::goNext,
                 onSources = { onSources(false) },
-                onExit = onExit,
+                onTitle = onTitle,
             )
             Overlay.UpNext -> next?.let { n ->
                 UpNextCard(
@@ -1391,7 +1394,7 @@ private fun InfoPanel(
     onRestart: () -> Unit,
     onNext: (PlayTarget) -> Unit,
     onSources: () -> Unit,
-    onExit: () -> Unit,
+    onTitle: () -> Unit,
 ) {
     val episode = detail?.episodes?.firstOrNull { it.season == target.season && it.episode == target.episode }
     val facts = listOfNotNull(target.title.year, detail?.runtime?.takeIf { episode == null }, detail?.rating, detail?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null })
@@ -1433,7 +1436,9 @@ private fun InfoPanel(
             PanelAction(R.drawable.ic_restart, "Play from beginning", onRestart)
             if (next != null) PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${next.label}", { onNext(next) })
             PanelAction(R.drawable.ic_sources, "Other sources", onSources)
-            PanelAction(R.drawable.ic_close, "Exit player", onExit)
+            // Back already leaves the player; this leaves it for the title's page, the way
+            // the Resume screen does.
+            PanelAction(R.drawable.ic_info, if (target.title.kind == Kind.Series) "Episodes and more" else "More about this film", onTitle)
         }
     }
 }
