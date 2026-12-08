@@ -115,6 +115,8 @@ fun SourcesScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     var playError by remember { mutableStateOf<String?>(null) }
     var preparing by remember { mutableStateOf<StreamCandidate?>(null) }
+    // The player has the picked source: this page is on its way out.
+    var handedOff by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     var attempt by remember { mutableStateOf(0) }
     // Quality filter: null shows every source.
@@ -133,9 +135,12 @@ fun SourcesScreen(
     val filterButton = remember { FocusRequester() }
     val panelFocus = remember { FocusRequester() }
 
+    // The source this page started by itself; Back while it prepares lets it go.
+    var autoPick by remember { mutableStateOf<StreamCandidate?>(null) }
     BackHandler(enabled = preparing != null) {
         job?.cancel()
         preparing = null
+        autoPick = null
     }
     BackHandler(enabled = filtersOpen && preparing == null) { filtersOpen = false }
     LaunchedEffect(filtersOpen) {
@@ -214,6 +219,7 @@ fun SourcesScreen(
                         playError = "No video player app is installed. Install one (for example VLC) or turn off External player in Settings."
                     }
                 } else {
+                    handedOff = true
                     onPlay(PlayRequest(target, resolved.url, stream, resolved.fileName))
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -232,6 +238,12 @@ fun SourcesScreen(
     // start that release or the best one already in the debrid account. Otherwise, or
     // with no pick, the list stays up.
     var autoStarted by remember { mutableStateOf(false) }
+    // When this page may start a source by itself, it keeps saying it is loading until it has
+    // decided, and while that source prepares and the player takes over, so the list doesn't
+    // flash up on the way to the player. Back while it prepares shows the list.
+    val startsAlone = autoPlay || (!listOnly && (prefs.playMode.maxResolution != null || prefs.playMode == PlayMode.Account))
+    var decided by remember { mutableStateOf(false) }
+    val starting = startsAlone && (!decided || (autoPick != null && (preparing == autoPick || handedOff)))
     LaunchedEffect(streams, ready) {
         val all = streams ?: return@LaunchedEffect
         if (autoStarted || accountMiss) return@LaunchedEffect
@@ -263,13 +275,15 @@ fun SourcesScreen(
         }
         if (pick != null) {
             autoStarted = true
+            autoPick = pick
             play(pick)
         }
+        decided = true
     }
 
-    // Focus the best source once the list arrives (not from a lazy item, which may never compose).
-    LaunchedEffect(streams) {
-        if (!streams.isNullOrEmpty()) {
+    // Focus the best source once the list shows (not from a lazy item, which may never compose).
+    LaunchedEffect(streams, starting) {
+        if (!starting && !streams.isNullOrEmpty()) {
             kotlinx.coroutines.delay(100)
             runCatching { firstFocus.requestFocus() }
         }
@@ -312,7 +326,7 @@ fun SourcesScreen(
     val rest = remember(inFilter, short) { if (inFilter == null || short == null) emptyList() else inFilter - short.toSet() }
     // Nothing healthy enough for the short list: everything is shown at once.
     val expanded = showAll || short.isNullOrEmpty()
-    val shown = if (expanded) short.orEmpty() + rest else short
+    val shown = if (starting) null else if (expanded) short.orEmpty() + rest else short
     LaunchedEffect(showAll) {
         if (showAll) {
             kotlinx.coroutines.delay(50)
@@ -341,7 +355,7 @@ fun SourcesScreen(
                                 color = Palette.muted,
                             )
                         }
-                        if (canFilter) {
+                        if (canFilter && !starting) {
                             OutlinedButton(
                                 onClick = { filtersUsed = true; filtersOpen = true },
                                 modifier = Modifier.focusRequester(filterButton),
@@ -379,7 +393,7 @@ fun SourcesScreen(
             }
             when {
                 loadError != null -> item { Message("Couldn't load sources", loadError, action = "Try again", onAction = { attempt++ }) }
-                shown == null -> item { Loading("Finding sources…") }
+                shown == null -> item { if (preparing == null) Loading(if (list == null) "Finding sources…" else "Starting…") }
                 shown.isEmpty() && cinemaHidden > 0 && filter == null -> item {
                     val inLibrary = app.library.state.collectAsState().value.titles.any { it.title.id == target.title.id }
                     LaunchedEffect(Unit) { runCatching { settingsFocus.requestFocus() } }

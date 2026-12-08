@@ -129,10 +129,10 @@ fun ResumeScreen(
                 { onPlay(target, true) },
                 if (!resumable && !nextFirst) Modifier.focusRequester(first) else Modifier,
             )
+            PanelAction(R.drawable.ic_info, if (ref.kind == Kind.Series) "Episodes and more" else "More about this film", { onTitle(false) })
             if (nextTarget != null && !nextFirst) {
                 PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${episodeLabel(nextTarget.season, nextTarget.episode)}", { onPlay(nextTarget, false) })
             }
-            PanelAction(R.drawable.ic_info, if (ref.kind == Kind.Series) "Episodes and more" else "More about this film", { onTitle(false) })
         }
     }
 }
