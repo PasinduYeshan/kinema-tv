@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -197,8 +198,11 @@ fun Shelf(
             color = Palette.text,
             modifier = Modifier.padding(start = 48.dp, bottom = 10.dp),
         )
+        // Coming back to the row (Up or Down from the next one) lands on the poster left last,
+        // not on whichever one sits under the poster you came from.
         LazyRow(
             state = rowState,
+            modifier = Modifier.focusRestorer(),
             contentPadding = PaddingValues(horizontal = 48.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -225,7 +229,14 @@ fun Message(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     focus: FocusRequester? = null,
+    /** The page is only this message: its button takes focus, so OK presses it. */
+    takeFocus: Boolean = false,
 ) {
+    val own = remember { FocusRequester() }
+    val button = focus ?: own
+    if (takeFocus && action != null && onAction != null) {
+        LaunchedEffect(Unit) { runCatching { button.requestFocus() } }
+    }
     Column(
         modifier.fillMaxWidth().padding(48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -234,7 +245,7 @@ fun Message(
         Text(title, style = MaterialTheme.typography.titleLarge, color = Palette.text)
         if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
         if (action != null && onAction != null) {
-            Button(onClick = onAction, modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier) {
+            Button(onClick = onAction, modifier = Modifier.focusRequester(button)) {
                 Text(action)
             }
         }

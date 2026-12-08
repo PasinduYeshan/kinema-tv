@@ -135,10 +135,14 @@ object Http {
             404 -> throw ProviderException.Service(service, "not found")
             else -> throw ProviderException.Service(service, "error ${reply.code}")
         }
-        return try {
-            json.parseToJsonElement(reply.body)
-        } catch (e: Exception) {
-            throw ProviderException.Malformed(service)
+        // Off the caller's thread: a catalog page or a source list can be half a megabyte,
+        // and screens ask for them from the main thread.
+        return withContext(Dispatchers.Default) {
+            try {
+                json.parseToJsonElement(reply.body)
+            } catch (e: Exception) {
+                throw ProviderException.Malformed(service)
+            }
         }
     }
 }

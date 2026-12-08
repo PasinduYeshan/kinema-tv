@@ -140,7 +140,7 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         if (continuing.isNotEmpty()) {
-            item(key = "continue") {
+            item(key = "continue", contentType = SHELF) {
                 // OK opens the Resume screen, not the title page; resting on a card loads only what it needs.
                 CompositionLocalProvider(LocalPrefetch provides prefetchResume) {
                     Shelf(
@@ -155,7 +155,7 @@ fun HomeScreen(
                 }
             }
         }
-        if (saved.isNotEmpty()) item(key = "library") { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }, firstFocus = nextRow) }
+        if (saved.isNotEmpty()) item(key = "library", contentType = SHELF) { Shelf("Watchlist", saved, open, info = { resumeInfo(library, it) }, firstFocus = nextRow) }
         // The row after Continue watching takes focus when that row goes.
         val tilesFocus = if (saved.isEmpty()) nextRow else null
         val catalogFocus = tilesFocus.takeIf { categories.isEmpty() }
@@ -163,21 +163,21 @@ fun HomeScreen(
             item(key = "categories") { CategoryRow(categories, openCategory, tilesFocus) }
         }
         if (trending) {
-            item(key = "trending-series") { CatalogShelf(app, "Trending shows", Kind.Series, null, open, listing = Listing.Trending, firstFocus = catalogFocus) }
-            item(key = "trending-movies") { CatalogShelf(app, "Trending movies", Kind.Movie, null, open, listing = Listing.Trending) }
+            item(key = "trending-series", contentType = SHELF) { CatalogShelf(app, "Trending shows", Kind.Series, null, open, listing = Listing.Trending, firstFocus = catalogFocus) }
+            item(key = "trending-movies", contentType = SHELF) { CatalogShelf(app, "Trending movies", Kind.Movie, null, open, listing = Listing.Trending) }
         }
         if (lastWatched != null && app.catalog.extrasActive) {
-            item(key = "because-${lastWatched.id}") { SimilarShelf(app, lastWatched, open) }
+            item(key = "because-${lastWatched.id}", contentType = SHELF) { SimilarShelf(app, lastWatched, open) }
         }
-        item(key = "series") {
+        item(key = "series", contentType = SHELF) {
             CatalogShelf(app, "Popular shows", Kind.Series, null, open, firstFocus = catalogFocus.takeIf { !trending }, onLoaded = { l -> popularShows = l.map { it.id }.toSet() })
         }
-        genreRows.getOrNull(0)?.let { row -> item(key = "taste-${row.genre}-${row.kind}") { CatalogShelf(app, row.title, row.kind, row.genre, open, exclude = popularIds(row.kind)) } }
-        item(key = "movies") { CatalogShelf(app, "Popular movies", Kind.Movie, null, open, onLoaded = { l -> popularMovies = l.map { it.id }.toSet() }) }
-        genreRows.getOrNull(1)?.let { row -> item(key = "taste-${row.genre}-${row.kind}") { CatalogShelf(app, row.title, row.kind, row.genre, open, exclude = popularIds(row.kind)) } }
+        genreRows.getOrNull(0)?.let { row -> item(key = "taste-${row.genre}-${row.kind}", contentType = SHELF) { CatalogShelf(app, row.title, row.kind, row.genre, open, exclude = popularIds(row.kind)) } }
+        item(key = "movies", contentType = SHELF) { CatalogShelf(app, "Popular movies", Kind.Movie, null, open, onLoaded = { l -> popularMovies = l.map { it.id }.toSet() }) }
+        genreRows.getOrNull(1)?.let { row -> item(key = "taste-${row.genre}-${row.kind}", contentType = SHELF) { CatalogShelf(app, row.title, row.kind, row.genre, open, exclude = popularIds(row.kind)) } }
         if (topRated) {
-            item(key = "top-series") { CatalogShelf(app, "Top rated shows", Kind.Series, null, open, listing = Listing.TopRated) }
-            item(key = "top-movies") { CatalogShelf(app, "Top rated movies", Kind.Movie, null, open, listing = Listing.TopRated) }
+            item(key = "top-series", contentType = SHELF) { CatalogShelf(app, "Top rated shows", Kind.Series, null, open, listing = Listing.TopRated) }
+            item(key = "top-movies", contentType = SHELF) { CatalogShelf(app, "Top rated movies", Kind.Movie, null, open, listing = Listing.TopRated) }
         }
         item(key = "credit") { CatalogCredit(app) }
     }
@@ -255,12 +255,12 @@ fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item(key = "popular") {
+        item(key = "popular", contentType = SHELF) {
             CatalogShelf(app, "Popular $noun", kind, null, open, onLoaded = { list -> popularIds = list.map { it.id }.toSet() })
         }
-        if (trending) item(key = "trending") { CatalogShelf(app, "Trending $noun", kind, null, open, listing = Listing.Trending) }
-        if (topRated) item(key = "top") { CatalogShelf(app, "Top rated $noun", kind, null, open, listing = Listing.TopRated) }
-        items(genres, key = { it.name }) { genre -> CatalogShelf(app, genre.label, kind, genre, open, exclude = popularIds) }
+        if (trending) item(key = "trending", contentType = SHELF) { CatalogShelf(app, "Trending $noun", kind, null, open, listing = Listing.Trending) }
+        if (topRated) item(key = "top", contentType = SHELF) { CatalogShelf(app, "Top rated $noun", kind, null, open, listing = Listing.TopRated) }
+        items(genres, key = { it.name }, contentType = { SHELF }) { genre -> CatalogShelf(app, genre.label, kind, genre, open, exclude = popularIds) }
         item(key = "credit") { CatalogCredit(app) }
     }
 }
@@ -444,7 +444,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
                 )
             }
         }
-        items(shown.chunked(WATCHLIST_COLUMNS), key = { row -> row.first().id }) { row ->
+        items(shown.chunked(WATCHLIST_COLUMNS), key = { row -> row.first().id }, contentType = { "posters" }) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 48.dp)) {
                 row.forEach { t -> PosterCard(t, onClick = { open(t) }, info = watchlistInfo(library, t, details[t.id], now)) }
             }
@@ -494,10 +494,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
         OutlinedButton(onClick = onClear, modifier = Modifier.padding(start = 48.dp, top = 18.dp)) { Text("Clear history") }
     }
     library.history.groupBy { historyDay(it.at, now) }.forEach { (day, entries) ->
-        item(key = "day-$day") {
+        item(key = "day-$day", contentType = "day") {
             Text(day, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 6.dp))
         }
-        items(entries, key = { "h-${it.title.id}:${it.season}:${it.episode}" }) { e -> HistoryRow(e, library, open) }
+        items(entries, key = { "h-${it.title.id}:${it.season}:${it.episode}" }, contentType = { "history" }) { e -> HistoryRow(e, library, open) }
     }
 }
 
@@ -530,3 +530,6 @@ private fun HistoryRow(e: HistoryEntry, library: LibraryData, open: (TitleRef) -
 }
 
 private const val WATCHLIST_COLUMNS = 6
+
+/** The lazy content type of a row of posters on Home, Shows and Movies. */
+private const val SHELF = "shelf"

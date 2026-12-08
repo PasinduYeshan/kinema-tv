@@ -40,6 +40,9 @@ import uniffi.kinema_tv_core.languageName
 /** A row in the track panel. `key` is the player track's ID, or null for "Off". */
 class TrackRow(val key: Long?, val primary: String, val detail: String?, val selected: Boolean)
 
+/** The list key of the Off row, whose track key is null. */
+private const val OFF_KEY = -1L
+
 /** Shade from the right so the panel reads over any picture. */
 @Composable
 private fun RightShade(content: @Composable () -> Unit) {
@@ -87,7 +90,7 @@ fun TracksPanel(
                         Text("No audio tracks this TV can play.", style = MaterialTheme.typography.bodyMedium, color = Palette.muted, modifier = Modifier.padding(start = 16.dp))
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                        itemsIndexed(audio) { _, row -> Choice(row, Modifier) { row.key?.let(onAudio) } }
+                        itemsIndexed(audio, key = { _, row -> row.key ?: OFF_KEY }) { _, row -> Choice(row, Modifier) { row.key?.let(onAudio) } }
                     }
                 }
                 Column(Modifier.width(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,7 +99,7 @@ fun TracksPanel(
                     // Start scrolled to the chosen row, so it is composed and can take focus.
                     val list = rememberLazyListState(initialFirstVisibleItemIndex = focusAt)
                     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                        itemsIndexed(subtitles) { i, row ->
+                        itemsIndexed(subtitles, key = { _, row -> row.key ?: OFF_KEY }) { i, row ->
                             Choice(row, if (i == focusAt) Modifier.focusRequester(firstFocus) else Modifier) { onSubtitle(row.key) }
                         }
                         item {

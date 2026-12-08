@@ -37,7 +37,9 @@ import java.util.concurrent.ConcurrentHashMap
 class Catalog(private val settings: Settings, secrets: SecretStore) {
     private val cinemeta = Cinemeta()
     private val tmdb = Tmdb({ secrets.get(Secret.Tmdb) })
-    private val details = ConcurrentHashMap<String, TitleDetail>()
+    // Each title's page, kept for the last titles opened or rested on: a poster that keeps
+    // focus loads its whole title, episodes included, so an unbounded map grows all session.
+    private val details = BoundedCache<String, TitleDetail>(TITLES_KEPT)
 
     private fun source(p: MetadataProvider): MetadataSource = when (p) {
         MetadataProvider.Cinemeta -> cinemeta
@@ -52,7 +54,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
      * Browse rows are kept in memory for [ROW_TTL_MS], so switching tabs or coming
      * back from a title shows them at once instead of downloading them again.
      */
-    private val rows = ConcurrentHashMap<String, Pair<Long, List<TitleRef>>>()
+    private val rows = BoundedCache<String, Pair<Long, List<TitleRef>>>(ROWS_KEPT)
 
     /** The cached row, if it is still fresh. Lets a screen draw it on the first frame. */
     fun cachedRow(kind: Kind, genre: Genre? = null): List<TitleRef>? =
@@ -120,7 +122,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
         return result
     }
 
-    private val pages = ConcurrentHashMap<String, Pair<Long, Page>>()
+    private val pages = BoundedCache<String, Pair<Long, Page>>(ROWS_KEPT)
 
     private val peopleFound = object : LinkedHashMap<String, List<Category.Person>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Category.Person>>) = size > 20
@@ -214,7 +216,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
         details[ref.id]?.let { return it }
         // A provider that sends every episode with the title (Cinemeta) makes the whole load cheap already.
         if (ref.kind != Kind.Series || season == null || episode == null || ordered().firstOrNull()?.seasonsSeparately != true) return detail(ref)
-        return partialGates.computeIfAbsent(ref.id) { Mutex() }.withLock {
+        return partialGates.getOrPut(ref.id) { Mutex() }.withLock {
             details[ref.id]?.let { return@withLock it }
             var part = partial[ref.id] ?: Partial(
                 mergeDetail(ordered().ifEmpty { listOf(cinemeta) }, ref, primaryName, seasons = setOf(season)),
@@ -239,8 +241,8 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     }
 
     private class Partial(val detail: TitleDetail, val seasons: Set<Int>)
-    private val partial = ConcurrentHashMap<String, Partial>()
-    private val partialGates = ConcurrentHashMap<String, Mutex>()
+    private val partial = BoundedCache<String, Partial>(TITLES_KEPT)
+    private val partialGates = BoundedCache<String, Mutex>(TITLES_KEPT)
 
     private suspend fun firstWithEpisodes(ref: TitleRef, seasons: Set<Int>): List<EpisodeInfo> {
         for (p in ordered().ifEmpty { listOf(cinemeta) }) {
@@ -280,18 +282,24 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     /** Whether cast and More like this can be shown: they come from TMDB. */
     val extrasActive: Boolean get() = tmdb.active
 
-    private val casts = ConcurrentHashMap<String, List<CastMember>>()
-    private val similars = ConcurrentHashMap<String, List<TitleRef>>()
+    private val casts = BoundedCache<String, List<CastMember>>(TITLES_KEPT)
+    private val similars = BoundedCache<String, List<TitleRef>>(TITLES_KEPT)
 
-    /** The main cast, loaded the first time it is asked for and kept for the session. */
+    /** The main cast, loaded the first time it is asked for and kept for recent titles. */
     suspend fun cast(ref: TitleRef): List<CastMember> = casts[ref.id] ?: tmdb.cast(ref).also { casts[ref.id] = it }
 
-    /** Titles like this one, loaded the first time they are asked for and kept for the session. */
+    /** Titles like this one, loaded the first time they are asked for and kept for recent titles. */
     suspend fun similar(ref: TitleRef): List<TitleRef> = similars[ref.id] ?: tmdb.similar(ref).also { similars[ref.id] = it }
 
     companion object {
         const val ROW_TTL_MS = 30 * 60 * 1000L
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
+
+        /** Titles whose details stay in memory. */
+        const val TITLES_KEPT = 60
+
+        /** Browse rows and category pages that stay in memory: every row of Home, Shows and Movies, and more. */
+        const val ROWS_KEPT = 120
     }
 }
 

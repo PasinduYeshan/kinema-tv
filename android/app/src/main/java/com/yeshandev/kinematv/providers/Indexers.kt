@@ -12,6 +12,8 @@ import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.SourceRules
 import com.yeshandev.kinematv.model.StreamCandidate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,7 +36,8 @@ class Indexers(private val bases: Map<Indexer, String> = DEFAULT_BASES) {
         }
         val url = (bases.getValue(indexer) + path).toHttpUrl()
         val body = Http.getJson(Request.Builder().url(url).header("Accept", "application/json").build(), indexer.label)
-        return parse(body, indexer.label)
+        // Up to a thousand rows: read them off the main thread, like the JSON itself.
+        return withContext(Dispatchers.Default) { parse(body, indexer.label) }
     }
 
     companion object {
