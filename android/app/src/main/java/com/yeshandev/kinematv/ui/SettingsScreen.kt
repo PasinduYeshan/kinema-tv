@@ -155,7 +155,23 @@ fun SettingsScreen(app: KinemaApp, listState: LazyListState) {
                 state = listState,
                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
-                modifier = Modifier.weight(1f).fillMaxHeight().background(Palette.panel, RoundedCornerShape(16.dp)),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(Palette.panel, RoundedCornerShape(16.dp))
+                    // Right from the rail starts at Playback's first row, not the nearest one;
+                    // Left goes back to this category in the rail, not the nearest one.
+                    .focusProperties {
+                        onEnter = {
+                            if (group == Group.Playback && requestedFocusDirection == FocusDirection.Right) {
+                                pickerRows.getValue(Picker.Play).requestFocus()
+                            }
+                        }
+                        onExit = {
+                            if (requestedFocusDirection == FocusDirection.Left) railFocus.getValue(group).requestFocus()
+                        }
+                    }
+                    .focusGroup(),
             ) {
                 when (group) {
                     Group.Phone -> item { PhoneSetupGroup(app) }
@@ -333,9 +349,9 @@ private fun ValueRow(title: String, value: String, help: String, modifier: Modif
 }
 
 /**
- * The choices of one setting, in a panel over the right of the screen. Each has
- * one line saying what it does, and the chosen one is ticked and takes focus.
- * OK picks it; Back closes the panel (the caller's BackHandler).
+ * The choices of one setting, in a panel over the right of the screen. A tick
+ * marks the chosen one, which takes focus first; only the focused choice shows
+ * its line of help. OK picks it; Back closes the panel (the caller's BackHandler).
  */
 @Composable
 private fun <T> ChoicePanel(
@@ -368,21 +384,32 @@ private fun <T> ChoicePanel(
             Spacer(Modifier.height(14.dp))
             options.forEach { o ->
                 val on = o == selected
+                var focused by remember { mutableStateOf(false) }
                 ListItem(
                     selected = false,
                     onClick = { onPick(o) },
-                    modifier = Modifier.fillMaxWidth().then(if (on) Modifier.focusRequester(chosen) else Modifier),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (on) Modifier.focusRequester(chosen) else Modifier)
+                        .onFocusChanged { focused = it.isFocused },
                     leadingContent = {
                         Box(Modifier.size(20.dp)) {
-                            if (on) Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp))
+                            if (on) {
+                                Icon(
+                                    painterResource(R.drawable.ic_check),
+                                    contentDescription = null,
+                                    tint = if (focused) Palette.background else Palette.accent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     },
-                    headlineContent = { Text(label(o), fontWeight = if (on) FontWeight.SemiBold else null) },
-                    supportingContent = { Text(help(o)) },
+                    headlineContent = { Text(label(o), fontWeight = FontWeight.SemiBold) },
+                    supportingContent = if (focused) ({ Text(help(o)) }) else null,
                     shape = ListItemDefaults.shape(RoundedCornerShape(10.dp)),
                     colors = ListItemDefaults.colors(
                         containerColor = Color.Transparent,
-                        contentColor = if (on) Palette.accent else Palette.text,
+                        contentColor = Palette.text,
                         focusedContainerColor = Palette.text,
                         focusedContentColor = Palette.background,
                     ),
