@@ -226,13 +226,30 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
             // Held for this screen's life: the link is dropped on exit, and the screen must
             // not redraw as "expired" while it closes.
             val request = remember(key) { key?.let(Handoff::play) }
+            // Leaving the player for the title's page: the one under it when Play was pressed
+            // there, else in place of the Resume screen (or on top of whatever was under it).
+            val toTitle: (TitleRef) -> Unit = { title ->
+                key?.let(Handoff::dropPlay)
+                nav.popBackStack()
+                val below = nav.currentBackStackEntry?.destination?.route
+                if (below != Routes.DETAIL) {
+                    if (below == Routes.RESUME) nav.popBackStack()
+                    nav.navigate(Routes.detail(Handoff.title(title)))
+                }
+            }
             if (request == null) Message("This video link has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else PlayerScreen(
                 app,
                 request,
+                // Back lands on the title's page: the Resume screen under the player would
+                // only repeat the player's own panel.
                 onExit = {
-                    key?.let(Handoff::dropPlay)
-                    nav.popBackStack()
+                    if (nav.previousBackStackEntry?.destination?.route == Routes.RESUME) {
+                        toTitle(request.target.title)
+                    } else {
+                        key?.let(Handoff::dropPlay)
+                        nav.popBackStack()
+                    }
                 },
                 // The list in place of the player; the source picked there resumes where this one was.
                 onSources = { failed ->
@@ -249,25 +266,14 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     if (auto) Handoff.autoPlay = target
                     nav.navigate(Routes.sources(target))
                 },
-                // To the title's page: the one under the player when it came from there,
-                // else in place of the Resume screen (or on top of whatever was under it).
-                onTitle = {
-                    key?.let(Handoff::dropPlay)
-                    nav.popBackStack()
-                    // A page under the player is this title's: it is where Play was pressed.
-                    val below = nav.currentBackStackEntry?.destination?.route
-                    if (below != Routes.DETAIL) {
-                        if (below == Routes.RESUME) nav.popBackStack()
-                        nav.navigate(Routes.detail(Handoff.title(request.target.title)))
-                    }
-                },
+                onTitle = { toTitle(request.target.title) },
             )
         }
     }
 
     // A resume link from a home screen: the Resume screen, then its sources, which start
     // the release played last on their own (or stay up to pick one) and resume where it was.
-    // Back from the player lands on the Resume screen, which needs only that season.
+    // Back from the player lands on the title's page in place of the Resume screen.
     val pending by link.collectAsState()
     LaunchedEffect(pending) {
         val open = pending ?: return@LaunchedEffect
