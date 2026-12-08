@@ -104,6 +104,37 @@ object SourceRules {
         }
     }
 
+    /** How many other sources are tried, one after another, when a source won't start. */
+    const val FALLBACK_TRIES = 2
+
+    /**
+     * The sources to try, in order, when [failed] won't start. From a list already
+     * in order (best first): the same quality first, then lower ones, then higher;
+     * within each, the ones the built-in player can play ([playable]) first. Never
+     * [failed], one [skip] says was tried, or the same release ([release]) again.
+     * At most [max].
+     */
+    fun <T> fallbacks(
+        ordered: List<T>,
+        failed: T,
+        rank: (T) -> Int,
+        playable: (T) -> Boolean,
+        release: (T) -> String,
+        skip: (T) -> Boolean = { false },
+        max: Int = FALLBACK_TRIES,
+    ): List<T> {
+        val r = rank(failed)
+        val gone = release(failed)
+        return ordered
+            .filter { it != failed && !skip(it) && release(it) != gone }
+            .distinctBy(release)
+            .sortedWith(
+                compareBy<T> { val q = rank(it); if (q == r) 0 else if (q < r) 1 else 2 }
+                    .thenBy { if (playable(it)) 0 else 1 },
+            )
+            .take(max)
+    }
+
     /**
      * The main language of a production country, as Cinemeta names countries,
      * for when no provider gives the original language. Null where a country

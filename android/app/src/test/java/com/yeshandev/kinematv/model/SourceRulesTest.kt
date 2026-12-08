@@ -108,4 +108,29 @@ class SourceRulesTest {
         assertTrue(SourceRules.withinQuality("2160p", null))
         assertTrue(SourceRules.withinQuality(null, "1080p"))
     }
+
+    // A source as the fallback rule sees it: name (release), resolution rank, whether the built-in player plays it.
+    private data class Src(val name: String, val rank: Int, val plays: Boolean = true)
+
+    private fun next(list: List<Src>, failed: Src, skip: (Src) -> Boolean = { false }) =
+        SourceRules.fallbacks(list, failed, { it.rank }, { it.plays }, { it.name }, skip).map { it.name }
+
+    @Test
+    fun fallbacksTrySameQualityThenLowerThenHigher() {
+        val list = listOf(Src("4k", 4), Src("a", 3), Src("b", 3), Src("c", 3), Src("hd", 2), Src("sd", 1))
+        assertEquals(listOf("b", "c"), next(list, list[1]))
+        val alone = listOf(Src("4k", 4), Src("a", 3), Src("hd", 2), Src("sd", 1))
+        assertEquals(listOf("hd", "sd"), next(alone, alone[1]))
+        val top = listOf(Src("4k", 4), Src("a", 3))
+        assertEquals(listOf("4k"), next(top, top[1]))
+    }
+
+    @Test
+    fun fallbacksPreferPlayableAndSkipTriedAndSameRelease() {
+        val list = listOf(Src("a", 3), Src("dts", 3, plays = false), Src("b", 3), Src("a", 3), Src("c", 3))
+        // The same release under another hash isn't tried again; DTS waits behind playable ones.
+        assertEquals(listOf("b", "c"), next(list, list[0]))
+        assertEquals(listOf("c", "dts"), next(list, list[0], skip = { it.name == "b" }))
+        assertEquals(emptyList<String>(), next(listOf(Src("a", 3)), Src("a", 3)))
+    }
 }

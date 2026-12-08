@@ -114,6 +114,9 @@ import com.yeshandev.kinematv.data.streamHash
 import com.yeshandev.kinematv.data.subtitleMime
 import com.yeshandev.kinematv.providers.SubtitleQuery
 import com.yeshandev.kinematv.model.PlayTarget
+import com.yeshandev.kinematv.model.StreamCandidate
+import com.yeshandev.kinematv.data.SavedRelease
+import kotlinx.coroutines.Job
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.data.SkipMode
 import com.yeshandev.kinematv.model.Segment
@@ -150,6 +153,8 @@ private const val UP_NEXT_BEFORE_END_MS = 30_000L
 /** How long the "Intro skipped" note stays. */
 private const val SKIPPED_NOTE_MS = 6_000L
 private const val UP_NEXT_SECONDS = 10
+/** How long "Playing another source" stays after a source tried in place of another starts. */
+private const val FELL_BACK_NOTE_MS = 5_000L
 /** Downloaded subtitle files, under the app cache; cleared when the player closes. */
 private const val SUBTITLE_DIR = "subtitles"
 
@@ -166,7 +171,8 @@ fun PlayerScreen(
     request: PlayRequest,
     onExit: () -> Unit,
     onNext: (PlayTarget, Boolean) -> Unit,
-    onSources: (failed: Boolean) -> Unit,
+    /** The list in place of the player: [stream] is the source left, [failed] when it couldn't play. */
+    onSources: (stream: StreamCandidate, failed: Boolean, failedKeys: Set<String>) -> Unit,
     /** Leaves the player for the title's page. */
     onTitle: () -> Unit,
 ) {
@@ -214,6 +220,21 @@ fun PlayerScreen(
     // Bumped when the position jumps (a seek), so the active segment is worked out again.
     var positionJumps by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { Handoff.carriedTracks = null }
+    // The source playing now: the one picked, or one tried after it wouldn't start.
+    var stream by remember { mutableStateOf(request.stream) }
+    var url by remember { mutableStateOf(request.url) }
+    // Sources still to try if this one won't start, and those that wouldn't.
+    var fallbacks by remember { mutableStateOf(request.fallbacks) }
+    var failedKeys by remember { mutableStateOf(request.failed) }
+    val fallbackTotal = remember { request.triedBefore + request.fallbacks.size }
+    var tried by remember { mutableIntStateOf(request.triedBefore) }
+    // The source being prepared after one wouldn't start, and the job preparing it.
+    var trying by remember { mutableStateOf<StreamCandidate?>(null) }
+    var tryJob by remember { mutableStateOf<Job?>(null) }
+    // A source tried in place of another is playing: said in a corner for a few seconds.
+    var fellBack by remember { mutableStateOf(false) }
+    // The minute the video would end if played on from here, while anything shows the time.
+    var endMinute by remember { mutableStateOf<Long?>(null) }
 
     val rootFocus = remember { FocusRequester() }
     val seekFocus = remember { FocusRequester() }
@@ -223,6 +244,16 @@ fun PlayerScreen(
     val searchFocus = remember { FocusRequester() }
     val upNextFocus = remember { FocusRequester() }
     val skipFocus = remember { FocusRequester() }
+
+    // Where playback starts: where it stopped last time, unless Play from beginning.
+    val startAt = remember {
+        val saved = app.library.progress(target.title.id, target.season, target.episode)
+        if (!request.fromStart && saved != null && !saved.watched && saved.positionMs > 5_000) saved.positionMs else 0L
+    }
+    fun mediaItem(link: String) = MediaItem.Builder()
+        .setUri(link)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle("${target.title.name} ${target.label}").build())
+        .build()
 
     val player = remember {
         // Network through OkHttp; added subtitle files are read from app storage.
@@ -246,14 +277,7 @@ fun PlayerScreen(
                         else setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                     }
                     .build()
-                setMediaItem(
-                    MediaItem.Builder()
-                        .setUri(request.url)
-                        .setMediaMetadata(MediaMetadata.Builder().setTitle("${target.title.name} ${target.label}").build())
-                        .build(),
-                )
-                val saved = app.library.progress(target.title.id, target.season, target.episode)
-                if (!request.fromStart && saved != null && !saved.watched && saved.positionMs > 5_000) seekTo(saved.positionMs)
+                setMediaItem(mediaItem(request.url), startAt)
                 playWhenReady = true
                 prepare()
             }
@@ -269,6 +293,54 @@ fun PlayerScreen(
     fun refreshTime() {
         position = player.currentPosition.coerceAtLeast(0)
         duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
+        // Moves on while paused too, since this runs whenever the time is on screen.
+        endMinute = if (duration > 0) (System.currentTimeMillis() + duration - position) / 60_000 else null
+    }
+
+    /** Leaves for the list, marking [stream] as failed when it is one that wouldn't start. */
+    fun toSources(failedNow: Boolean = false) {
+        if (leaving) return
+        leaving = true
+        tryJob?.cancel()
+        val failed = if (failedNow) failedKeys + streamKey(stream) else failedKeys
+        onSources(stream, streamKey(stream) in failed, failed)
+    }
+
+    /**
+     * The source that was playing wouldn't start: prepare the next fallback and play it
+     * from the same place. When none is left, the list opens with them all marked.
+     */
+    fun tryNext() {
+        failedKeys = failedKeys + streamKey(stream)
+        tryJob = scope.launch {
+            while (true) {
+                val next = fallbacks.firstOrNull()
+                if (next == null) {
+                    trying = null
+                    toSources()
+                    return@launch
+                }
+                fallbacks = fallbacks.drop(1)
+                tried++
+                trying = next
+                try {
+                    val resolved = app.playback.resolve(target, next)
+                    app.library.rememberRelease(target.title.id, SavedRelease(next.name, next.filename ?: resolved.fileName, resolved.file.size))
+                    stream = next
+                    url = resolved.url
+                    hash = null
+                    hashTried = false
+                    player.setMediaItem(mediaItem(resolved.url), startAt)
+                    player.prepare()
+                    player.play()
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failedKeys = failedKeys + streamKey(next)
+                }
+            }
+        }
     }
 
     fun showControls() {
@@ -330,7 +402,7 @@ fun PlayerScreen(
                         runCatching { subtitleTarget(Target(it, target.season?.toUInt(), target.episode?.toUInt())) }.getOrNull()
                     }
                     if (!hashTried) {
-                        hash = streamHash(request.url)
+                        hash = streamHash(url)
                         hashTried = true
                     }
                     val query = SubtitleQuery(
@@ -434,6 +506,8 @@ fun PlayerScreen(
                 // Once: reloading to add a subtitle renders a first frame again.
                 if (firstFrameShown) return
                 firstFrameShown = true
+                if (tried > 0) fellBack = true
+                trying = null
                 if (overlay == Overlay.None) showControls()
             }
 
@@ -483,6 +557,13 @@ fun PlayerScreen(
             }
 
             override fun onPlayerError(e: PlaybackException) {
+                // Wouldn't start: the next source is tried in place, or after earlier tries,
+                // the list opens with them marked.
+                if (!firstFrameShown && (fallbacks.isNotEmpty() || tried > 0)) {
+                    overlay = Overlay.None
+                    tryNext()
+                    return
+                }
                 save()
                 overlay = Overlay.None
                 error = when (e.errorCode) {
@@ -685,8 +766,22 @@ fun PlayerScreen(
         if (overlay == Overlay.Search && search != SubtitleSearch.Searching) searchFocus.requestWhenComposed()
     }
 
+    val noteFocus = remember { FocusRequester() }
+    LaunchedEffect(trying) {
+        if (trying != null) runCatching { noteFocus.requestWhenComposed() }
+    }
+    LaunchedEffect(fellBack) {
+        if (!fellBack) return@LaunchedEffect
+        delay(FELL_BACK_NOTE_MS)
+        fellBack = false
+    }
+    // The TV's own 12- or 24-hour clock; formatted again only when the minute changes.
+    val timeFormat = remember { android.text.format.DateFormat.getTimeFormat(context) }
+    val endsAt = remember(endMinute) { endMinute?.let { "Ends at " + timeFormat.format(java.util.Date(it * 60_000)) } }
+
     fun back() {
         when {
+            trying != null -> toSources()
             finished -> onExit()
             // One Back opens the title panel, controls showing or not; its Resume returns.
             overlay == Overlay.Controls -> openInfo()
@@ -715,7 +810,8 @@ fun PlayerScreen(
                     if (event.type == KeyEventType.KeyDown) back()
                     return@onPreviewKeyEvent true
                 }
-                if (event.type != KeyEventType.KeyDown || finished) return@onPreviewKeyEvent false
+                // While another source prepares, the note's button takes the keys.
+                if (event.type != KeyEventType.KeyDown || finished || trying != null) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.MediaPlayPause -> { togglePause(); if (overlay == Overlay.None) showControls(); return@onPreviewKeyEvent true }
                     Key.MediaPlay -> { player.play(); return@onPreviewKeyEvent true }
@@ -813,6 +909,7 @@ fun PlayerScreen(
                 playing = playing,
                 position = position,
                 duration = duration,
+                endsAt = endsAt,
                 next = next,
                 seekFocus = seekFocus,
                 onSeek = ::seekBy,
@@ -864,6 +961,7 @@ fun PlayerScreen(
                 detail = detail,
                 position = position,
                 duration = duration,
+                endsAt = endsAt,
                 next = next,
                 firstFocus = infoFocus,
                 onResume = {
@@ -876,7 +974,7 @@ fun PlayerScreen(
                     player.play()
                 },
                 onNext = ::goNext,
-                onSources = { onSources(false) },
+                onSources = { toSources() },
                 onTitle = onTitle,
             )
             Overlay.UpNext -> next?.let { n ->
@@ -920,6 +1018,22 @@ fun PlayerScreen(
         }
         }
 
+        trying?.let { next ->
+            SourceNote(
+                title = "Trying another source  ·  $tried of $fallbackTotal",
+                body = "The last one wouldn't start. Next: ${sourceLabel(app, next)}",
+                action = "Choose a source",
+                focus = noteFocus,
+                onAction = { toSources() },
+            )
+        }
+        if (fellBack && trying == null) {
+            SourceNote(
+                title = "Playing another source",
+                body = "The first one wouldn't start. This is ${sourceLabel(app, stream)}.",
+            )
+        }
+
         val message = error
         if (message != null) {
             Column(
@@ -934,7 +1048,7 @@ fun PlayerScreen(
             ) {
                 Text(message, style = MaterialTheme.typography.titleMedium, color = Palette.error)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
-                    Button(onClick = { onSources(true) }, modifier = Modifier.focusRequester(actionFocus)) { Text("Pick another source") }
+                    Button(onClick = { toSources(failedNow = true) }, modifier = Modifier.focusRequester(actionFocus)) { Text("Pick another source") }
                     OutlinedButton(onClick = onExit) { Text("Back") }
                 }
             }
@@ -1271,6 +1385,7 @@ private fun Controls(
     playing: Boolean,
     position: Long,
     duration: Long,
+    endsAt: String?,
     next: PlayTarget?,
     seekFocus: FocusRequester,
     onSeek: (Long) -> Unit,
@@ -1293,9 +1408,13 @@ private fun Controls(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 48.dp, end = 48.dp, bottom = 28.dp).reportsTop(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 1)
+            // The clock time it ends sits across from the title, so the seek bar stays as it was.
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.muted, maxLines = 1)
+                }
+                if (endsAt != null) Text(endsAt, style = MaterialTheme.typography.titleSmall, color = Palette.text)
             }
             SeekBar(position, duration, seekFocus, onSeek, onToggle, onHide)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
@@ -1388,6 +1507,7 @@ private fun InfoPanel(
     detail: TitleDetail?,
     position: Long,
     duration: Long,
+    endsAt: String?,
     next: PlayTarget?,
     firstFocus: FocusRequester,
     onResume: () -> Unit,
@@ -1430,6 +1550,7 @@ private fun InfoPanel(
                     ProgressLine(fraction, Modifier.width(160.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(left, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+                    if (endsAt != null) Text("  ·  $endsAt", style = MaterialTheme.typography.bodySmall, color = Palette.text)
                 }
             }
             PanelAction(R.drawable.ic_play, "Resume playing", onResume, Modifier.focusRequester(firstFocus))
@@ -1465,4 +1586,43 @@ internal fun PanelAction(
         ),
         scale = ListItemDefaults.scale(focusedScale = 1f),
     )
+}
+
+/** A source in a few words for a note: quality, where it came from, audio. */
+private fun sourceLabel(app: KinemaApp, s: StreamCandidate): String {
+    val info = app.playback.info(s)
+    val quality = (s.quality ?: info.resolution)?.let { if (it == "2160p") "4K" else it }
+    return listOfNotNull(quality, info.source, info.audio).joinToString(" · ").ifEmpty { s.name.lines().first() }
+}
+
+/**
+ * Top right, small, so the screen reads as loading rather than as an error: a
+ * source is being tried in place of one that wouldn't start, or now plays.
+ */
+@Composable
+private fun BoxScope.SourceNote(
+    title: String,
+    body: String,
+    action: String? = null,
+    focus: FocusRequester? = null,
+    onAction: () -> Unit = {},
+) {
+    Column(
+        Modifier
+            .align(Alignment.TopEnd)
+            .padding(end = 48.dp, top = 36.dp)
+            .width(360.dp)
+            .background(Palette.panel.copy(alpha = 0.94f), RoundedCornerShape(14.dp))
+            .border(1.dp, Palette.hairline, RoundedCornerShape(14.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Palette.text)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = Palette.muted)
+        }
+        if (action != null) {
+            PillButton(action, null, modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier, onClick = onAction)
+        }
+    }
 }
