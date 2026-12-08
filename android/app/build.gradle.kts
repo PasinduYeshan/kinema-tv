@@ -13,8 +13,8 @@ android {
         applicationId = "com.yeshandev.kinematv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1.0"
+        versionCode = 6
+        versionName = "1.2.0"
         ndk {
             // Real TVs are mostly 32-bit ARM; the emulator on Apple silicon is arm64.
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
