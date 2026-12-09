@@ -40,6 +40,7 @@ import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import com.yeshandev.kinematv.data.episodeLabel
+import com.yeshandev.kinematv.data.resumable
 import com.yeshandev.kinematv.data.timeLeft
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
@@ -673,7 +674,7 @@ private fun CastGrid(cast: List<CastMember>) {
     }
 }
 
-/** Where a series continues, from kinema-core: the latest unfinished episode, else the next unwatched. Null for a movie. */
+/** Where a series continues, from kinema-core: the latest resumable episode, else the next unwatched. Null for a movie. */
 fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
     val title = d.ref
     val counts = d.seasons.map { s -> SeasonCount(s.toUInt(), d.episodesIn(s).size.toUInt()) }
@@ -682,9 +683,10 @@ fun continuePoint(d: TitleDetail, library: LibraryData): Episode? {
     val marks = d.episodes.map { e ->
         Mark(e.season.toUInt(), e.episode.toUInt(), library.entry(title.id, e.season, e.episode)?.watched == true)
     }
+    // Only episodes that still resume: one paused before a later episode was finished is left behind.
     val checkpoints = d.episodes.mapNotNull { e ->
         library.entry(title.id, e.season, e.episode)
-            ?.takeIf { !it.watched && it.positionMs > 0 }
+            ?.takeIf { library.resumable(title.id, it) }
             ?.let { Checkpoint(e.season.toUInt(), e.episode.toUInt(), it.updatedAt) }
     }
     val point = continueEpisode(marks, checkpoints, counts) ?: return null

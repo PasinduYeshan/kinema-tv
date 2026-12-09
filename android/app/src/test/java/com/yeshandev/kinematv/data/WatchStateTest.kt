@@ -17,7 +17,7 @@ class WatchStateTest {
     private val data = LibraryData(
         progress = mapOf(
             "tt1:1:2" to p(1_000, 2_000, watched = true, at = 10),
-            "tt1:1:3" to p(600_000, 1_800_000, at = 20),
+            "tt1:1:3" to p(600_000, 1_800_000, at = 35),
             "tt1:1:4" to p(0, null, watched = true, at = 30),
             "tt10" to p(5_000, 10_000, at = 99),
             "tt2" to p(3_000_000, 9_000_000, at = 5),
@@ -33,8 +33,35 @@ class WatchStateTest {
     }
 
     @Test fun lastPlayedCountsFinishedEpisodes() {
-        assertEquals(4, data.lastPlayed("tt1")!!.episode)
-        assertTrue(data.lastPlayed("tt1")!!.watched)
+        val d = data.copy(progress = data.progress + ("tt1:1:5" to p(1_000, 2_000, watched = true, at = 50)))
+        assertEquals(5, d.lastPlayed("tt1")!!.episode)
+        assertTrue(d.lastPlayed("tt1")!!.watched)
+    }
+
+    @Test fun anEpisodePausedBeforeALaterOneWasFinishedNoLongerResumes() {
+        // S1 E1 paused, then the rest of season 1 watched to the end.
+        val d = LibraryData(
+            recent = listOf(ref("tt5")),
+            progress = mapOf(
+                "tt5:1:1" to p(300_000, 3_600_000, at = 10),
+                "tt5:1:3" to p(3_600_000, 3_600_000, watched = true, at = 20),
+                "tt5:1:10" to p(3_500_000, 3_600_000, watched = true, at = 90),
+            ),
+        )
+        assertNull(d.resumePoint("tt5"))
+        assertTrue(d.continueWatching().isEmpty())
+        assertFalse(d.resumable("tt5", d.entry("tt5", 1, 1)!!))
+        // Played again after that, it resumes.
+        val again = d.copy(progress = d.progress + ("tt5:1:1" to p(400_000, 3_600_000, at = 100)))
+        assertEquals("S1 E1", again.resumePoint("tt5")!!.episodeLabel)
+        assertEquals(listOf("tt5"), again.continueWatching().map { it.id })
+        assertTrue(again.resumable("tt5", again.entry("tt5", 1, 1)!!))
+    }
+
+    @Test fun markingALaterEpisodeWatchedLeavesAnEarlierPauseBehind() {
+        val d = data.copy(progress = data.progress + ("tt1:1:6" to p(0, null, watched = true, at = 40)))
+        assertNull(d.resumePoint("tt1"))
+        assertEquals("S1 E3", data.resumePoint("tt1")!!.episodeLabel)
     }
 
     @Test fun aMovieHasNoEpisodeLabel() {
@@ -133,7 +160,7 @@ class WatchStateTest {
         progress = mapOf(
             progressKey(tmdbMovie.id) to p(1_200_000, 6_000_000, at = 40),
             progressKey(tmdbShow.id, 2, 4) to p(1_000, 2_000, watched = true, at = 50),
-            progressKey(tmdbShow.id, 2, 5) to p(900_000, 3_600_000, at = 60),
+            progressKey(tmdbShow.id, 2, 5) to p(900_000, 3_600_000, at = 75),
             progressKey(tmdbShow.id, 2, 6) to p(0, null, watched = true, at = 70),
             "tt2" to p(3_000_000, 9_000_000, at = 5),
         ),
@@ -158,7 +185,8 @@ class WatchStateTest {
 
     @Test fun lastPlayedOfATmdbMovieAndEpisode() {
         assertNull(tmdbData.lastPlayed("tmdb:movie:550")!!.episode)
-        val episode = tmdbData.lastPlayed("tmdb:series:1399")!!
+        val d = tmdbData.copy(progress = tmdbData.progress + (progressKey(tmdbShow.id, 2, 6) to p(0, null, watched = true, at = 80)))
+        val episode = d.lastPlayed("tmdb:series:1399")!!
         assertEquals(2, episode.season)
         assertEquals(6, episode.episode)
         assertTrue(episode.watched)

@@ -51,8 +51,8 @@ fun ResumeScreen(
     app: KinemaApp,
     ref: TitleRef,
     onPlay: (target: PlayTarget, fromStart: Boolean) -> Unit,
-    /** The title page; [instead] replaces this screen rather than going on top of it. */
-    onTitle: (instead: Boolean) -> Unit,
+    /** The title page, in place of this screen: Back from there (or from an episode played there) goes home, not here. */
+    onTitle: () -> Unit,
 ) {
     val library by app.library.state.collectAsState()
     // Where to carry on, fixed when the screen opens: back from the player, the same
@@ -60,7 +60,7 @@ fun ResumeScreen(
     val start = remember(ref.id) { library.resumePoint(ref.id) }
     if (start == null) {
         // Nothing unfinished any more (finished on another screen): the title page instead.
-        LaunchedEffect(ref.id) { onTitle(true) }
+        LaunchedEffect(ref.id) { onTitle() }
         return
     }
     val target = PlayTarget(ref, start.season, start.episode)
@@ -129,7 +129,7 @@ fun ResumeScreen(
                 { onPlay(target, true) },
                 if (!resumable && !nextFirst) Modifier.focusRequester(first) else Modifier,
             )
-            PanelAction(R.drawable.ic_info, if (ref.kind == Kind.Series) "Episodes and more" else "More about this film", { onTitle(false) })
+            PanelAction(R.drawable.ic_info, if (ref.kind == Kind.Series) "Episodes and more" else "More about this film", { onTitle() })
             if (nextTarget != null && !nextFirst) {
                 PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${episodeLabel(nextTarget.season, nextTarget.episode)}", { onPlay(nextTarget, false) })
             }
