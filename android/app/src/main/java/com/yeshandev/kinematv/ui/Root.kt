@@ -186,9 +186,10 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     if (fromStart) Handoff.fromStart = key
                     nav.navigate(Routes.sources(key))
                 },
-                onTitle = { instead ->
+                // In place of the Resume screen, so Back never comes round to it again.
+                onTitle = {
                     nav.navigate(Routes.detail(Handoff.title(ref))) {
-                        if (instead) popUpTo(Routes.RESUME) { inclusive = true }
+                        popUpTo(Routes.RESUME) { inclusive = true }
                     }
                 },
             )
