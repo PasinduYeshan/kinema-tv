@@ -245,6 +245,17 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     nav.navigate(Routes.detail(Handoff.title(title)))
                 }
             }
+            // The player is left for another screen: the Resume screen under it gives way
+            // to the title page first, so Back from there never comes round to it again.
+            val leaveFor: (title: TitleRef, route: String) -> Unit = { title, route ->
+                key?.let(Handoff::dropPlay)
+                nav.popBackStack()
+                if (nav.currentBackStackEntry?.destination?.route == Routes.RESUME) {
+                    nav.popBackStack()
+                    nav.navigate(Routes.detail(Handoff.title(title)))
+                }
+                nav.navigate(route)
+            }
             if (request == null) Message("This video link has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else PlayerScreen(
                 app,
@@ -261,18 +272,14 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                 },
                 // The list in place of the player; the source picked there resumes where this one was.
                 onSources = { stream, failed, failedKeys ->
-                    key?.let(Handoff::dropPlay)
-                    nav.popBackStack()
                     val target = Handoff.target(request.target)
                     Handoff.switched = Switched(target, streamKey(stream), failed, failedKeys)
-                    nav.navigate(Routes.sources(target))
+                    leaveFor(request.target.title, Routes.sources(target))
                 },
                 onNext = { next, auto ->
-                    key?.let(Handoff::dropPlay)
-                    nav.popBackStack()
                     val target = Handoff.target(next)
                     if (auto) Handoff.autoPlay = target
-                    nav.navigate(Routes.sources(target))
+                    leaveFor(next.title, Routes.sources(target))
                 },
                 onTitle = { toTitle(request.target.title) },
             )

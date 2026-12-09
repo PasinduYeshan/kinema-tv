@@ -1236,7 +1236,7 @@ internal fun episodeLine(target: PlayTarget, detail: TitleDetail?): String? {
     val s = target.season ?: return null
     val e = target.episode ?: return null
     val name = detail?.episodes?.firstOrNull { it.season == s && it.episode == e }?.title
-    return listOfNotNull("S$s:E$e", name).joinToString("  ·  ")
+    return listOfNotNull(episodeLabel(s, e), name).joinToString("  ·  ")
 }
 
 private fun formatTime(ms: Long): String {
@@ -1555,7 +1555,7 @@ private fun InfoPanel(
             }
             PanelAction(R.drawable.ic_play, "Resume playing", onResume, Modifier.focusRequester(firstFocus))
             PanelAction(R.drawable.ic_restart, "Play from beginning", onRestart)
-            if (next != null) PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${next.label}", { onNext(next) })
+            if (next != null) PanelAction(R.drawable.ic_skip_next, "Next episode  ·  ${episodeLabel(next.season, next.episode) ?: next.title.name}", { onNext(next) })
             PanelAction(R.drawable.ic_sources, "Other sources", onSources)
             // Back already leaves the player; this leaves it for the title's page, the way
             // the Resume screen does.
