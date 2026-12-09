@@ -34,22 +34,36 @@ private fun LibraryData.playbacks(id: String): List<Pair<TitleProgress, Long>> =
         TitleProgress(k.season, k.episode, p.positionMs, p.durationMs, p.watched) to p.updatedAt
     }
 
-/** The unfinished playback of a title (any episode) touched last: where Continue watching resumes. */
-fun LibraryData.resumePoint(id: String): TitleProgress? =
-    playbacks(id).filter { it.first.unfinished }.maxByOrNull { it.second }?.first
+/** When a movie or episode of the title was last finished (played to the end or marked); null if never. */
+fun LibraryData.lastFinishedAt(id: String): Long? =
+    byTitle[id].orEmpty().filter { it.value.watched }.maxOfOrNull { it.value.updatedAt }
+
+/**
+ * True for a playback that stopped partway and still resumes. One left before a later
+ * episode was finished does not: that series carries on after the finished one instead.
+ */
+fun LibraryData.resumable(id: String, p: Progress): Boolean =
+    !p.watched && p.positionMs > 0 && p.updatedAt > (lastFinishedAt(id) ?: Long.MIN_VALUE)
+
+/** The resumable playback of a title (any episode) touched last: where Continue watching resumes. */
+fun LibraryData.resumePoint(id: String): TitleProgress? {
+    val finishedAt = lastFinishedAt(id) ?: Long.MIN_VALUE
+    return playbacks(id).filter { it.first.unfinished && it.second > finishedAt }.maxByOrNull { it.second }?.first
+}
 
 /** The playback of a title touched last, finished or not; null when it was never played. */
 fun LibraryData.lastPlayed(id: String): TitleProgress? =
     playbacks(id).filter { it.first.unfinished || it.first.watched }.maxByOrNull { it.second }?.first
 
-/** Titles with an unfinished position, newest first, without the ones taken off the row. */
+/** Titles with a resumable position, newest first, without the ones taken off the row. */
 fun LibraryData.continueWatching(): List<TitleRef> {
     val latest = HashMap<String, Long>()
-    for ((key, p) in progress) {
-        if (p.watched || p.positionMs <= 0) continue
-        val id = parseProgressKey(key).id
+    for ((id, entries) in byTitle) {
         if (id in hiddenFromContinue) continue
-        latest[id] = maxOf(latest[id] ?: 0, p.updatedAt)
+        val finishedAt = entries.filter { it.value.watched }.maxOfOrNull { it.value.updatedAt } ?: Long.MIN_VALUE
+        entries.filter { !it.value.watched && it.value.positionMs > 0 && it.value.updatedAt > finishedAt }
+            .maxOfOrNull { it.value.updatedAt }
+            ?.let { latest[id] = it }
     }
     val known = (history.map { it.title } + recent + titles.map { it.title }).reversed().associateBy { it.id }
     return latest.entries.sortedByDescending { it.value }.mapNotNull { known[it.key] }
