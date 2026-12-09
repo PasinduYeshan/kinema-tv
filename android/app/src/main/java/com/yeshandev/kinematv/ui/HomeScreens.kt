@@ -186,16 +186,17 @@ fun HomeScreen(
         val keep = { removing = null; refocus = index }
         ConfirmDialog(
             icon = R.drawable.ic_close,
-            title = "Remove from Continue watching?",
-            body = "${title.name} keeps its place and watched episodes, and comes back here when you play it again.",
-            first = "Remove",
-            onFirst = {
+            title = "Remove ${title.name}?",
+            body = "It leaves Continue watching but keeps its place and watched episodes. Playing it brings it back.",
+            // Keeping it is first, so a stray OK keeps it.
+            first = "Keep it",
+            onFirst = keep,
+            second = "Remove",
+            onSecond = {
                 removing = null
                 if (continuing.size > 1) refocus = index else focusNextRow = true
                 app.library.hideFromContinue(title.id)
             },
-            second = "Cancel",
-            onSecond = keep,
             onDismiss = keep,
         )
     }
