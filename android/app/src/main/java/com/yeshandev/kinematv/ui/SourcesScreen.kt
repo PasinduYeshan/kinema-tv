@@ -55,6 +55,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
+import com.yeshandev.kinematv.data.episodeLabel
 import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SavedRelease
 import com.yeshandev.kinematv.model.PlayTarget
@@ -332,7 +333,7 @@ fun SourcesScreen(
         }
     }
 
-    val heading = if (target.season != null) "${target.title.name} · ${target.label}" else target.title.name
+    val heading = listOfNotNull(target.title.name, episodeLabel(target.season, target.episode)).joinToString(" · ")
     val list = streams
     val labels = remember(list) { list.orEmpty().associateWith { qualityLabel(it, app.playback.info(it)) } }
     val audios = remember(list) { list.orEmpty().associateWith { SourceRules.audioLanguages(app.playback.info(it).languages) } }
