@@ -1,6 +1,6 @@
 ---
 name: kinema-tv
-description: Working on Kinema for Android TV (this repository) - a Kotlin, Compose for TV and Media3 app with a Rust core. Use before changing its UI, providers, player, site or docs, adding a feature, recording GIFs, or cutting a release.
+description: Working on Kinema for Android TV (this repository) - a Kotlin, Compose for TV and Media3 app whose shared rules are a Kotlin port of kinema-core (docs/upstream.md). Use before changing its UI, providers, player, site or docs, adding a feature, recording GIFs, or cutting a release.
 ---
 
 Read [docs/development.md](../../../docs/development.md) first. It is short and

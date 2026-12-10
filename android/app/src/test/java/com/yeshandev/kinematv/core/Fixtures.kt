@@ -32,6 +32,7 @@ internal object Fixtures {
     /** Runs [answer] on every case and fails with the first few mismatches. */
     fun check(name: String, answer: (JsonElement) -> JsonElement) {
         val cases = load(name)
+        if (cases.isEmpty()) fail("$name: no cases")
         val wrong = mutableListOf<String>()
         var count = 0
         for (case in cases) {

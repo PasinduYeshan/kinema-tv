@@ -20,7 +20,7 @@ launch=true
 for arg in "$@"; do
   case "$arg" in
     --no-launch) launch=false ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "tv-install.sh: unknown option $arg" >&2; exit 2 ;;
     *) address="$arg" ;;
   esac

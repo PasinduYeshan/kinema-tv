@@ -16,9 +16,9 @@ Ported commit: `120676497f344f53793897942c1da4b25d1d17d4` (1 December 2026)
 | `crates/kinema-core/src/catalog.rs` | `Types.kt` | IMDb ID check |
 | `crates/kinema-core/src/episode_continuity` | `ReleaseTraits.kt`, `ReleaseSimilarity.kt`, `Episodes.kt` | Release likeness for the next episode, neighbours, prefetch point |
 | `crates/kinema-core/src/watch_progress.rs` | `Progress.kt`, `Episodes.kt` | Continue episode, default season, watched point |
-| `crates/kinema-core/src/tracks.rs` | `Tracks.kt` | Track labels |
+| `crates/kinema-core/src/tracks.rs` | `Tracks.kt` | Track labels, language names |
 | `crates/kinema-core/src/tracks` | `TracksCarry.kt` | Track carry-over between episodes |
-| `crates/kinema-core/src/subtitle_languages.rs` | `SubtitleLanguages.kt` | Language names and the language list |
+| `crates/kinema-core/src/subtitle_languages.rs` | `SubtitleLanguages.kt` | The subtitle language list and its order |
 | `crates/kinema-core/src/subtitle_search.rs` | `SubtitleSearch.kt` | Subtitle search target, ranking, movie hash |
 | `crates/kinema-core/src/subtitles.rs` | `SubtitleSearch.kt` | Which subtitle files may be loaded |
 
@@ -26,6 +26,11 @@ Ported commit: `120676497f344f53793897942c1da4b25d1d17d4` (1 December 2026)
 `ReleaseText.kt` and `MediaText.kt` copy Rust's string rules where Kotlin's
 differ (Unicode whitespace, ASCII-only case changes, counting characters
 rather than UTF-16 units), so use them when porting string code.
+
+One known difference: whether a character is a letter or digit comes from the
+platform's Unicode tables (Unicode 13 in JDK 17, older on Android 7 TVs), while
+Rust uses newer ones. Only names containing letters added in Unicode 14 or
+later can be read differently, such as a rare script letter next to a tag.
 
 ## Checking for upstream changes
 
