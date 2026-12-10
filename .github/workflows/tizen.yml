@@ -1,0 +1,41 @@
+name: Tizen app
+# Tests and builds the Samsung Tizen app in tizen/app. Like the PR builder, it runs
+# on a pull request only while a maintainer's "trigger-pr-builder" label is on, and
+# on main after each merge. core/Cargo.toml is watched too: the app's rules are a
+# port of kinema-core at the pinned commit, and a test fails when the pin moves.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ["tizen/**", "core/Cargo.toml", ".github/workflows/tizen.yml"]
+  push:
+    branches: [main]
+    paths: ["tizen/**", "core/Cargo.toml", ".github/workflows/tizen.yml"]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency:
+  group: tizen-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
+      (contains(github.event.pull_request.labels.*.name, 'trigger-pr-builder') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'trigger-pr-builder'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run: { working-directory: tizen/app }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tizen/app/package-lock.json
+      - run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Type check
+        run: npm run typecheck
+      - name: Build the unsigned package
+        run: npm run build

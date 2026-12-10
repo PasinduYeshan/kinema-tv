@@ -1,0 +1,13 @@
+/* The player's OpenSubtitles search: the right half, over a shade from the right (TrackPanel.kt RightShade). */
+.ss-shade {
+  position: absolute; inset: 0; z-index: 30; display: flex; justify-content: flex-end;
+  background: linear-gradient(to right, transparent 30%, rgba(0, 0, 0, 0.85) 55%, rgba(0, 0, 0, 0.94) 100%);
+}
+.ss-panel { width: 50%; height: 100%; padding: 80px 96px 64px 0; display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+.ss-title { font-size: 34px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-error { color: var(--error); }
+.ss-buttons { margin-top: 8px; }
+/* Takes focus while searching; shows nothing of it. */
+.ss-hold { font-size: 28px; }
+.ss-list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 4px; padding: 8px 0; margin-left: -32px; }
+.ss-row { flex: 0 0 auto; }

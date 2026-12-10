@@ -1,0 +1,31 @@
+/* The wait before a picture (components/Loader.tsx). Opaque: AVPlay has drawn nothing yet. */
+.loader { position: fixed; inset: 0; z-index: 40; background: #000; overflow: hidden; }
+.loader-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.42; }
+/* Dark at the top and bottom for the text, lighter through the middle. No blur: slow on a TV GPU. */
+.loader-shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent 30%, transparent 62%, rgba(0, 0, 0, 0.92)),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.45), transparent 40%);
+}
+.loader-head { position: absolute; left: var(--pad-x); right: var(--pad-x); top: 64px; display: flex; flex-direction: column; gap: 10px; }
+.loader-head h1 { font-size: 56px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loader-head p { font-size: 30px; color: var(--muted); }
+.loader-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; }
+.loader-stage { font-size: 30px; color: var(--text); letter-spacing: 0.3px; }
+.loader-note { font-size: 26px; color: var(--muted); max-width: 1100px; margin-top: -12px; }
+.loader-foot { position: absolute; left: var(--pad-x); right: var(--pad-x); bottom: 56px; display: flex; align-items: center; justify-content: space-between; gap: 32px; font-size: 26px; color: var(--muted); }
+.loader-source { display: flex; align-items: center; gap: 20px; }
+.loader-picked { padding: 6px 16px; border-radius: 10px; background: var(--fill-selected); color: var(--text); font-weight: 600; font-size: 22px; }
+.loader-back { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.loader-back .key { padding: 4px 14px; border-radius: 8px; border: 2px solid var(--outline); color: var(--text); font-size: 22px; font-weight: 600; }
+
+/* The ring: a faint track, the filled arc moving smoothly to each new figure. */
+.ring { position: relative; display: flex; align-items: center; justify-content: center; }
+.ring svg { position: absolute; inset: 0; }
+.ring-track { fill: none; stroke: rgba(255, 255, 255, 0.18); }
+.ring-fill { fill: none; stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 220ms linear; }
+.ring-figure { position: relative; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* A stall while playing: the ring alone, over a light dim of the frozen frame. */
+.rebuffer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.5), transparent 22%); pointer-events: none; }

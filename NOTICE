@@ -15,10 +15,15 @@ The rules in android/app/src/main/java/com/yeshandev/kinematv/core/ are a
 Kotlin port of kinema-core from that repository (see docs/upstream.md), and
 the Kotlin provider adapters are ports of Kinema's adapters.
 
+The Samsung Tizen app in tizen/app has no Rust core: its rules in
+tizen/app/src/rules are a TypeScript port of kinema-core, and its providers are
+ports of the Kotlin adapters (both Apache-2.0, as above).
+
 Lucide icons
 ------------
 The vector icons in android/app/src/main/res/drawable/ic_*.xml (except the
-launcher and banner) are path data from Lucide (https://github.com/lucide-icons/lucide),
+launcher and banner), and the same paths in tizen/app/src/ui/icons.tsx, are path
+data from Lucide (https://github.com/lucide-icons/lucide),
 distributed under the ISC License:
 
   Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part
@@ -36,6 +41,17 @@ distributed under the ISC License:
   LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
   OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
   PERFORMANCE OF THIS SOFTWARE.
+
+Tizen app libraries
+-------------------
+The Tizen app bundles these packages, each under the MIT License; their full
+licence texts are in tizen/app/node_modules/<package>/LICENSE after npm ci:
+
+  React, React DOM and Scheduler: Copyright (c) Facebook, Inc. and its affiliates.
+  norigin-spatial-navigation: Copyright (c) 2022 NoriginMedia.
+  Lodash: Copyright OpenJS Foundation and other contributors.
+  qrcode-generator: Copyright (c) 2009 Kazuhiko Arase (its MIT licence is in the
+    header of dist/qrcode.js; the package has no LICENSE file).
 
 TMDB
 ----

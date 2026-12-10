@@ -11,3 +11,7 @@ local.properties
 *.jks
 *.keystore
 dist/
+
+# Tizen app
+node_modules/
+tizen/screenshots/

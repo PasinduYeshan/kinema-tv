@@ -219,6 +219,9 @@ Code: `crates/kinema-desktop/src/tmdb.rs`, `catalog_normalized_rich.rs`
 `kinema-core/src/discover.rs`. `catalog_normalized_tmdb.rs` only maps parsed
 TMDB data into SQLite rows; it makes no HTTP calls.
 
+**Tizen only: two credentials.** The TV app accepts either TMDB credential. A 32-hex-digit value is the v3 API key: it is sent as the `api_key` query parameter, with no `Authorization` header. Anything else is the API Read Access Token, sent as `Authorization: Bearer`. The short key is easier to type with a remote.
+
+
 - Base URL: `https://api.themoviedb.org/3/`
 - Method: always `GET`.
 - Auth header: `Authorization: Bearer <user's API Read Access Token>`. The
@@ -590,6 +593,7 @@ Code: `crates/kinema-desktop/src/providers/real_debrid.rs`, `providers/mod.rs`
 | Select file | `POST torrents/selectFiles/{id}` | `files={fileId}` (one ID only) |
 | Unlock link | `POST unrestrict/link` | `link={link}` |
 | Account listing | `GET torrents?limit=5000&page=1` | none |
+| Device sign-in (Tizen) | `GET device/code`, `GET device/credentials`, `POST token` under `oauth/v2/` | see 5.8 |
 
 The magnet contains only the hash: no `dn` and no trackers. The hash is
 lowercase.
@@ -697,6 +701,54 @@ stream) and marks those sources *In your account*. The set is kept in memory
 for two minutes and dropped when the token changes; a failure leaves the
 labels off.
 
+### 5.8 Sign-in by device code (Tizen only)
+
+Code: `tizen/app/src/providers/debrid.ts` (`RealDebridDevice`) and
+`tizen/app/src/data/deviceSignIn.ts`. The Android app pastes the token from a
+phone instead. This is Real-Debrid's OAuth2 "workflow for opensource apps"
+(api.real-debrid.com, Authentication).
+
+- Base URL: `https://api.real-debrid.com/oauth/v2/` (not `rest/1.0/`).
+- No `Authorization` header on any of these calls.
+- Client ID: the shared open-source ID `X245A4XAIBGVM`. Real-Debrid then
+  issues a `client_id` and `client_secret` bound to this user, used for the
+  token and every refresh.
+
+| Step | Method and path | Parameters |
+| --- | --- | --- |
+| Get a code | `GET device/code` | query `client_id=X245A4XAIBGVM`, `new_credentials=yes` |
+| Check it | `GET device/credentials` | query `client_id=X245A4XAIBGVM`, `code={device_code}` |
+| Get a token | `POST token` | form `client_id`, `client_secret` (from the check), `code={device_code}`, `grant_type=http://oauth.net/grant_type/device/1.0` |
+| Refresh | `POST token` | form `client_id`, `client_secret`, `code={refresh_token}`, `grant_type=http://oauth.net/grant_type/device/1.0` |
+
+1. `GET device/code`: HTTP status (as 1), then read `device_code` (printable
+   ASCII, 1 to 512), `user_code` (1 to 16 letters, digits or `-`),
+   `expires_in` (seconds, greater than 0), `interval` (seconds, 5 if absent)
+   and `verification_url` (https only, no user info or fragment), or
+   `Malformed`.
+2. Show `user_code` and `verification_url`, then `GET device/credentials`
+   every `interval` seconds, at least 5 and at most 60.
+   - Until the user approves the code the service answers with an error, so
+     any 4xx other than 429 is "not yet", as is a 2xx without the two fields.
+     429 is `RateLimited`; 5xx is `Service`.
+   - A 2xx with `client_id` and `client_secret` (both printable ASCII) means
+     the code was approved. They are kept for the rest of the sign-in, so a
+     failed token request is retried without checking again.
+3. `POST token` with the form above. 400, 401 or 403 is `CredentialRejected`
+   (the sign-in can't finish; show the error), 429 `RateLimited`, other
+   non-2xx `Service`. Read `access_token` and `refresh_token` (printable ASCII),
+   `expires_in` (seconds, greater than 0) and, if present, `token_type`, which
+   must be `Bearer`; otherwise `Malformed`.
+4. Any other failure while polling is tried again at the next poll. Once
+   `expires_in` from step 1 runs out, polling stops and the screen shows
+   "The code expired" with Get a new code. Leaving the screen stops polling.
+5. The caller stores `client_id`, `client_secret`, `access_token` and
+   `refresh_token` as secrets and uses `access_token` as the Real-Debrid API
+   token (5, `Authorization: Bearer`). To renew it, `POST token` with the
+   refresh form; the reply has the same fields and replaces both tokens. The
+   docs list the device grant type for refresh as well; that is what is sent.
+   None of the codes, credentials or tokens are ever logged.
+
 ## 6. AllDebrid
 
 Code: `crates/kinema-desktop/src/providers/all_debrid.rs` plus the shared
@@ -732,6 +784,7 @@ Every response is `{"status": "...", ...}`:
 | Unlock link | `POST v4/link/unlock` | `link={link}` |
 | Delayed link | `POST v4/link/delayed` | `id={delayedId}` |
 | Account listing | `POST v4.1/magnet/status` | `status=ready` |
+| PIN sign-in (Tizen) | `GET v4.1/pin/get`, `POST v4/pin/check` | see 6.7 |
 
 ### 6.3 Credential check
 
@@ -810,6 +863,33 @@ Read `hash` from each entry (present in practice, though the docs leave it
 out) and keep those with `statusCode` 4 (Ready). This is read-only; upload
 and the deprecated instant-availability endpoint are not used for presence.
 The TV app caches the set as for Real-Debrid (5.7).
+
+### 6.7 Sign-in by PIN (Tizen only)
+
+Code: `tizen/app/src/providers/debrid.ts` (`AllDebridPin`) and
+`tizen/app/src/data/pinSignIn.ts`. The Android app pastes the key from a phone
+instead.
+
+| Step | Method and path | Form fields |
+| --- | --- | --- |
+| Get a PIN | `GET v4.1/pin/get` (no key) | none |
+| Check it | `POST v4/pin/check` (no key) | `pin={pin}`, `check={check}` |
+
+1. `GET v4.1/pin/get`: HTTP status, then the envelope. Read `pin` (1 to 16
+   letters or digits), `check`, `expires_in` (seconds, 600 in practice) and
+   `base_url` (where to type the PIN, https only), all required, or
+   `Malformed`. `user_url` is not used.
+2. Show the PIN and `base_url`, then `POST v4/pin/check` every 5 s. The body
+   is read before the HTTP status, since an expired PIN may come with a non-2xx
+   status and an error envelope.
+   - `data.activated: true` with `apikey` (printable ASCII, non-empty) saves the
+     key as the `all_debrid` secret and runs the credential check (6.3).
+   - `data.activated: false` keeps polling; its `expires_in` counts down.
+   - Error code `PIN_EXPIRED` or `PIN_INVALID`, or `expires_in` reaching 0,
+     shows "The code expired" with Get a new code. Any other failure is tried
+     again at the next poll.
+3. Leaving the screen stops polling. The PIN, the check token and the key are
+   never logged.
 
 ## 7. Debrid validity cache
 

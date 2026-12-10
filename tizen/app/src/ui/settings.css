@@ -1,0 +1,53 @@
+/* Settings additions on top of app.css's Settings block (SettingsScreen.kt). */
+
+/* The panel scrolls to its focused control; keep a margin above and below it. */
+.settings-panel { scroll-padding: 48px 0; }
+
+/* Value and switch rows line up: as tall as a row with a switch. */
+.settings-panel .value-row { min-height: 116px; }
+
+/* An on/off switch (SwitchMark): green track with the knob right when on, grey with the knob left when off. */
+.switch-row .value.on { color: var(--text); }
+.switch-row.focused .value { color: var(--bg); }
+.switch { flex: none; width: 88px; height: 52px; border-radius: 26px; padding: 6px; background: var(--outline); display: flex; justify-content: flex-start; transition: background 120ms; }
+.switch > span { width: 40px; height: 40px; border-radius: 50%; background: var(--text); }
+.switch.on { background: var(--ok); justify-content: flex-end; }
+.switch.on > span { background: #fff; }
+.switch-row.focused .switch:not(.on) { background: #8d919c; }
+
+/* A long device code (Real-Debrid's can run to 16 characters) still fits the card. */
+.pin-code.long { font-size: 80px; letter-spacing: 12px; }
+.pin-code { max-width: 100%; overflow-wrap: anywhere; }
+
+/* The note under a choice panel's title (Skip intros and recaps). */
+.choice-note { margin-bottom: 20px; }
+
+/* A status card's detail never pushes the card wider than the panel. */
+.account .clamp-2 { overflow-wrap: anywhere; }
+
+/* Up to four account buttons share a row (Sign in again, Replace, Check again, Remove); a narrower pad keeps them inside the panel, and a row that still can't fit wraps. */
+.settings-panel .button { padding: 0 32px; }
+.settings-panel .row { flex-wrap: wrap; row-gap: 24px; }
+
+/* Key entry: the field on the left, a QR code to the key's page on the right. */
+.key-entry {
+  display: flex;
+  gap: 40px;
+  align-items: flex-start;
+}
+.key-qr {
+  flex: none;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.key-qr .qr {
+  border-radius: 12px;
+}
+.ok-text {
+  color: var(--ok);
+}

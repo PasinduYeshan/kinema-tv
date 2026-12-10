@@ -1,0 +1,70 @@
+/* Home: the billboard at the top and rows of wide cards. Sizes as in app.css (1920 × 1080). */
+
+/* ---- Billboard ---- */
+/* The featured title's still fills the screen behind the top bar and the first rows; it
+   fades out as Home scrolls (opacity only, set from the scroll position). */
+.hero-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--bg); }
+.hero-backdrop img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top;
+  opacity: 0; transition: opacity 700ms ease;
+}
+.hero-backdrop img.shown { opacity: 1; }
+/* Dark on the left for the text, and into black at the bottom where the rows start. */
+.hero-backdrop::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.7) 28%, rgba(0, 0, 0, 0.15) 60%, rgba(0, 0, 0, 0) 78%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 16%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.88) 68%, #000 82%);
+}
+/* Home's own layer: the backdrop (z-index -1) draws inside it, under the rows; the top bar (z-index 2 in app.css) stays over it. */
+.home-content { position: relative; z-index: 1; }
+.home-content.with-hero { padding-top: 0; }
+
+.hero { position: relative; height: 640px; padding: 76px var(--pad-x) 0; }
+.hero-body { display: flex; flex-direction: column; align-items: flex-start; }
+.hero-logo { max-width: 640px; max-height: 190px; object-fit: contain; object-position: left bottom; }
+.hero-logo.as-text { font-size: 76px; font-weight: 700; line-height: 1.05; letter-spacing: -1px; max-width: 1000px; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
+.hero-meta { display: flex; align-items: center; gap: 14px; margin-top: 28px; font-size: 26px; font-weight: 500; color: rgba(245, 245, 247, 0.8); }
+.hero-meta i { width: 5px; height: 5px; border-radius: 50%; background: rgba(245, 245, 247, 0.5); }
+.hero-story {
+  margin-top: 18px; max-width: 860px; font-size: 27px; line-height: 1.42; color: rgba(245, 245, 247, 0.88);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.hero-buttons { display: flex; align-items: center; gap: 20px; margin-top: 36px; }
+.hero-buttons .button { height: 80px; padding: 0 40px; font-size: 28px; font-weight: 600; gap: 14px; }
+.hero-buttons .button.primary { background: rgba(255, 255, 255, 0.9); color: var(--bg); }
+.hero-buttons .button.focused { background: var(--text); color: var(--bg); }
+.hero-buttons .round { width: 80px; height: 80px; }
+.hero-dots { position: absolute; right: var(--pad-x); bottom: 28px; display: flex; gap: 12px; align-items: center; }
+.hero-dots i { width: 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.4); transition: width 300ms, background 300ms; }
+.hero-dots i.on { width: 36px; background: var(--text); }
+
+/* ---- Rows of wide cards ---- */
+.shelf.wide { padding-bottom: 28px; contain-intrinsic-size: auto 390px; }
+.shelf.wide h2 { font-weight: 600; font-size: 30px; margin-bottom: 8px; }
+.shelf.wide .shelf-row { padding: 16px var(--pad-x) 20px; }
+.wide-card { position: relative; flex: 0 0 400px; width: 400px; }
+.wide-art {
+  position: relative; width: 400px; height: 225px; border-radius: 16px; overflow: hidden; background: var(--surface-high);
+  transition: transform 150ms;
+}
+/* The lift shadow, under the art (which clips its own overflow), as on posters. */
+.wide-card::before {
+  content: ''; position: absolute; left: 0; top: 0; width: 400px; height: 225px; border-radius: 16px; box-shadow: var(--lift-shadow);
+  opacity: 0; transition: transform 150ms, opacity 150ms; pointer-events: none;
+}
+.wide-card.focused .wide-art, .wide-card.focused::before { transform: scale(1.08) translateY(-4px); }
+.wide-card.focused::before { opacity: 1; }
+.wide-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wide-still.blurred { object-position: center 30%; opacity: 0.55; }
+/* Under the progress bar only, so it shows on a light still. */
+.wide-fade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 30%); }
+.wide-progress { position: absolute; left: 20px; right: 20px; bottom: 16px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.3); overflow: hidden; }
+.wide-progress span { display: block; height: 6px; border-radius: 3px; background: var(--text); }
+.wide-name { margin-top: 16px; font-size: 24px; color: #d1d1d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wide-card.focused .wide-name { color: var(--text); font-weight: 600; }
+.wide-caption { margin-top: 2px; font-size: 22px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wide-card.focused .wide-caption { color: var(--text); }
+.skeleton.wide .skeleton-card { flex: 0 0 400px; width: 400px; }
+.skeleton.wide .skeleton-art { height: 225px; }
+.skeleton.wide .skeleton-caption { display: none; }

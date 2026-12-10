@@ -7,10 +7,10 @@ name: PR builder
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths-ignore: ["site/**", "docs/**", "**/*.md"]
+    paths-ignore: ["site/**", "docs/**", "**/*.md", "tizen/**", ".github/workflows/tizen.yml"]
   push:
     branches: [main]
-    paths-ignore: ["site/**", "docs/**", "**/*.md"]
+    paths-ignore: ["site/**", "docs/**", "**/*.md", "tizen/**", ".github/workflows/tizen.yml"]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency:

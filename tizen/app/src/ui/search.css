@@ -1,0 +1,62 @@
+/* Search (SearchScreen.kt): the keyboard and suggestions on the left, results or categories on the right. */
+.screen.search { flex-direction: row; gap: 56px; padding: 48px 24px 0 var(--pad-x); }
+
+/* ---- Left: the query, the keyboard, suggestions ---- */
+.search-left { width: 584px; flex: none; height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.search-query {
+  display: flex; align-items: center; gap: 16px; height: 88px; flex: none; padding: 0 28px;
+  border: 2px solid var(--surface-high); border-radius: 16px; color: var(--muted);
+}
+/* The end of a long query stays in view, as in a text field. */
+.search-query-text { flex: 1; min-width: 0; overflow: hidden; display: flex; justify-content: flex-end; }
+.search-query-text > span { flex: 1 0 auto; white-space: pre; font-size: 32px; color: var(--text); }
+.search-query-text > .search-placeholder { font-size: 28px; color: var(--muted); }
+
+.keyboard { display: flex; flex-direction: column; gap: 12px; flex: none; }
+.key-row { display: flex; gap: 12px; }
+.key {
+  flex: 1 1 0; min-width: 0; height: 60px; border-radius: 12px; background: var(--fill); color: var(--text);
+  display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 500; transition: transform 120ms;
+}
+.key.label { font-size: 24px; }
+.key.focused { background: var(--text); color: var(--bg); transform: scale(var(--focus-growth)); }
+
+.search-suggestions { flex: 1; min-height: 0; overflow: hidden; margin-top: 12px; padding-bottom: 32px; }
+.suggestion-header { font-size: 24px; color: var(--muted); padding: 0 20px 8px; }
+.suggestion { display: flex; align-items: center; gap: 20px; height: 72px; padding: 0 20px; border-radius: 12px; font-size: 28px; color: var(--text); }
+.suggestion.quiet { color: var(--muted); }
+.suggestion-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggestion-kind { flex: none; font-size: 22px; color: var(--muted); }
+.suggestion.focused { background: var(--text); color: var(--bg); }
+.suggestion.focused .suggestion-kind { color: var(--outline); }
+
+/* ---- Right: categories before typing, then filters and results ---- */
+.search-right { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.search-heading { flex: none; height: 72px; padding-top: 12px; font-size: 32px; font-weight: 500; }
+/* Padding (and the margin that takes it back) leaves room for a focused item to grow. */
+.category-grid {
+  flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; align-content: start;
+  margin: 0 -16px 0 -16px; padding: 16px 16px 48px; scroll-padding: 16px 0 48px;
+}
+.category-tile {
+  position: relative; height: 144px; border-radius: 20px; padding: 20px 28px; display: flex; align-items: flex-end;
+  font-size: 28px; font-weight: 500; color: var(--text); transition: transform 120ms;
+}
+.category-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.category-tile.focused { transform: scale(var(--focus-growth)); }
+/* The lift shadow fades in on its own layer (see .poster::before) rather than repainting each frame. */
+.category-tile::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--lift-shadow);
+  opacity: 0; transition: opacity 120ms; pointer-events: none;
+}
+.category-tile.focused::before { opacity: 1; }
+
+.search-filters { flex: none; height: 88px; display: flex; align-items: center; gap: var(--gap-buttons); }
+.search-results {
+  flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(4, 248px); gap: 32px; align-content: start;
+  margin-left: -20px; padding: 32px 24px 64px 20px; scroll-padding: 40px 0 64px;
+}
+.search-results .poster { flex: none; width: 248px; }
+.search-results .poster-art { width: 248px; height: 372px; }
+.search-results .skeleton-art { height: 372px; }
+.search-right .message { padding: 96px 48px; }

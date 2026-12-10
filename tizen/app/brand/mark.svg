@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="166 106 180 266" width="180" height="266">
+  <!-- The doorway from icon.svg on its own, for the top bar next to the name. -->
+  <defs>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE9C7"/>
+      <stop offset="0.45" stop-color="#FFB27A"/>
+      <stop offset="1" stop-color="#F0607E"/>
+    </linearGradient>
+  </defs>
+  <path d="M166 372 V196 A90 90 0 0 1 346 196 V372 Z" fill="url(#light)"/>
+</svg>
