@@ -13,19 +13,19 @@ accepts.
 | `android/app/.../providers` | One class per service (Cinemeta, TMDB, Torrentio, debrid, IntroDB). |
 | `android/app/.../data` | Catalog, playback resolver, library, settings, encrypted tokens, `Http`. |
 | `android/app/.../model` | Plain rules in Kotlin, such as `SkipRule`. Unit tested. |
-| `core/` | Rust bridge to `kinema-core`: file choice, ranking, episode order, track labels. No network. |
+| `android/app/.../core` | Kotlin port of `kinema-core`: file choice, ranking, episode order, track labels. No network. |
 | `site/` | The website (GitHub Pages): home, features, guide, roadmap. |
-| `scripts/` | `build-core.sh`, `tv-install.sh`, `release.sh`, `make-gif.swift`. |
+| `scripts/` | `upstream-check.sh`, `tv-install.sh`, `release.sh`, `make-gif.swift`. |
 
-A rule shared with the desktop Kinema belongs in `kinema-core` upstream. A
-rule only this app needs, or one that talks to a service, is Kotlin.
+A rule shared with the desktop Kinema belongs in `kinema-core` upstream, and
+is then ported to `core/` here as [upstream.md](upstream.md) describes. A rule
+only this app needs, or one that talks to a service, goes in `model/` or `data/`.
 
 ## Build, run, test
 
 ```sh
-scripts/build-core.sh                             # after changing core/
 scripts/tv-install.sh <tv-ip>                     # release build, keeps the app's data
-(cd core && cargo test)
+scripts/upstream-check.sh                         # kinema-core changes not ported yet
 (cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)
 ```
 

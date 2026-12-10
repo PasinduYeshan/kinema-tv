@@ -60,12 +60,12 @@ import com.yeshandev.kinematv.data.PlayMode
 import com.yeshandev.kinematv.data.SavedRelease
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
-import uniffi.kinema_tv_core.ReleaseInfo
+import com.yeshandev.kinematv.core.ReleaseInfo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import com.yeshandev.kinematv.model.SourceRules
-import uniffi.kinema_tv_core.languageName
+import com.yeshandev.kinematv.core.languageName
 import androidx.tv.material3.LocalContentColor
 import kotlinx.coroutines.launch
 

@@ -10,15 +10,15 @@ import com.yeshandev.kinematv.providers.Indexers
 import com.yeshandev.kinematv.providers.Prepared
 import com.yeshandev.kinematv.providers.RealDebrid
 import com.yeshandev.kinematv.providers.SourceResults
-import uniffi.kinema_tv_core.Candidate
-import uniffi.kinema_tv_core.Debrid
-import uniffi.kinema_tv_core.IndexerHint
-import uniffi.kinema_tv_core.Reference
-import uniffi.kinema_tv_core.Target
-import uniffi.kinema_tv_core.chooseFile
-import uniffi.kinema_tv_core.rankLike
-import uniffi.kinema_tv_core.releaseInfo
-import uniffi.kinema_tv_core.ReleaseInfo
+import com.yeshandev.kinematv.core.Candidate
+import com.yeshandev.kinematv.core.Debrid
+import com.yeshandev.kinematv.core.IndexerHint
+import com.yeshandev.kinematv.core.Reference
+import com.yeshandev.kinematv.core.Target
+import com.yeshandev.kinematv.core.chooseFile
+import com.yeshandev.kinematv.core.rankLike
+import com.yeshandev.kinematv.core.releaseInfo
+import com.yeshandev.kinematv.core.ReleaseInfo
 
 /** A playable link for one chosen file. Kept in memory only. */
 class Resolved(val url: String, val file: DebridFile, val fileName: String, val stream: StreamCandidate)
@@ -134,7 +134,7 @@ class Playback(private val settings: Settings, private val secrets: SecretStore)
         val imdb = target.title.imdbId ?: throw PlaybackException("This title has no IMDb ID, so it has no sources.")
         val choice = chooseFile(
             Target(imdb, target.season?.toUInt(), target.episode?.toUInt()),
-            prepared.files.map { uniffi.kinema_tv_core.DebridFile(it.id, it.path, it.size.toULong()) },
+            prepared.files.map { com.yeshandev.kinematv.core.DebridFile(it.id, it.path, it.size.toULong()) },
             if (service == DebridService.RealDebrid) Debrid.REAL_DEBRID else Debrid.ALL_DEBRID,
             IndexerHint(stream.fileIndex?.toUInt(), stream.filename),
         )

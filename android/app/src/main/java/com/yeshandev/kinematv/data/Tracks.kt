@@ -10,10 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
-import uniffi.kinema_tv_core.Role
-import uniffi.kinema_tv_core.Track
-import uniffi.kinema_tv_core.movieHash
-import uniffi.kinema_tv_core.movieHashChunk
+import com.yeshandev.kinematv.core.Role
+import com.yeshandev.kinematv.core.Track
+import com.yeshandev.kinematv.core.movieHash
+import com.yeshandev.kinematv.core.movieHashChunk
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 

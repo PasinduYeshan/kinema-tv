@@ -92,12 +92,12 @@ import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.Release
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
-import uniffi.kinema_tv_core.Checkpoint
-import uniffi.kinema_tv_core.Episode
-import uniffi.kinema_tv_core.Mark
-import uniffi.kinema_tv_core.SeasonCount
-import uniffi.kinema_tv_core.continueEpisode
-import uniffi.kinema_tv_core.defaultSeason
+import com.yeshandev.kinematv.core.Checkpoint
+import com.yeshandev.kinematv.core.Episode
+import com.yeshandev.kinematv.core.Mark
+import com.yeshandev.kinematv.core.SeasonCount
+import com.yeshandev.kinematv.core.continueEpisode
+import com.yeshandev.kinematv.core.defaultSeason
 
 /** Detail: decide to watch this title (or episode). */
 @Composable
