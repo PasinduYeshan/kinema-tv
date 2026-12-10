@@ -62,8 +62,14 @@ private enum class TopTab(val label: String) { Home("Home"), Shows("Shows"), Mov
 private val tabs = TopTab.entries
 
 @Composable
-fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
+fun KinemaRoot(
+    app: KinemaApp,
+    link: MutableStateFlow<ResumeLink?>,
+    /** Kinema came back after Android ended it: Home starts on Continue watching, on what was being watched. */
+    focusContinue: Boolean = false,
+) {
     val nav = rememberNavController()
+    var continueFocus by remember { mutableStateOf(focusContinue) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // A tab chosen from elsewhere (e.g. "Open Settings"); focus moves to it, since a
     // focused tab selects itself and the tab row would otherwise restore Home.
@@ -154,7 +160,7 @@ fun KinemaRoot(app: KinemaApp, link: MutableStateFlow<ResumeLink?>) {
                     val list = rememberLazyListState()
                     SideEffect { tabList = list }
                     when (tabs[tab]) {
-                        TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list)
+                        TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list, focusContinue = continueFocus, onContinueFocused = { continueFocus = false })
                         TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, list)
                         TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, list)
                         TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)

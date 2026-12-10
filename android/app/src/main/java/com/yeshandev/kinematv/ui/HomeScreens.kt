@@ -96,6 +96,9 @@ fun HomeScreen(
     prefetchResume: (TitleRef) -> Unit,
     openCategory: (Category, Kind?) -> Unit,
     listState: LazyListState,
+    /** Focus the first Continue watching card once it is there. */
+    focusContinue: Boolean = false,
+    onContinueFocused: () -> Unit = {},
 ) {
     val library by app.library.state.collectAsState()
     val continuing = remember(library) { app.library.continueWatching(library) }
@@ -126,6 +129,12 @@ fun HomeScreen(
     var removing by remember { mutableStateOf<TitleRef?>(null) }
     var refocus by remember { mutableStateOf<Int?>(null) }
     var focusNextRow by remember { mutableStateOf(false) }
+    LaunchedEffect(focusContinue, continuing.isNotEmpty()) {
+        if (focusContinue && continuing.isNotEmpty()) {
+            refocus = 0
+            onContinueFocused()
+        }
+    }
     val nextRow = remember { FocusRequester() }
     LaunchedEffect(focusNextRow) {
         if (!focusNextRow) return@LaunchedEffect
