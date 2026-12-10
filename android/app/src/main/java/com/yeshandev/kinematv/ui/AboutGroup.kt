@@ -31,7 +31,7 @@ import com.yeshandev.kinematv.BuildConfig
 
 private const val SITE = "https://kinematv.yeshandev.com"
 
-/** Settings › About: the app and its version, who made it, where it comes from, and a code for help on a phone. */
+/** Settings › About: the app and its version, who made it, credits, and a code for help on a phone. */
 @Composable
 internal fun AboutGroup() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -64,12 +64,8 @@ internal fun AboutGroup() {
                         Small("PasinduYeshan/kinema-tv")
                     }
                 }
-                InfoCard("Based on", Modifier.fillMaxWidth()) {
-                    Strong("Kinema by ThilinaTLM")
-                    Small("The desktop app whose rules for picking files and ranking sources this TV app reuses. Apache License 2.0.")
-                }
                 InfoCard("Credits", Modifier.fillMaxWidth()) {
-                    Small("Catalog from Cinemeta and TMDB · Subtitles from OpenSubtitles.com · Skip times from IntroDB · Player by Media3 · Icons by Lucide")
+                    Small("Inspired by Kinema by ThilinaTLM · Catalog from Cinemeta and TMDB · Subtitles from OpenSubtitles.com · Skip times from IntroDB · Player by Media3 · Icons by Lucide")
                     Text(
                         "This product uses the TMDB API but is not endorsed or certified by TMDB.",
                         style = MaterialTheme.typography.labelSmall,

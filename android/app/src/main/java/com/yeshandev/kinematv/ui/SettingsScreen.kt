@@ -80,8 +80,8 @@ import com.yeshandev.kinematv.data.DebridService
 import com.yeshandev.kinematv.data.Indexer
 import com.yeshandev.kinematv.data.MetadataProvider
 import com.yeshandev.kinematv.data.Secret
-import uniffi.kinema_tv_core.commonLanguages
-import uniffi.kinema_tv_core.languageName
+import com.yeshandev.kinematv.core.commonLanguages
+import com.yeshandev.kinematv.core.languageName
 
 private enum class Group(val label: String, val icon: Int) {
     Phone("From your phone", R.drawable.ic_phone),

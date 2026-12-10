@@ -46,7 +46,7 @@ object Handoff {
     @Volatile var switched: Switched? = null
 
     /** The audio and subtitle tracks of the episode just left for the next one, by title ID. */
-    @Volatile var carriedTracks: Pair<String, List<uniffi.kinema_tv_core.Track>>? = null
+    @Volatile var carriedTracks: Pair<String, List<com.yeshandev.kinematv.core.Track>>? = null
 }
 
 /**

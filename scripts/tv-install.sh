@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Build Kinema and install it on an Android TV over adb, keeping the app's data.
 #
-#   scripts/tv-install.sh [tv-address[:port]] [--core] [--no-launch]
+#   scripts/tv-install.sh [tv-address[:port]] [--no-launch]
 #
 # The TV address can also come from KINEMA_TV_ADDRESS. Without one, the script
 # uses the single device adb already knows about.
-#   --core       rebuild the Rust core first (it is built anyway when missing)
 #   --no-launch  install without opening the app
 #
 # The APK is the release build type (fast; debug Compose is too slow on TVs),
@@ -17,13 +16,11 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 package="com.yeshandev.kinematv"
 address="${KINEMA_TV_ADDRESS:-}"
-build_core=false
 launch=true
 for arg in "$@"; do
   case "$arg" in
-    --core) build_core=true ;;
     --no-launch) launch=false ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "tv-install.sh: unknown option $arg" >&2; exit 2 ;;
     *) address="$arg" ;;
   esac
@@ -55,10 +52,6 @@ else
   serial="${devices[0]}"
 fi
 echo "TV: $serial ($("$adb" -s "$serial" shell getprop ro.product.model | tr -d '\r'))"
-
-if $build_core || [[ ! -f "$root/android/app/src/main/jniLibs/armeabi-v7a/libkinema_tv_core.so" ]]; then
-  "$root/scripts/build-core.sh"
-fi
 
 # Leave the release key out on purpose: this build is for a development install.
 unset KINEMA_TV_KEYSTORE KINEMA_TV_KEYSTORE_PASSWORD KINEMA_TV_KEY_ALIAS KINEMA_TV_KEY_PASSWORD

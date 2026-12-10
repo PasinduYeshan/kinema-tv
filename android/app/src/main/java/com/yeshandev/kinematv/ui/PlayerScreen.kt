@@ -128,16 +128,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import uniffi.kinema_tv_core.Role
-import uniffi.kinema_tv_core.Subtitle
-import uniffi.kinema_tv_core.Target
-import uniffi.kinema_tv_core.carryTracks
-import uniffi.kinema_tv_core.languageName
-import uniffi.kinema_tv_core.rankSubtitles
-import uniffi.kinema_tv_core.subtitleRejection
-import uniffi.kinema_tv_core.subtitleTarget
-import uniffi.kinema_tv_core.trackLabels
-import uniffi.kinema_tv_core.qualifiesWatched
+import com.yeshandev.kinematv.core.Role
+import com.yeshandev.kinematv.core.Subtitle
+import com.yeshandev.kinematv.core.Target
+import com.yeshandev.kinematv.core.carryTracks
+import com.yeshandev.kinematv.core.languageName
+import com.yeshandev.kinematv.core.rankSubtitles
+import com.yeshandev.kinematv.core.subtitleRejection
+import com.yeshandev.kinematv.core.subtitleTarget
+import com.yeshandev.kinematv.core.trackLabels
+import com.yeshandev.kinematv.core.qualifiesWatched
 
 /** What is drawn over the video. */
 /** Skip: a skip button over the video. Skipped: the note after a part was skipped automatically. */

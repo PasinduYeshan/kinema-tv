@@ -26,7 +26,6 @@ if [[ ! -f "$KINEMA_TV_KEYSTORE" || -z "${KINEMA_TV_KEYSTORE_PASSWORD:-}" ]]; th
 fi
 export KINEMA_TV_KEYSTORE KINEMA_TV_KEYSTORE_PASSWORD KINEMA_TV_KEY_ALIAS KINEMA_TV_KEY_PASSWORD
 
-"$root/scripts/build-core.sh"
 (cd "$root/android" && ./gradlew -q clean :app:testDebugUnitTest :app:lintDebug :app:assembleRelease)
 
 version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$root/android/app/build.gradle.kts")"

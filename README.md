@@ -4,7 +4,6 @@
 [![Licence](https://img.shields.io/github/license/PasinduYeshan/kinema-tv)](LICENSE)
 ![Android TV 7.0+](https://img.shields.io/badge/Android%20TV-7.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20for%20TV-7F52FF?logo=kotlin&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-kinema--core-000000?logo=rust)
 
 **A free, open-source Android TV and Google TV app for movies and series that
 plays through your own Real-Debrid or AllDebrid account.** It remembers the
@@ -17,10 +16,10 @@ language. No account with us, no ads, no tracking.
 · [Guide](https://kinematv.yeshandev.com/guide/)
 · [Roadmap](https://kinematv.yeshandev.com/roadmap/)
 
-> Based on **[Kinema](https://github.com/ThilinaTLM/kinema)** by
-> [ThilinaTLM](https://github.com/ThilinaTLM), a Rust desktop app for movies
-> and series. This is an unofficial Android TV client that reuses Kinema's
-> `kinema-core` rules. Please report issues with this app here, not upstream.
+> Inspired by **[Kinema](https://github.com/ThilinaTLM/kinema)** by
+> [ThilinaTLM](https://github.com/ThilinaTLM), a desktop app for movies and
+> series. This is an independent Android TV app, not an official Kinema
+> client. Please report issues with this app here.
 
 ![Kinema on Android TV: a show's page with its backdrop, Continue S2 E7 with 47 min left, round buttons for Trailer, Watchlist, Cast, More like this and About that name themselves on focus, the seasons, and the episodes in a row that moves with the remote](docs/media/title-page.gif)
 
@@ -238,18 +237,12 @@ More answers are on the [website](https://kinematv.yeshandev.com/#faq-title).
 
 ## Build from source
 
-Needs: JDK 17, the Android SDK (platform 36) and NDK, rustup with the Android
-targets, and `cargo-ndk`.
+Needs: JDK 17 and the Android SDK (platform 36). It's a plain Gradle build,
+so Android Studio alone is enough.
 
 ```sh
-rustup target add armv7-linux-androideabi aarch64-linux-android x86_64-linux-android
-cargo install cargo-ndk
-scripts/build-core.sh          # Rust core -> jniLibs + Kotlin bindings
 cd android && ./gradlew :app:assembleRelease
 ```
-
-Run `scripts/build-core.sh` again after changing `core/`. The generated
-`jniLibs/` and `java/uniffi/` are not committed.
 
 Install the release build when testing on a TV: a debug build of a Compose
 app is several times slower there (250 ms per frame in debug against 8 to
@@ -260,16 +253,14 @@ the release build is signed with your local debug key.
 scripts/tv-install.sh 192.168.1.20   # your TV's address; builds, installs, opens the app
 ```
 
-It builds the core first if it's missing (`--core` rebuilds it), keeps the
-app's data, and stops with a clear message if the TV has Kinema signed with a
+It keeps the app's data, and stops with a clear message if the TV has Kinema signed with a
 different key rather than uninstalling it. `KINEMA_TV_ADDRESS` saves typing the
 address each time.
 
 Tests:
 
 ```sh
-(cd core && cargo test)                          # Rust bridge
-(cd android && ./gradlew :app:testDebugUnitTest)  # parsers, debrid flows (mock server), cache
+(cd android && ./gradlew :app:testDebugUnitTest)  # rules, parsers, debrid flows (mock server), cache
 ```
 
 Signed releases are built with `scripts/release.sh`, which reads the release
@@ -280,22 +271,19 @@ Conventions for the code, UI, privacy, GIFs and releases are in
 
 ## How it works
 
-The Kinema desktop UI (GPUI) has no Android backend, so this is a separate
-client. It reuses Kinema's pure rules from `kinema-core` through a small Rust
-bridge:
+The app is plain Kotlin, in four layers:
 
 | Layer | Where | What |
 | --- | --- | --- |
 | UI | `android/app/.../ui` | Kotlin, Compose for TV: tabs, title page, sources, player, settings |
-| Providers | `android/app/.../providers` | Kotlin ports of Kinema's adapters (see [docs/provider-protocols.md](docs/provider-protocols.md)) |
+| Providers | `android/app/.../providers` | One class per service (see [docs/provider-protocols.md](docs/provider-protocols.md)) |
 | Data | `android/app/.../data` | Catalog (primary + enrichment), playback resolver, library (JSON file), settings, Keystore-encrypted tokens |
-| Rules | `core/` | Rust crate wrapping `kinema-core` (pinned commit) with UniFFI: file choice, release ranking, next and continue episode, watched threshold, track labels and carry-over, subtitle ranking and file hash |
+| Rules | `android/app/.../core` | File choice, release ranking, next and continue episode, watched threshold, track labels and carry-over, subtitle ranking and file hash. No network. |
 
-Behaviour carried over from Kinema:
+Some rules it holds to:
 
-- **Never guess a file.** The file in a torrent is picked by `kinema-core`'s
-  `select_file_with_hint`; anything other than a unique match is an error,
-  never "the largest file".
+- **Never guess a file.** The file in a torrent is picked only when exactly
+  one file matches; anything else is an error, never "the largest file".
 - **The debrid link stays private.** It is held in memory only, passed to the
   in-app player, never logged, never in a navigation route or on disk. With
   *External player* on, the chosen app receives it (Settings says so).
@@ -305,9 +293,8 @@ Behaviour carried over from Kinema:
   service it belongs to. Keys entered from a phone go straight to the TV over
   your home network and are stored the same way.
 
-One deliberate difference: Kinema rejects a whole catalog page when one row is
-invalid. Here a bad catalog row is skipped instead, so one odd title can't
-blank Home. Indexer rows and debrid file data are still strict.
+A bad catalog row is skipped rather than failing the whole page, so one odd
+title can't blank Home. Indexer rows and debrid file data are still strict.
 
 What's planned next is on the
 [roadmap](https://kinematv.yeshandev.com/roadmap/). Ideas and bug reports are
@@ -317,15 +304,11 @@ welcome in [Issues](https://github.com/PasinduYeshan/kinema-tv/issues).
 
 Bug reports with the TV model and Android version help most. For code, open
 an issue first for anything larger than a small fix, keep the change focused,
-and run the tests above before sending a pull request. Rules that belong to
-both apps (file choice, ranking, episode order) live in
-[Kinema](https://github.com/ThilinaTLM/kinema)'s `kinema-core`; changes there
-go upstream.
+and run the tests above before sending a pull request.
 
 ## Credits and licence
 
-- [Kinema](https://github.com/ThilinaTLM/kinema) by ThilinaTLM: the design
-  and the `kinema-core` rules this app is built on.
+- Inspired by [Kinema](https://github.com/ThilinaTLM/kinema) by ThilinaTLM.
 - [Lucide](https://lucide.dev) icons (ISC).
 - [Media3](https://developer.android.com/media/media3) and
   [Compose for TV](https://developer.android.com/training/tv/playback/compose).

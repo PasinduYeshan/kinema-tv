@@ -11,8 +11,9 @@ This project is based on Kinema (https://github.com/ThilinaTLM/kinema):
   Original Kinema source and assets are licensed under the Apache License,
   Version 2.0.
 
-The Rust bridge in core/ depends on kinema-core from that repository at a
-pinned commit, and the Kotlin provider adapters are ports of Kinema's adapters.
+The rules in android/app/src/main/java/com/yeshandev/kinematv/core/ are a
+Kotlin port of kinema-core from that repository (see docs/upstream.md), and
+the Kotlin provider adapters are ports of Kinema's adapters.
 
 Lucide icons
 ------------

@@ -34,8 +34,8 @@ import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.yeshandev.kinematv.R
-import uniffi.kinema_tv_core.Subtitle
-import uniffi.kinema_tv_core.languageName
+import com.yeshandev.kinematv.core.Subtitle
+import com.yeshandev.kinematv.core.languageName
 
 /** A row in the track panel. `key` is the player track's ID, or null for "Off". */
 class TrackRow(val key: Long?, val primary: String, val detail: String?, val selected: Boolean)

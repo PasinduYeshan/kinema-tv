@@ -22,7 +22,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import uniffi.kinema_tv_core.Subtitle
+import com.yeshandev.kinematv.core.Subtitle
 
 /** What to search for; `imdb` is numeric, the series' ID for an episode. */
 data class SubtitleQuery(
