@@ -102,7 +102,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     fun sorts(category: Category, kind: Kind): List<Sort> = browser(category, kind)?.sorts(category, kind).orEmpty()
 
     /** Shows, then movies: the kinds [category] has. Empty hides it. */
-    fun kinds(category: Category): List<Kind> = listOf(Kind.Series, Kind.Movie).filter { browser(category, it) != null }
+    fun kinds(category: Category): List<Kind> = listOf(Kind.Movie, Kind.Series).filter { browser(category, it) != null }
 
     /** The category tiles to show: those some active provider can list. */
     fun categories(): List<Category> = Category.tiles.filter { kinds(it).isNotEmpty() }

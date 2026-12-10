@@ -1,6 +1,7 @@
 package com.yeshandev.kinematv.ui
 
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,6 +104,10 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit, openCategory: (Catego
     var returnTo by rememberSaveable { mutableStateOf<String?>(null) }
     val requesters = remember { HashMap<String, FocusRequester>() }
     fun requester(id: String) = requesters.getOrPut(id) { FocusRequester() }
+    // Back from the results goes up to the chosen All/Movies/Shows chip, not out of Search.
+    val filterFocus = remember { FocusRequester() }
+    var inResults by remember { mutableStateOf(false) }
+    BackHandler(enabled = inResults && searching) { runCatching { filterFocus.requestFocus() } }
 
     val voice = rememberVoiceSearch(onPartial = { query = it }, onResult = { query = it })
     val listening = voice.state == Mic.Listening
@@ -314,8 +319,14 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit, openCategory: (Catego
                 }
             } else {
                 Row(Modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(null to "All", Kind.Series to "Shows", Kind.Movie to "Movies").forEach { (k, label) ->
-                        FilterChip(selected = filter == k, onClick = { filter = k }, colors = chipColors(), scale = chipScale()) { Text(label) }
+                    listOf(null to "All", Kind.Movie to "Movies", Kind.Series to "Shows").forEach { (k, label) ->
+                        FilterChip(
+                            selected = filter == k,
+                            onClick = { filter = k },
+                            colors = chipColors(),
+                            scale = chipScale(),
+                            modifier = if (filter == k) Modifier.focusRequester(filterFocus) else Modifier,
+                        ) { Text(label) }
                     }
                 }
                 val r = shown
@@ -329,7 +340,7 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit, openCategory: (Catego
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(4),
                             contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp, end = 8.dp),
-                            modifier = Modifier.focusRestorer(),
+                            modifier = Modifier.focusRestorer().onFocusChanged { inResults = it.hasFocus },
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {

@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.border
 import androidx.compose.ui.Alignment
@@ -381,7 +382,7 @@ fun watchlistInfo(library: LibraryData, title: TitleRef, detail: TitleDetail?, n
     return PosterInfo(caption = if (detail != null) "Watched" else last.episodeLabel?.let { "Last: $it" })
 }
 
-private enum class LibraryView(val label: String, val kind: Kind?) { All("All", null), Shows("Shows", Kind.Series), Movies("Movies", Kind.Movie), History("History", null) }
+private enum class LibraryView(val label: String, val kind: Kind?) { All("All", null), Movies("Movies", Kind.Movie), Shows("Shows", Kind.Series), History("History", null) }
 
 /** Watchlist: titles the user saved, with where each one stands, and the watch history. */
 @Composable
@@ -415,6 +416,16 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
     val gap = if (view == LibraryView.History) 2.dp else 20.dp
     // Down from the tab bar lands on the selected chip, not on a poster below the tab.
     val chipFocus = remember { LibraryView.entries.map { FocusRequester() } }
+    // Back from a poster or a history line goes up to the chips first; Back there goes on to the tab bar.
+    var inList by remember { mutableStateOf(false) }
+    var onChips by remember { mutableStateOf(false) }
+    BackHandler(enabled = inList && !onChips) {
+        scope.launch {
+            listState.scrollToItem(0)
+            withFrameNanos { }
+            runCatching { chipFocus[view.ordinal].requestFocus() }
+        }
+    }
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(vertical = 16.dp),
@@ -425,10 +436,15 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
                     if (requestedFocusDirection == FocusDirection.Down) runCatching { chipFocus[view.ordinal].requestFocus() }
                 }
             }
-            .focusGroup(),
+            .focusGroup()
+            .onFocusChanged { inList = it.hasFocus },
     ) {
         item(key = "filters") {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 48.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 48.dp).onFocusChanged { onChips = it.hasFocus },
+            ) {
                 LibraryView.entries.forEach { v ->
                     if (v == LibraryView.History) Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 24.dp).background(Palette.hairline))
                     val label = if (v == LibraryView.History) v.label else "${v.label} · ${saved.count { v.kind == null || it.kind == v.kind }}"

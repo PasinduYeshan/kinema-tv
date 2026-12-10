@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -103,6 +105,11 @@ fun CategoryScreen(app: KinemaApp, category: Category, firstKind: Kind?, open: (
     val sort = chosenSort.takeIf { it in sorts } ?: sorts.first()
     // The title to put focus back on when coming back from it.
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Back from anywhere in the grid goes to the filters: the chosen Movies/Shows chip, else the chosen order.
+    val filterFocus = remember { FocusRequester() }
+    val hasFilters = kinds.size > 1 || sorts.size > 1
+    var inGrid by remember { mutableStateOf(false) }
+    BackHandler(enabled = inGrid && hasFilters) { runCatching { filterFocus.requestFocus() } }
 
     Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
         Text(
@@ -111,14 +118,20 @@ fun CategoryScreen(app: KinemaApp, category: Category, firstKind: Kind?, open: (
             color = Palette.text,
             modifier = Modifier.padding(horizontal = 48.dp),
         )
-        if (kinds.size > 1 || sorts.size > 1) {
+        if (hasFilters) {
             Row(
                 Modifier.padding(start = 48.dp, end = 48.dp, top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (kinds.size > 1) kinds.forEach { option ->
-                    FilterChip(selected = option == k, onClick = { kind = option; openedId = null }, colors = chipColors(), scale = chipScale()) {
+                    FilterChip(
+                        selected = option == k,
+                        onClick = { kind = option; openedId = null },
+                        colors = chipColors(),
+                        scale = chipScale(),
+                        modifier = if (option == k) Modifier.focusRequester(filterFocus) else Modifier,
+                    ) {
                         Text(if (option == Kind.Movie) "Movies" else "Shows")
                     }
                 }
@@ -126,7 +139,13 @@ fun CategoryScreen(app: KinemaApp, category: Category, firstKind: Kind?, open: (
                     Box(Modifier.width(1.dp).height(24.dp).background(Palette.outline))
                 }
                 if (sorts.size > 1) sorts.forEach { option ->
-                    FilterChip(selected = option == sort, onClick = { chosenSort = option; openedId = null }, colors = chipColors(), scale = chipScale()) {
+                    FilterChip(
+                        selected = option == sort,
+                        onClick = { chosenSort = option; openedId = null },
+                        colors = chipColors(),
+                        scale = chipScale(),
+                        modifier = if (option == sort && kinds.size <= 1) Modifier.focusRequester(filterFocus) else Modifier,
+                    ) {
                         Text(option.label)
                     }
                 }
@@ -134,8 +153,10 @@ fun CategoryScreen(app: KinemaApp, category: Category, firstKind: Kind?, open: (
         }
         Spacer(Modifier.height(8.dp))
         // Each kind and order keeps its own scroll position and pages.
-        key(k, sort) {
-            CategoryGrid(app, category, k, sort, openedId, onOpen = { openedId = it.id; open(it) }, info = { resumeInfo(library, it) })
+        Box(Modifier.onFocusChanged { inGrid = it.hasFocus }) {
+            key(k, sort) {
+                CategoryGrid(app, category, k, sort, openedId, onOpen = { openedId = it.id; open(it) }, info = { resumeInfo(library, it) })
+            }
         }
     }
 }

@@ -57,7 +57,7 @@ import com.yeshandev.kinematv.data.knownTitle
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.MutableStateFlow
 
-private enum class TopTab(val label: String) { Home("Home"), Shows("Shows"), Movies("Movies"), Library("Watchlist"), Settings("Settings") }
+private enum class TopTab(val label: String) { Home("Home"), Movies("Movies"), Shows("Shows"), Library("Watchlist"), Settings("Settings") }
 
 private val tabs = TopTab.entries
 
