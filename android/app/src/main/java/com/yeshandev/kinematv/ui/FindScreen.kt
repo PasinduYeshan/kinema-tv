@@ -89,7 +89,8 @@ fun FindScreen(app: KinemaApp, start: Filters, firstKind: Kind?, open: (TitleRef
         Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (kind == Kind.Movie) "Find a movie" else "Find a show", style = MaterialTheme.typography.headlineSmall, color = Palette.text)
-                val count = total?.let { "${NumberFormat.getIntegerInstance().format(it)} $noun" }
+                // TMDB's totals for wide searches are rough (20,001 for every movie), so big ones are only "10,000+".
+                val count = total?.let { "${NumberFormat.getIntegerInstance().format(minOf(it, 10_000))}${if (it > 10_000) "+" else ""} $noun" }
                 Text(listOfNotNull(filters.summary, count).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = Palette.muted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.buttons)) {
