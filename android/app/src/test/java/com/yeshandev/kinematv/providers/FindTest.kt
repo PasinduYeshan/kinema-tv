@@ -71,6 +71,22 @@ class FindTest {
     }
 
     @Test
+    fun aNarrowTopRatedListAsksForFewerVotesAndKeepsThatFloorForLaterPages() = runBlocking {
+        val tmdb = Tmdb({ "token" }, server.url("/"))
+        val tamil = Filters(years = Years.Y2020s, origin = Origin.Tamil)
+        reply("""{"total_pages":0,"total_results":0,"results":[]}""")
+        reply("""{"total_pages":1,"total_results":4,"results":[]}""")
+        reply("""{"total_pages":2,"total_results":31,"results":[{"id":1,"title":"One","vote_average":8.1,"vote_count":40}]}""")
+        val first = tmdb.find(Kind.Movie, tamil, Sort.TopRated, 1)
+        assertEquals(31, first.total)
+        assertEquals(listOf("500", "100", "20"), (1..3).map { server.takeRequest().url.queryParameter("vote_count.gte") })
+
+        reply("""{"total_pages":2,"total_results":31,"results":[]}""")
+        tmdb.find(Kind.Movie, tamil, Sort.TopRated, 2)
+        assertEquals("20", server.takeRequest().url.queryParameter("vote_count.gte"))
+    }
+
+    @Test
     fun tmdbCanFindOnlyWithAKeyAndAGenreItHas() {
         val tmdb = Tmdb({ "token" }, server.url("/"))
         assertTrue(tmdb.canFind(Kind.Movie, Filters(genre = Genre.Thriller, rating = MinRating.Eight), Sort.Newest))

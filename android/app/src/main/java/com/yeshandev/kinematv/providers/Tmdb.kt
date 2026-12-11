@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.providers
 
+import com.yeshandev.kinematv.data.BoundedCache
 import com.yeshandev.kinematv.data.Http
 import com.yeshandev.kinematv.data.ProviderException
 import com.yeshandev.kinematv.data.arr
@@ -157,8 +158,27 @@ class Tmdb(
         }
         from?.let { query += "$date.gte" to it }
         until?.let { query += "$date.lte" to it }
-        votes.maxOrNull()?.let { query += "vote_count.gte" to it.toString() }
-        val body = call("discover/${kindPath(kind)}", *(query + listOf("include_adult" to "false", "page" to page.toString())).toTypedArray())
+        query += "include_adult" to "false"
+        query += "page" to page.toString()
+        suspend fun ask(floor: Int?) =
+            call("discover/${kindPath(kind)}", *(query + listOfNotNull(floor?.let { "vote_count.gte" to it.toString() })).toTypedArray())
+        val wanted = votes.maxOrNull()
+        val key = "$kind|${filters.key}|${sort.name}"
+        val known = floors[key]
+        val body = if (wanted == null || known != null || page > 1) {
+            ask(known ?: wanted)
+        } else {
+            // A narrow search (one language, a few years) has few titles with that many votes:
+            // ask for fewer until enough come back. Later pages keep the floor page 1 settled on.
+            var floor: Int = wanted
+            var reply = ask(floor)
+            while ((reply["total_results"].long() ?: 0) < ENOUGH && floor > FEWEST_VOTES) {
+                floor = maxOf(FEWEST_VOTES, floor / 5)
+                reply = ask(floor)
+            }
+            floors[key] = floor
+            reply
+        }
         val pages = body["total_pages"].long() ?: 1
         return Page(results(body, kind), more = page < pages && page < MAX_PAGES, total = body["total_results"].long()?.toInt())
     }
@@ -217,6 +237,9 @@ class Tmdb(
     /** IMDb ID to TMDB ID and a series' season numbers, so loading episodes later needs no repeat. */
     private val ids = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val seasonNumbers = java.util.concurrent.ConcurrentHashMap<Long, List<Int>>()
+
+    /** The vote floor each recent filtered list settled on, so all its pages agree. */
+    private val floors = BoundedCache<String, Int>(50)
 
     private suspend fun tmdbId(ref: TitleRef): Long? =
         ref.id.removePrefix("tmdb:${kindPath(ref.kind)}:").toLongOrNull()
@@ -346,6 +369,12 @@ class Tmdb(
             .firstOrNull()["key"].text()
 
         private const val MIN_PERSON_POPULARITY = 2.0
+
+        /** A filtered list with fewer titles than this asks again with a lower vote floor. */
+        private const val ENOUGH = 20L
+
+        /** The lowest vote floor: below it, a score is one or two people's opinion. */
+        private const val FEWEST_VOTES = 10
 
         /** Pages of a category, at 20 titles each. */
         private const val MAX_PAGES = 20
