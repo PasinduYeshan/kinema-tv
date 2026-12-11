@@ -22,6 +22,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.onFocusChanged
@@ -56,6 +60,64 @@ val ScreenPadding = PaddingValues(horizontal = 48.dp, vertical = 24.dp)
  * so opening it is quick. Provided by the root; does nothing in previews.
  */
 val LocalPrefetch = staticCompositionLocalOf<(TitleRef) -> Unit> { {} }
+
+/**
+ * The poster a tab opened last, so Back from its page lands on it again: the row it
+ * is in and its id. One per tab, saved with the tab. Plain fields, not state, so
+ * noting a poster on OK redraws nothing.
+ */
+class BackTarget(var row: String? = null, var id: String? = null) {
+    fun note(row: String, id: String) { this.row = row; this.id = id }
+    fun clear() { row = null; id = null }
+    fun idIn(row: String): String? = id?.takeIf { this.row == row }
+
+    companion object {
+        val Saver = listSaver<BackTarget, String>(
+            save = { t -> if (t.row != null && t.id != null) listOf(t.row!!, t.id!!) else emptyList() },
+            restore = { if (it.size == 2) BackTarget(it[0], it[1]) else BackTarget() },
+        )
+    }
+}
+
+/** The current tab's [BackTarget]; null where Back has no poster to come back to. */
+val LocalBackTarget = staticCompositionLocalOf<BackTarget?> { null }
+
+/**
+ * The poster to focus on coming back, with a requester for that one poster only.
+ * [page] is the lifecycle of the page it is on, to wait for its transition.
+ */
+class BackFocus(val id: String, internal val page: Lifecycle) {
+    val requester = FocusRequester()
+}
+
+/** For the row named [row]: what to focus on coming back, read once when the row is first drawn. */
+@Composable
+fun rememberBackFocus(row: String): BackFocus? {
+    val target = LocalBackTarget.current
+    val page = LocalLifecycleOwner.current.lifecycle
+    return remember { target?.idIn(row)?.let { BackFocus(it, page) } }
+}
+
+/** Puts [back]'s requester on the item with [id], and on no other. */
+fun Modifier.backFocus(back: BackFocus?, id: String): Modifier =
+    if (back != null && back.id == id) focusRequester(back.requester) else this
+
+/**
+ * Moves focus to [back]'s poster once the page has finished coming in. Focusing it
+ * earlier runs the poster's focus animation under the page fade, which on a slow TV
+ * makes every frame of the fade late.
+ */
+suspend fun focusBack(back: BackFocus?) {
+    back ?: return
+    awaitShown(back)
+    runCatching { back.requester.requestFocus() }
+}
+
+/** Waits for the page's transition to end (its entry is resumed then) and one frame more. */
+suspend fun awaitShown(back: BackFocus) {
+    back.page.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+    withFrameNanos { }
+}
 
 /** What a poster shows about watching it: a bar for how far, a corner badge, and the line under the name. */
 data class PosterInfo(val progress: Float? = null, val badge: String? = null, val caption: String? = null, val highlight: Boolean = false)
@@ -167,6 +229,8 @@ private fun comingCaption(title: TitleRef, on: String): String = when {
  * A titled row of posters. With [onLongPress], a long press on a poster calls
  * it. [focusAt] moves focus to that poster (the last one when the row is
  * shorter), for after one is taken away; [onFocused] then clears it.
+ * Opening a poster notes it in the tab's [BackTarget] under [key], so Back
+ * from its page lands on it.
  */
 @Composable
 fun Shelf(
@@ -178,9 +242,23 @@ fun Shelf(
     onLongPress: ((TitleRef) -> Unit)? = null,
     focusAt: Int? = null,
     onFocused: () -> Unit = {},
+    key: String = title,
 ) {
     val rowState = rememberLazyListState()
     val requesters = remember { HashMap<String, FocusRequester>() }
+    val target = LocalBackTarget.current
+    val back = rememberBackFocus(key)
+    LaunchedEffect(back) {
+        val index = back?.let { b -> items.indexOfFirst { it.id == b.id } } ?: return@LaunchedEffect
+        if (index < 0) return@LaunchedEffect
+        // The row keeps its place, but the poster may have moved in it (Continue watching after playing).
+        awaitShown(back)
+        if (rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            rowState.scrollToItem(index)
+            withFrameNanos { }
+        }
+        runCatching { back.requester.requestFocus() }
+    }
     LaunchedEffect(focusAt, items) {
         val at = focusAt ?: return@LaunchedEffect
         val index = at.coerceAtMost(items.lastIndex)
@@ -211,8 +289,8 @@ fun Shelf(
                 if (onLongPress != null) modifier = modifier.focusRequester(requesters.getOrPut(item.id) { FocusRequester() })
                 PosterCard(
                     item,
-                    onClick = { onOpen(item) },
-                    modifier = modifier,
+                    onClick = { target?.note(key, item.id); onOpen(item) },
+                    modifier = modifier.backFocus(back, item.id),
                     info = info(item),
                     onLongClick = onLongPress?.let { { it(item) } },
                 )

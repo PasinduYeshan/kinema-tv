@@ -222,6 +222,10 @@ private fun CategoryRow(categories: List<Category>, openCategory: (Category, Kin
             color = Palette.text,
             modifier = Modifier.padding(start = 48.dp, bottom = 10.dp),
         )
+        // Back from a category's page lands on its tile.
+        val target = LocalBackTarget.current
+        val back = rememberBackFocus(CATEGORY_ROW)
+        LaunchedEffect(back) { focusBack(back) }
         // Sixteen tiles at most: a plain scrolling row. Coming back to it lands on the tile left last.
         Row(
             Modifier.focusRestorer().horizontalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 6.dp),
@@ -230,8 +234,8 @@ private fun CategoryRow(categories: List<Category>, openCategory: (Category, Kin
             categories.forEachIndexed { i, c ->
                 CategoryTile(
                     c,
-                    onClick = { openCategory(c, null) },
-                    modifier = Modifier.width(148.dp).then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                    onClick = { target?.note(CATEGORY_ROW, c.key); openCategory(c, null) },
+                    modifier = Modifier.width(148.dp).then(if (i == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier).backFocus(back, c.key),
                 )
             }
         }
@@ -419,6 +423,10 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
     // Back from a poster or a history line goes up to the chips first; Back there goes on to the tab bar.
     var inList by remember { mutableStateOf(false) }
     var onChips by remember { mutableStateOf(false) }
+    // Back from a title lands on the poster or history line it was opened from.
+    val target = LocalBackTarget.current
+    val back = rememberBackFocus(if (view == LibraryView.History) HISTORY_LIST else WATCHLIST_GRID)
+    LaunchedEffect(back) { focusBack(back) }
     BackHandler(enabled = inList && !onChips) {
         scope.launch {
             listState.scrollToItem(0)
@@ -453,7 +461,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
             }
         }
         if (view == LibraryView.History) {
-            historyItems(library, now, open, onClear = { confirmClear = true })
+            historyItems(library, now, open, back, target, onClear = { confirmClear = true })
             return@LazyColumn
         }
         if (shown.isEmpty()) {
@@ -472,7 +480,14 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
         }
         items(shown.chunked(WATCHLIST_COLUMNS), key = { row -> row.first().id }, contentType = { "posters" }) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(horizontal = 48.dp)) {
-                row.forEach { t -> PosterCard(t, onClick = { open(t) }, info = watchlistInfo(library, t, details[t.id], now)) }
+                row.forEach { t ->
+                    PosterCard(
+                        t,
+                        onClick = { target?.note(WATCHLIST_GRID, t.id); open(t) },
+                        modifier = Modifier.backFocus(back, t.id),
+                        info = watchlistInfo(library, t, details[t.id], now),
+                    )
+                }
             }
         }
     }
@@ -503,6 +518,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
     library: LibraryData,
     now: Long,
     open: (TitleRef) -> Unit,
+    back: BackFocus?,
+    target: BackTarget?,
     onClear: () -> Unit,
 ) {
     if (library.history.isEmpty()) {
@@ -523,17 +540,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
         item(key = "day-$day", contentType = "day") {
             Text(day, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 6.dp))
         }
-        items(entries, key = { "h-${it.title.id}:${it.season}:${it.episode}" }, contentType = { "history" }) { e -> HistoryRow(e, library, open) }
+        items(entries, key = { historyKey(it) }, contentType = { "history" }) { e ->
+            val key = historyKey(e)
+            HistoryRow(e, library, onOpen = { target?.note(HISTORY_LIST, key); open(e.title) }, modifier = Modifier.backFocus(back, key))
+        }
     }
 }
 
 /** One history line: a small poster, the name and episode, where it stands, and the time. */
 @Composable
-private fun HistoryRow(e: HistoryEntry, library: LibraryData, open: (TitleRef) -> Unit) {
+private fun HistoryRow(e: HistoryEntry, library: LibraryData, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     androidx.tv.material3.ListItem(
         selected = false,
-        onClick = { open(e.title) },
-        modifier = Modifier.padding(horizontal = 40.dp).widthIn(max = 760.dp),
+        onClick = onOpen,
+        modifier = modifier.padding(horizontal = 40.dp).widthIn(max = 760.dp),
         leadingContent = {
             Box(Modifier.size(width = 40.dp, height = 60.dp).background(Palette.surfaceHigh, RoundedCornerShape(4.dp))) {
                 if (e.title.poster != null) {
@@ -556,6 +576,13 @@ private fun HistoryRow(e: HistoryEntry, library: LibraryData, open: (TitleRef) -
 }
 
 private const val WATCHLIST_COLUMNS = 6
+
+private fun historyKey(e: HistoryEntry) = "h-${e.title.id}:${e.season}:${e.episode}"
+
+/** Names for [BackTarget] of the rows that aren't a [Shelf]. */
+private const val CATEGORY_ROW = "categories"
+private const val WATCHLIST_GRID = "watchlist"
+private const val HISTORY_LIST = "history"
 
 /** The lazy content type of a row of posters on Home, Shows and Movies. */
 private const val SHELF = "shelf"
