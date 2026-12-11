@@ -20,7 +20,9 @@ sealed class Suggestion {
     data class Person(val person: Category.Person) : Suggestion()
 }
 
-private fun norm(s: String) = s.trim().lowercase().replace(Regex("\\s+"), " ")
+private val SPACES = Regex("\\s+")
+
+private fun norm(s: String) = s.trim().lowercase().replace(SPACES, " ")
 
 private fun words(s: String) = norm(s).split(' ', '-', ':', '&').filter { it.isNotEmpty() }
 

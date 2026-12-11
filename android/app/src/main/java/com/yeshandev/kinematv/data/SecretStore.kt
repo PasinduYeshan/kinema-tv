@@ -32,7 +32,11 @@ class SecretStore(context: Context) {
     // dozens of times whether a provider has its token, so the values are kept once read.
     private val known = HashMap<Secret, String?>()
 
-    private fun key(): SecretKey {
+    private var secretKey: SecretKey? = null
+
+    private fun key(): SecretKey = secretKey ?: makeKey().also { secretKey = it }
+
+    private fun makeKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -61,6 +65,9 @@ class SecretStore(context: Context) {
             null
         }
     }
+
+    /** Reads every secret once, so screens never wait on the Keystore. Call off the main thread. */
+    fun warm() = Secret.entries.forEach(::get)
 
     fun has(secret: Secret): Boolean = !get(secret).isNullOrBlank()
 

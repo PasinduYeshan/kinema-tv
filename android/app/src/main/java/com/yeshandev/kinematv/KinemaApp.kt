@@ -46,6 +46,12 @@ class KinemaApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         secrets = SecretStore(this)
+        // The Keystore and the HTTP clients are slow to start on a TV; get them ready off the
+        // main thread while the first screen draws, so it doesn't wait on them.
+        appScope.launch {
+            secrets.warm()
+            Http.client
+        }
         settings = Settings(this)
         library = Library(filesDir)
         catalog = Catalog(settings, secrets)

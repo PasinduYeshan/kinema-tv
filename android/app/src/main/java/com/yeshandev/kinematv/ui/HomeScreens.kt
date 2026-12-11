@@ -423,6 +423,8 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
         }
     }
     val now = remember { System.currentTimeMillis() }
+    // Up to 300 entries, each a date sum: worked out once, not each time focus moves.
+    val days = remember(library.history, now) { library.history.groupBy { historyDay(it.at, now) }.toList() }
     val shown = saved.filter { view.kind == null || it.kind == view.kind }
     // History lines sit close together under their day; poster rows need the room.
     val gap = if (view == LibraryView.History) 2.dp else 20.dp
@@ -465,7 +467,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
             }
         }
         if (view == LibraryView.History) {
-            historyItems(library, now, open, onClear = { confirmClear = true })
+            historyItems(library, days, open, onClear = { confirmClear = true })
             return@LazyColumn
         }
         if (shown.isEmpty()) {
@@ -513,7 +515,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
 /** The watch history under its day headings, newest first, with Clear at the top. */
 private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
     library: LibraryData,
-    now: Long,
+    days: List<Pair<String, List<HistoryEntry>>>,
     open: (TitleRef) -> Unit,
     onClear: () -> Unit,
 ) {
@@ -531,7 +533,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
     item(key = "history-clear") {
         OutlinedButton(onClick = onClear, modifier = Modifier.padding(start = 48.dp, top = 18.dp)) { Text("Clear history") }
     }
-    library.history.groupBy { historyDay(it.at, now) }.forEach { (day, entries) ->
+    days.forEach { (day, entries) ->
         item(key = "day-$day", contentType = "day") {
             Text(day, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 6.dp))
         }

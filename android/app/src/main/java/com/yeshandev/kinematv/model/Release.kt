@@ -15,8 +15,14 @@ object Release {
     fun date(raw: String?): String? = raw?.take(10)?.takeIf { DATE.matches(it) }
 
     /** Today on this TV, as `yyyy-MM-dd`. */
-    fun today(nowMs: Long = System.currentTimeMillis()): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(nowMs)
+    fun today(nowMs: Long = System.currentTimeMillis()): String {
+        // Every poster asks when it first shows; the answer changes once a day.
+        todayCache?.let { (at, day) -> if (nowMs - at in 0 until TODAY_KEPT_MS) return day }
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(nowMs).also { todayCache = nowMs to it }
+    }
+
+    @Volatile private var todayCache: Pair<Long, String>? = null
+    private const val TODAY_KEPT_MS = 60_000L
 
     /**
      * True when the title comes out after [today]: its date is later, or it has
