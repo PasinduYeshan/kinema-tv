@@ -351,7 +351,7 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit, openCategory: (Catego
                                     t,
                                     onClick = { returnTo = id; keep(); open(t) },
                                     modifier = Modifier.focusRequester(requester(id)),
-                                    info = PosterInfo(caption = listOfNotNull(t.year?.take(4), if (t.kind == Kind.Movie) "Movie" else "Show").joinToString(" · ")),
+                                    info = PosterInfo(caption = resultCaption(t)),
                                 )
                             }
                         }
@@ -433,3 +433,16 @@ private const val MAX_QUERY = 200
 
 /** How long typing must pause before a search goes out; picked keys are slower than typing. */
 private const val TYPING_PAUSE_MS = 350L
+
+/**
+ * The line under a result: "2018 · Show · TMDB 7.2". With a score there is room
+ * for only one kind, so a movie is "2006 · IMDb 7.5" and a show says so.
+ */
+private fun resultCaption(t: TitleRef): String {
+    val kind = when {
+        t.kind == Kind.Series -> "Show"
+        t.score == null -> "Movie"
+        else -> null
+    }
+    return listOfNotNull(t.year?.take(4), kind, t.score?.label).joinToString(" · ")
+}

@@ -17,6 +17,7 @@ import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.Page
 import com.yeshandev.kinematv.model.Release
+import com.yeshandev.kinematv.model.Score
 import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
@@ -118,7 +119,7 @@ class Tmdb(
             year = date?.take(4),
             released = date,
             // TMDB lists a score of 0 for a title nobody has voted on.
-            score = r["vote_average"].toString().toDoubleOrNull()?.takeIf { it > 0 && it <= 10 && (r["vote_count"].long() ?: 1) > 0 },
+            score = r["vote_average"].toString().toDoubleOrNull()?.takeIf { it > 0 && it <= 10 && (r["vote_count"].long() ?: 1) > 0 }?.let { Score(it, "TMDB") },
         )
     }
 

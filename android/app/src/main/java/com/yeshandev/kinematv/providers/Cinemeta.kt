@@ -14,6 +14,7 @@ import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Page
+import com.yeshandev.kinematv.model.Score
 import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.SourceRules
 import com.yeshandev.kinematv.model.TitleDetail
@@ -117,7 +118,7 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
                 poster = imageUrl(m["poster"].str()),
                 year = m["releaseInfo"].text(),
                 released = m["released"].text(),
-                score = m["imdbRating"].text()?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 },
+                score = m["imdbRating"].text()?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }?.let { Score(it, "IMDb") },
             )
         }.distinctBy { it.id }
     }

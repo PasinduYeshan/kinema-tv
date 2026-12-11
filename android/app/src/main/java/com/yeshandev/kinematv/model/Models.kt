@@ -120,14 +120,19 @@ data class TitleRef(
     val year: String? = null,
     /** First release, as the provider gives it (see [Release]). */
     val released: String? = null,
-    /** The score out of 10 the list gave (IMDb from Cinemeta, TMDB's own from TMDB). Not saved. */
-    @Transient val score: Double? = null,
+    /** The score the list gave (IMDb from Cinemeta, TMDB's own from TMDB). Not saved. */
+    @Transient val score: Score? = null,
 ) {
     val imdbId: String? get() = id.takeIf { IMDB.matches(it) }
 
     companion object {
         val IMDB = Regex("tt\\d{7,}")
     }
+}
+
+/** A score out of 10 and the site it is from: "IMDb 7.5". */
+data class Score(val value: Double, val site: String) {
+    val label: String get() = "$site ${"%.1f".format(java.util.Locale.ROOT, value)}"
 }
 
 data class EpisodeInfo(
