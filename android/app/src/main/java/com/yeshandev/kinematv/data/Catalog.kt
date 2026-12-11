@@ -3,6 +3,7 @@ package com.yeshandev.kinematv.data
 import com.yeshandev.kinematv.model.CastMember
 import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
@@ -101,7 +102,7 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     /** The orders [category]'s [kind] can be listed in, the default first; empty when no provider has it. */
     fun sorts(category: Category, kind: Kind): List<Sort> = browser(category, kind)?.sorts(category, kind).orEmpty()
 
-    /** Shows, then movies: the kinds [category] has. Empty hides it. */
+    /** Movies, then shows: the kinds [category] has. Empty hides it. */
     fun kinds(category: Category): List<Kind> = listOf(Kind.Movie, Kind.Series).filter { browser(category, it) != null }
 
     /** The category tiles to show: those some active provider can list. */
@@ -123,6 +124,38 @@ class Catalog(private val settings: Settings, secrets: SecretStore) {
     }
 
     private val pages = BoundedCache<String, Pair<Long, Page>>(ROWS_KEPT)
+
+    /**
+     * The provider that lists [kind] narrowed by [filters] in [sort]: the first in the
+     * user's order that can, so a plain genre page stays with the primary and a
+     * filtered one goes to TMDB.
+     */
+    private fun finder(kind: Kind, filters: Filters, sort: Sort): MetadataSource? =
+        ordered().ifEmpty { listOf(cinemeta) }.firstOrNull { it.canFind(kind, filters, sort) }
+
+    /** Whether Year, Rating and Language can be set: only TMDB lists by them. */
+    val filtersActive: Boolean get() = tmdb.active
+
+    /** The genres [kind] can be narrowed to. */
+    fun genres(kind: Kind): List<Genre> = Genre.entries.filter { finder(kind, Filters(genre = it), Sort.Popular) != null }
+
+    /** The orders [kind] with [filters] can be listed in, Popular first; empty when no provider can list it. */
+    fun findSorts(kind: Kind, filters: Filters): List<Sort> = Sort.entries.filter { finder(kind, filters, it) != null }
+
+    private fun findKey(kind: Kind, filters: Filters, sort: Sort, page: Int) =
+        finder(kind, filters, sort)?.let { "${it.name}|find|$kind|${filters.key}|${sort.name}|$page" }
+
+    fun cachedFind(kind: Kind, filters: Filters, sort: Sort, page: Int): Page? =
+        findKey(kind, filters, sort, page)?.let { key -> pages[key]?.takeIf { now() - it.first < ROW_TTL_MS }?.second }
+
+    /** One page of [kind] narrowed by [filters]; an empty last page when no provider can list it. */
+    suspend fun find(kind: Kind, filters: Filters, sort: Sort, page: Int): Page {
+        cachedFind(kind, filters, sort, page)?.let { return it }
+        val source = finder(kind, filters, sort) ?: return Page(emptyList(), more = false)
+        val result = source.find(kind, filters, sort, page).let { it.copy(items = out(it.items)) }
+        pages["${source.name}|find|$kind|${filters.key}|${sort.name}|$page"] = now() to result
+        return result
+    }
 
     private val peopleFound = object : LinkedHashMap<String, List<Category.Person>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Category.Person>>) = size > 20
@@ -358,7 +391,7 @@ internal suspend fun mergeDetail(
             background = merged.background ?: extra.background,
             genres = merged.genres.ifEmpty { extra.genres },
             runtime = merged.runtime ?: extra.runtime,
-            rating = merged.rating ?: extra.rating,
+            rating = joinRatings(merged.rating, extra.rating),
             episodes = merged.episodes.ifEmpty { extra.episodes },
             sources = merged.sources + p.name,
             originalLanguage = merged.originalLanguage ?: extra.originalLanguage,
@@ -375,6 +408,13 @@ internal suspend fun mergeDetail(
     }
     merged.copy(episodes = episodes)
 }
+
+/** Each site's rating once, IMDb first: "IMDb 7.8 · TMDB 7.5". Null when there is none. */
+internal fun joinRatings(vararg ratings: String?): String? =
+    ratings.filterNotNull().flatMap { it.split(" · ") }.filter { it.isNotBlank() }
+        .distinctBy { it.substringBefore(' ') }
+        .sortedBy { if (it.startsWith("IMDb ")) 0 else 1 }
+        .joinToString(" · ").ifEmpty { null }
 
 private suspend fun MetadataSource.loadEpisodes(ref: TitleRef, seasons: Set<Int>?): List<EpisodeInfo> =
     if (seasons == null) episodes(ref) else episodes(ref, seasons)

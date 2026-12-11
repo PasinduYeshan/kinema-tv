@@ -1,5 +1,6 @@
 package com.yeshandev.kinematv.providers
 
+import com.yeshandev.kinematv.data.BoundedCache
 import com.yeshandev.kinematv.data.Http
 import com.yeshandev.kinematv.data.ProviderException
 import com.yeshandev.kinematv.data.arr
@@ -10,6 +11,7 @@ import com.yeshandev.kinematv.data.text
 import com.yeshandev.kinematv.model.CastMember
 import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
@@ -18,6 +20,7 @@ import com.yeshandev.kinematv.model.Release
 import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.TitleDetail
 import com.yeshandev.kinematv.model.TitleRef
+import com.yeshandev.kinematv.model.tmdb
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -66,7 +69,7 @@ class Tmdb(
         results(call("${kindPath(kind)}/popular", "page" to page.toString()), kind)
 
     override suspend fun genre(kind: Kind, genre: Genre): List<TitleRef> {
-        val id = (if (kind == Kind.Movie) genre.tmdbMovie else genre.tmdbTv) ?: return emptyList()
+        val id = genre.tmdb(kind) ?: return emptyList()
         return results(
             call("discover/${kindPath(kind)}", "with_genres" to id.toString(), "sort_by" to "popularity.desc", "include_adult" to "false", "page" to "1"),
             kind,
@@ -114,44 +117,70 @@ class Tmdb(
             poster = image(r["poster_path"].str()),
             year = date?.take(4),
             released = date,
+            // TMDB lists a score of 0 for a title nobody has voted on.
+            score = r["vote_average"].toString().toDoubleOrNull()?.takeIf { it > 0 && it <= 10 && (r["vote_count"].long() ?: 1) > 0 },
         )
     }
+
+    override fun canFind(kind: Kind, filters: Filters, sort: Sort): Boolean =
+        active && (filters.genre == null || filters.genre.tmdb(kind) != null)
 
     override fun sorts(category: Category, kind: Kind): List<Sort> = when {
         !active -> emptyList()
         // A person's titles come in one list, most popular first.
         category is Category.Person -> listOf(Sort.Popular)
-        category is Category.OfGenre && (if (kind == Kind.Movie) category.genre.tmdbMovie else category.genre.tmdbTv) == null -> emptyList()
-        else -> Sort.entries
+        else -> super.sorts(category, kind)
     }
 
-    override suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page {
-        if (category is Category.Person) {
-            return Page(if (page == 1) credits(category.id, kind) else emptyList(), more = false)
-        }
-        val filters = when (category) {
-            is Category.OfGenre -> listOfNotNull(((if (kind == Kind.Movie) category.genre.tmdbMovie else category.genre.tmdbTv) ?: return Page(emptyList(), false)).let { "with_genres" to it.toString() })
-            is Category.OfRegion -> listOfNotNull(
-                category.region.genre?.let { g -> (if (kind == Kind.Movie) g.tmdbMovie else g.tmdbTv)?.let { "with_genres" to it.toString() } },
-                category.region.language?.let { "with_original_language" to it },
-                category.region.country?.let { "with_origin_country" to it },
-            )
-            is Category.Person -> emptyList()
-        }
+    override suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page =
+        if (category is Category.Person) Page(if (page == 1) credits(category.id, kind) else emptyList(), more = false)
+        else super.browse(category, kind, sort, page)
+
+    override suspend fun find(kind: Kind, filters: Filters, sort: Sort, page: Int): Page {
         val date = if (kind == Kind.Movie) "primary_release_date" else "first_air_date"
-        val order = when (sort) {
-            Sort.Popular -> listOf("sort_by" to "popularity.desc")
+        val today = Release.today()
+        val (from, to) = filters.years.range(today.take(4).toInt())
+        val query = mutableListOf<Pair<String, String>>()
+        filters.genre?.let { g -> query += "with_genres" to (g.tmdb(kind) ?: return Page(emptyList(), more = false)).toString() }
+        filters.origin.language?.let { query += "with_original_language" to it }
+        filters.origin.country?.let { query += "with_origin_country" to it }
+        // Each limit below asks for a number of votes; the largest wins.
+        val votes = mutableListOf<Int>()
+        // A score means little with a handful of votes.
+        filters.rating.value?.let { query += "vote_average.gte" to it.toString(); votes += if (kind == Kind.Movie) 200 else 100 }
+        var until = to
+        when (sort) {
+            Sort.Popular -> query += "sort_by" to "popularity.desc"
             // Enough votes to mean something, fewer than the Top rated row asks: a genre is a smaller pool.
-            Sort.TopRated -> listOf("sort_by" to "vote_average.desc", "vote_count.gte" to if (kind == Kind.Movie) "500" else "200")
+            Sort.TopRated -> { query += "sort_by" to "vote_average.desc"; votes += if (kind == Kind.Movie) 500 else 200 }
             // Out already, and with a few votes, so the list isn't filled with titles nobody has seen.
-            Sort.Newest -> listOf("sort_by" to "$date.desc", "$date.lte" to Release.today(), "vote_count.gte" to "10")
+            Sort.Newest -> { query += "sort_by" to "$date.desc"; until = minOf(until ?: today, today); votes += 10 }
         }
-        val body = call(
-            "discover/${kindPath(kind)}",
-            *(filters + order + listOf("include_adult" to "false", "page" to page.toString())).toTypedArray(),
-        )
+        from?.let { query += "$date.gte" to it }
+        until?.let { query += "$date.lte" to it }
+        query += "include_adult" to "false"
+        query += "page" to page.toString()
+        suspend fun ask(floor: Int?) =
+            call("discover/${kindPath(kind)}", *(query + listOfNotNull(floor?.let { "vote_count.gte" to it.toString() })).toTypedArray())
+        val wanted = votes.maxOrNull()
+        val key = "$kind|${filters.key}|${sort.name}"
+        val known = floors[key]
+        val body = if (wanted == null || known != null || page > 1) {
+            ask(known ?: wanted)
+        } else {
+            // A narrow search (one language, a few years) has few titles with that many votes:
+            // ask for fewer until enough come back. Later pages keep the floor page 1 settled on.
+            var floor: Int = wanted
+            var reply = ask(floor)
+            while ((reply["total_results"].long() ?: 0) < ENOUGH && floor > FEWEST_VOTES) {
+                floor = maxOf(FEWEST_VOTES, floor / 5)
+                reply = ask(floor)
+            }
+            floors[key] = floor
+            reply
+        }
         val pages = body["total_pages"].long() ?: 1
-        return Page(results(body, kind), more = page < pages && page < MAX_PAGES)
+        return Page(results(body, kind), more = page < pages && page < MAX_PAGES, total = body["total_results"].long()?.toInt())
     }
 
     /** People whose names match [query], best known first: actors and directors only. */
@@ -208,6 +237,9 @@ class Tmdb(
     /** IMDb ID to TMDB ID and a series' season numbers, so loading episodes later needs no repeat. */
     private val ids = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val seasonNumbers = java.util.concurrent.ConcurrentHashMap<Long, List<Int>>()
+
+    /** The vote floor each recent filtered list settled on, so all its pages agree. */
+    private val floors = BoundedCache<String, Int>(50)
 
     private suspend fun tmdbId(ref: TitleRef): Long? =
         ref.id.removePrefix("tmdb:${kindPath(ref.kind)}:").toLongOrNull()
@@ -337,6 +369,12 @@ class Tmdb(
             .firstOrNull()["key"].text()
 
         private const val MIN_PERSON_POPULARITY = 2.0
+
+        /** A filtered list with fewer titles than this asks again with a lower vote floor. */
+        private const val ENOUGH = 20L
+
+        /** The lowest vote floor: below it, a score is one or two people's opinion. */
+        private const val FEWEST_VOTES = 10
 
         /** Pages of a category, at 20 titles each. */
         private const val MAX_PAGES = 20

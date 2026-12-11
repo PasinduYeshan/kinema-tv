@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.providers
 
 import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Listing
@@ -25,11 +26,19 @@ interface MetadataSource {
     /** The titles of [listing]; only called when [offers] says so. */
     suspend fun listing(kind: Kind, listing: Listing): List<TitleRef> = emptyList()
 
+    /** Whether this provider can list [kind] narrowed by [filters], in [sort]. */
+    fun canFind(kind: Kind, filters: Filters, sort: Sort): Boolean = false
+
+    /** One page of [kind] narrowed by [filters], counted from 1; only called when [canFind] says so. */
+    suspend fun find(kind: Kind, filters: Filters, sort: Sort, page: Int): Page = Page(emptyList(), more = false)
+
     /** The orders this provider can list [category]'s [kind] in, the default first. Empty: it can't list it. */
-    fun sorts(category: Category, kind: Kind): List<Sort> = emptyList()
+    fun sorts(category: Category, kind: Kind): List<Sort> =
+        Filters.of(category)?.let { f -> Sort.entries.filter { canFind(kind, f, it) } }.orEmpty()
 
     /** One page of [category], counted from 1; only called with a sort [sorts] gives. */
-    suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page = Page(emptyList(), more = false)
+    suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page =
+        Filters.of(category)?.let { find(kind, it, sort, page) } ?: Page(emptyList(), more = false)
     /**
      * Null when this provider doesn't know the title. With [episodes] false a
      * provider that needs extra requests for them may leave them out; get them
