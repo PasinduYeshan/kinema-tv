@@ -16,9 +16,10 @@ and test results are in [docs/tizen.md](../docs/tizen.md).
   and the Android tests ported with it. Where Tizen differs on purpose, the step
   says "Tizen only" and why.
 - **Rules:** kinema-core from `ThilinaTLM/kinema` at
-  `120676497f344f53793897942c1da4b25d1d17d4` (the pin in `core/Cargo.toml`), files
-  under `crates/kinema-core/src/`. The TypeScript API follows the bridge in
-  `core/src/lib.rs` and `core/src/media.rs`; upstream tests of internal functions
+  `120676497f344f53793897942c1da4b25d1d17d4` (the commit the Kotlin port records in
+  `docs/upstream.md`), files under `crates/kinema-core/src/`. The TypeScript API
+  followed the UniFFI bridge Android had then (`core/src/lib.rs`, `core/src/media.rs`,
+  since removed); upstream tests of internal functions
   are ported as tests of the public function that uses them.
 
 The rules are ported to TypeScript rather than compiled to WebAssembly: the Tizen

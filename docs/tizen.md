@@ -10,29 +10,30 @@ be checked on a real set before the work that depends on them.
 ## Shape
 
 A separate web app in `tizen/` (TypeScript, packaged as a `.wgt`). Android is
-unchanged and keeps the Rust core.
+unchanged.
 
 | Layer | Android | Tizen |
 | --- | --- | --- |
 | UI | Compose for TV | TypeScript, DOM, remote-key focus handling |
 | Player | Media3 / ExoPlayer | Samsung AVPlay (`webapis.avplay`) |
 | Providers, data | Kotlin | TypeScript ports of the same providers |
-| Rules | `kinema-core` via UniFFI | TypeScript port of the 13 `kinema-core` functions `core/` uses |
+| Rules | Kotlin port of `kinema-core` ([upstream.md](upstream.md)) | TypeScript port of the same `kinema-core` functions |
 | Tokens | Android Keystore | `tizen.keymanager` (save, read back, remove confirmed on the TV) |
 
 ## Problems and how each is handled
 
-### 1. Rules without the Rust core
+### 1. Rules in TypeScript
 
-`core/` calls 13 `kinema-core` functions (file choice, release tags, ranking,
-next/continue episode, watched threshold, track labels and carry-over,
-subtitle ranking, movie hash). Their modules hold about 3,000 lines of logic
+The app uses 13 `kinema-core` functions, which Android has as a Kotlin port
+(file choice, release tags, ranking, next/continue episode, watched threshold,
+track labels and carry-over, subtitle ranking, movie hash). Their modules hold about 3,000 lines of logic
 plus about 3,000 lines of tests.
 
-- Port the functions to TypeScript, from the same pinned commit as
-  `core/Cargo.toml` (`1206764`), and record that commit in the port.
+- Port the functions to TypeScript, from the same commit as the Kotlin port
+  (`1206764`, in [upstream.md](upstream.md)), and record that commit in the port
+  (`tizen/app/src/rules/PIN.ts`).
 - Port the Rust tests as TypeScript tests, so the Tizen rules are held to the
-  same cases. When the pin moves, diff `kinema-core` and update both.
+  same cases. When the ported commit moves, diff `kinema-core` and update both ports.
 - Apache-2.0: add a `NOTICE` line for the TypeScript port.
 
 ### 2. Playback (AVPlay)
