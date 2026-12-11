@@ -28,6 +28,10 @@ class SecretStore(context: Context) {
     private val prefs = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)
     private val alias = "kinema-tv-secrets"
 
+    // Each Keystore decrypt is a call to the system's keystore service. Some screens ask
+    // dozens of times whether a provider has its token, so the values are kept once read.
+    private val known = HashMap<Secret, String?>()
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
@@ -42,7 +46,10 @@ class SecretStore(context: Context) {
         return generator.generateKey()
     }
 
-    fun get(secret: Secret): String? {
+    @Synchronized
+    fun get(secret: Secret): String? = if (secret in known) known[secret] else read(secret).also { known[secret] = it }
+
+    private fun read(secret: Secret): String? {
         val stored = prefs.getString(secret.key, null) ?: return null
         return try {
             val bytes = Base64.decode(stored, Base64.NO_WRAP)
@@ -57,8 +64,10 @@ class SecretStore(context: Context) {
 
     fun has(secret: Secret): Boolean = !get(secret).isNullOrBlank()
 
+    @Synchronized
     fun set(secret: Secret, value: String?) {
         val trimmed = value?.trim().orEmpty()
+        known[secret] = trimmed.ifEmpty { null }
         if (trimmed.isEmpty()) {
             prefs.edit().remove(secret.key).apply()
             return
