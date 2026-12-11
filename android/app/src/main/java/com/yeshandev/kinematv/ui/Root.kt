@@ -2,6 +2,9 @@ package com.yeshandev.kinematv.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,6 +66,8 @@ private enum class TopTab(val label: String) { Home("Home"), Movies("Movies"), S
 
 private val tabs = TopTab.entries
 
+private const val PAGE_FADE_MS = 150
+
 @Composable
 fun KinemaRoot(
     app: KinemaApp,
@@ -100,7 +105,16 @@ fun KinemaRoot(
     }
 
     CompositionLocalProvider(LocalPrefetch provides prefetch) {
-    NavHost(nav, startDestination = Routes.HOME) {
+    // The default is a 700 ms cross-fade, which draws both whole screens each frame and runs at
+    // about 18 fps on a TV. A short fade-in of the new screen alone keeps moving between them quick.
+    NavHost(
+        nav,
+        startDestination = Routes.HOME,
+        enterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        popExitTransition = { ExitTransition.None },
+    ) {
         composable(Routes.HOME) {
             var barFocused by remember { mutableStateOf(false) }
             var confirmExit by remember { mutableStateOf(false) }
