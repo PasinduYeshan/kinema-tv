@@ -1,15 +1,15 @@
 name: Tizen app
 # Tests and builds the Samsung Tizen app in tizen/app. Like the PR builder, it runs
 # on a pull request only while a maintainer's "trigger-pr-builder" label is on, and
-# on main after each merge. core/Cargo.toml is watched too: the app's rules are a
-# port of kinema-core at the pinned commit, and a test fails when the pin moves.
+# on main after each merge. docs/upstream.md is watched too: the app's rules are a
+# port of kinema-core at the commit it records, and a test fails when that moves.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths: ["tizen/**", "core/Cargo.toml", ".github/workflows/tizen.yml"]
+    paths: ["tizen/**", "docs/upstream.md", ".github/workflows/tizen.yml"]
   push:
     branches: [main]
-    paths: ["tizen/**", "core/Cargo.toml", ".github/workflows/tizen.yml"]
+    paths: ["tizen/**", "docs/upstream.md", ".github/workflows/tizen.yml"]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency:
