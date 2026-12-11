@@ -2,6 +2,7 @@ package com.yeshandev.kinematv.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -54,26 +56,25 @@ private enum class Facet(val title: String) { Genre("Genre"), Year("Year"), Rati
 
 /**
  * Movies or shows narrowed by genre, years, rating and language, in an order.
- * A category tile opens it with its genre (or language) already set. Year,
- * Rating and Language need TMDB; without it only Genre shows.
+ * A category tile, or a choice in the filters on the Movies and Shows tabs,
+ * opens it with that already set. Year, Rating and Language need TMDB; without
+ * it only Genre shows.
  */
 @Composable
-fun FindScreen(app: KinemaApp, start: Filters, firstKind: Kind?, open: (TitleRef) -> Unit) {
+fun FindScreen(app: KinemaApp, start: Filters, firstKind: Kind?, open: (TitleRef) -> Unit, startSort: Sort? = null) {
     val prefs by app.settings.state.collectAsState()
     val library by app.library.state.collectAsState()
     var filtersKey by rememberSaveable { mutableStateOf(start.key) }
     val filters = Filters.parse(filtersKey) ?: start
     var kind by rememberSaveable { mutableStateOf(firstKind ?: Kind.Movie) }
-    val full = remember(prefs.providers) { app.catalog.filtersActive }
     val genres = remember(kind, prefs.providers) { app.catalog.genres(kind) }
     val sorts = remember(kind, filters, prefs.providers) { app.catalog.findSorts(kind, filters) }
-    var chosenSort by rememberSaveable { mutableStateOf(Sort.Popular) }
+    var chosenSort by rememberSaveable { mutableStateOf(startSort ?: Sort.Popular) }
     val sort = chosenSort.takeIf { it in sorts } ?: sorts.firstOrNull()
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     // Focus goes to the first poster only when the page opens; after a filter changes it stays put.
     var settled by rememberSaveable { mutableStateOf(false) }
     var total by remember { mutableStateOf<Int?>(null) }
-    var panel by remember { mutableStateOf<Facet?>(null) }
 
     fun change(f: Filters) { filtersKey = f.key; openedId = null; total = null }
 
@@ -108,23 +109,13 @@ fun FindScreen(app: KinemaApp, start: Filters, firstKind: Kind?, open: (TitleRef
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 16.dp).focusProperties { up = kindFocus },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FacetChip("Genre", filters.genre?.label ?: "Any", filters.genre != null, Modifier.focusRequester(genreFocus)) { panel = Facet.Genre }
-            if (full) {
-                FacetChip("Year", if (filters.years == Years.All) "Any" else filters.years.label, filters.years != Years.All) { panel = Facet.Year }
-                FacetChip("Rating", if (filters.rating == MinRating.All) "Any" else filters.rating.label, filters.rating != MinRating.All) { panel = Facet.Rating }
-                FacetChip("Language", filters.origin.label, filters.origin != Origin.All) { panel = Facet.Language }
-            }
-            if (!filters.isEmpty) {
-                FilterChip(selected = false, onClick = { change(Filters()) }, colors = chipColors(), scale = chipScale()) { Text("Clear") }
-            }
-            Spacer(Modifier.weight(1f))
-            if (sort != null && sorts.size > 1) FacetChip("Sort", sort.label, false) { panel = Facet.Sort }
-        }
+        FilterBar(
+            app, kind, filters, sorts, sort,
+            onFilters = ::change,
+            onSort = { chosenSort = it; openedId = null },
+            modifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 16.dp).focusProperties { up = kindFocus },
+            firstChip = Modifier.focusRequester(genreFocus),
+        )
         Spacer(Modifier.height(8.dp))
         Box(Modifier.onFocusChanged { inGrid = it.hasFocus }) {
             if (sort == null) {
@@ -140,7 +131,7 @@ fun FindScreen(app: KinemaApp, start: Filters, firstKind: Kind?, open: (TitleRef
                         empty = "No $noun match these filters.",
                         openedId = openedId,
                         onOpen = { openedId = it.id; open(it) },
-                        info = { t -> scored(t, resumeInfo(library, t)) },
+                        info = { t -> resumeInfo(library, t) },
                         takeFocus = !settled,
                         onFocused = { settled = true },
                         onTotal = { total = it },
@@ -150,34 +141,71 @@ fun FindScreen(app: KinemaApp, start: Filters, firstKind: Kind?, open: (TitleRef
             }
         }
     }
+}
+
+/**
+ * The filters in a row: Genre, and with TMDB Year, Rating and Language, then
+ * Clear when something is set, and Sort on the right when there is a choice.
+ * A chip opens its choices in a side panel; [onFilters] or [onSort] gets the pick.
+ */
+@Composable
+internal fun FilterBar(
+    app: KinemaApp,
+    kind: Kind,
+    filters: Filters,
+    sorts: List<Sort>,
+    sort: Sort?,
+    onFilters: (Filters) -> Unit,
+    onSort: (Sort) -> Unit,
+    modifier: Modifier = Modifier,
+    firstChip: Modifier = Modifier,
+) {
+    val prefs by app.settings.state.collectAsState()
+    val full = remember(prefs.providers) { app.catalog.filtersActive }
+    val genres = remember(kind, prefs.providers) { app.catalog.genres(kind) }
+    var panel by remember { mutableStateOf<Facet?>(null) }
+    // Coming down into the row lands on the chip used last, else Genre, not whichever sits below.
+    val genreChip = remember { FocusRequester() }
+    Row(
+        modifier.fillMaxWidth().focusRestorer(genreChip).focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.buttons),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FacetChip("Genre", filters.genre?.label ?: "Any", filters.genre != null, firstChip.focusRequester(genreChip)) { panel = Facet.Genre }
+        if (full) {
+            FacetChip("Year", if (filters.years == Years.All) "Any" else filters.years.label, filters.years != Years.All) { panel = Facet.Year }
+            FacetChip("Rating", if (filters.rating == MinRating.All) "Any" else filters.rating.label, filters.rating != MinRating.All) { panel = Facet.Rating }
+            FacetChip("Language", filters.origin.label, filters.origin != Origin.All) { panel = Facet.Language }
+        }
+        if (!filters.isEmpty) {
+            FilterChip(selected = false, onClick = { onFilters(Filters()) }, colors = chipColors(), scale = chipScale()) { Text("Clear") }
+        }
+        Spacer(Modifier.weight(1f))
+        if (sort != null && sorts.size > 1) FacetChip("Sort", sort.label, false) { panel = Facet.Sort }
+    }
 
     when (panel) {
         Facet.Genre -> ChoicePanel("Genre", onDismiss = { panel = null }, groups = listOf(
-            null to (listOf(Choice("Any", filters.genre == null) { change(filters.copy(genre = null)) }) +
-                genres.map { g -> Choice(g.label, filters.genre == g) { change(filters.copy(genre = g)) } }),
+            null to (listOf(Choice("Any", filters.genre == null) { onFilters(filters.copy(genre = null)) }) +
+                genres.map { g -> Choice(g.label, filters.genre == g) { onFilters(filters.copy(genre = g)) } }),
         ))
         Facet.Year -> ChoicePanel("Year", onDismiss = { panel = null }, groups = listOf(
-            null to Years.entries.map { y -> Choice(y.label, filters.years == y) { change(filters.copy(years = y)) } },
+            null to Years.entries.map { y -> Choice(y.label, filters.years == y) { onFilters(filters.copy(years = y)) } },
         ))
         Facet.Rating -> ChoicePanel("Rating", onDismiss = { panel = null }, groups = listOf(
-            null to MinRating.entries.map { r -> Choice(r.label, filters.rating == r) { change(filters.copy(rating = r)) } },
+            null to MinRating.entries.map { r -> Choice(r.label, filters.rating == r) { onFilters(filters.copy(rating = r)) } },
         ))
         Facet.Language -> ChoicePanel("Language", onDismiss = { panel = null }, groups = listOf(
-            null to listOf(Choice("Any", filters.origin == Origin.All) { change(filters.copy(origin = Origin.All)) }),
-            "Language" to Origin.languages.map { o -> Choice(o.label, filters.origin == o) { change(filters.copy(origin = o)) } },
-            "Made in" to Origin.countries.map { o -> Choice(o.label, filters.origin == o) { change(filters.copy(origin = o)) } },
+            null to listOf(Choice("Any", filters.origin == Origin.All) { onFilters(filters.copy(origin = Origin.All)) }),
+            "Language" to Origin.languages.map { o -> Choice(o.label, filters.origin == o) { onFilters(filters.copy(origin = o)) } },
+            "Made in" to Origin.countries.map { o -> Choice(o.label, filters.origin == o) { onFilters(filters.copy(origin = o)) } },
         ))
         Facet.Sort -> ChoicePanel("Sort", onDismiss = { panel = null }, groups = listOf(
-            null to sorts.map { o -> Choice(o.label, o == sort) { chosenSort = o; openedId = null } },
+            null to sorts.map { o -> Choice(o.label, o == sort) { onSort(o) } },
         ))
         null -> {}
     }
 }
-
-/** The year and score under a poster, unless it already has a line of its own (progress). */
-private fun scored(title: TitleRef, info: PosterInfo): PosterInfo =
-    if (info.caption != null) info
-    else info.copy(caption = listOfNotNull(title.year, title.score?.let { "%.1f".format(it) }).joinToString(" · ").ifEmpty { null })
 
 /** A filter and its value: "Year 2010s". Filled when set. */
 @Composable

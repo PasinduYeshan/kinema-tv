@@ -107,8 +107,7 @@ fun Modifier.backFocus(back: BackFocus?, id: String): Modifier =
  * earlier runs the poster's focus animation under the page fade, which on a slow TV
  * makes every frame of the fade late.
  */
-suspend fun focusBack(back: BackFocus?) {
-    back ?: return
+suspend fun focusBack(back: BackFocus) {
     awaitShown(back)
     runCatching { back.requester.requestFocus() }
 }
@@ -124,7 +123,8 @@ data class PosterInfo(val progress: Float? = null, val badge: String? = null, va
 
 /**
  * A 2:3 poster card; the title shows when there is no poster. The line under
- * the name is [PosterInfo.caption] when there is one, else the year.
+ * the name is [PosterInfo.caption] when there is one, else the year and the
+ * score the list gave ("2019 · IMDb 8.5").
  */
 @Composable
 fun PosterCard(
@@ -208,7 +208,7 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            info.caption ?: outOn?.let { comingCaption(title, it) } ?: title.year.orEmpty(),
+            info.caption ?: outOn?.let { comingCaption(title, it) } ?: listOfNotNull(title.year, title.score?.label).joinToString(" · "),
             style = MaterialTheme.typography.labelSmall,
             color = Palette.muted,
             maxLines = 1,
@@ -248,8 +248,9 @@ fun Shelf(
     val requesters = remember { HashMap<String, FocusRequester>() }
     val target = LocalBackTarget.current
     val back = rememberBackFocus(key)
-    LaunchedEffect(back) {
-        val index = back?.let { b -> items.indexOfFirst { it.id == b.id } } ?: return@LaunchedEffect
+    // Only the row Back returns to starts an effect; the others draw as before.
+    if (back != null) LaunchedEffect(back) {
+        val index = items.indexOfFirst { it.id == back.id }
         if (index < 0) return@LaunchedEffect
         // The row keeps its place, but the poster may have moved in it (Continue watching after playing).
         awaitShown(back)

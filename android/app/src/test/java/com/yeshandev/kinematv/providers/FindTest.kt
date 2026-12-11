@@ -43,7 +43,7 @@ class FindTest {
         val page = tmdb.find(Kind.Movie, filters, Sort.TopRated, 1)
         assertEquals(1240, page.total)
         assertTrue(page.more)
-        assertEquals(listOf(7.6, null), page.items.map { it.score })
+        assertEquals(listOf("TMDB 7.6", null), page.items.map { it.score?.label })
         val url = server.takeRequest().url
         assertEquals("/discover/movie", url.encodedPath)
         assertEquals("80", url.queryParameter("with_genres"))

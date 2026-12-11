@@ -61,6 +61,7 @@ import com.yeshandev.kinematv.data.SavedRelease
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
 import com.yeshandev.kinematv.core.ReleaseInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -68,6 +69,7 @@ import com.yeshandev.kinematv.model.SourceRules
 import com.yeshandev.kinematv.core.languageName
 import androidx.tv.material3.LocalContentColor
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Widths of the quality, size and seeders columns, shared by the header and the rows.
 private val QUALITY_W = 64.dp
@@ -182,23 +184,27 @@ fun SourcesScreen(
             val own = detail?.ownLanguage
             val mine = app.settings.state.value.audioLanguage
             ownLanguage = own
-            val kept = result.streams.filterNot { it.cinema }
-            val infos = kept.associateWith { app.playback.info(it) }
-            // Best quality first; within a quality the film's own audio, then yours, then seeders.
-            val sorted = kept.sortedWith(
-                compareByDescending<StreamCandidate> { SourceRules.qualityRank(it.quality ?: infos.getValue(it).resolution) }
-                    .thenBy { SourceRules.audioGroup(infos.getValue(it).languages, own, mine) }
-                    .thenByDescending { it.seeders ?: -1 },
-            )
-            // A release like the last one played of this title may go first: the next episode's
-            // match, or the same file when resuming.
             val reference = app.library.state.value.lastRelease[target.title.id]
-            // The source the player just left goes first instead, so OK on it carries on;
-            // one that failed keeps its place, so focus starts on another.
-            liked = sorted.firstOrNull { switched?.failed == false && streamKey(it) == switched.stream }
-                ?: app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
-            // The same release under several hashes is listed once: the liked one, else the best seeded.
-            streams = (listOfNotNull(liked) + sorted).distinctBy { SourceRules.releaseKey(it.name, it.size) }
+            // Hundreds of release names to read and rank: off the main thread, so the screen keeps moving.
+            val (best, list) = withContext(Dispatchers.Default) {
+                val kept = result.streams.filterNot { it.cinema }
+                val infos = kept.associateWith { app.playback.info(it) }
+                // Best quality first; within a quality the film's own audio, then yours, then seeders.
+                val sorted = kept.sortedWith(
+                    compareByDescending<StreamCandidate> { SourceRules.qualityRank(it.quality ?: infos.getValue(it).resolution) }
+                        .thenBy { SourceRules.audioGroup(infos.getValue(it).languages, own, mine) }
+                        .thenByDescending { it.seeders ?: -1 },
+                )
+                // The source the player just left goes first, so OK on it carries on; one that
+                // failed keeps its place, so focus starts on another. Else a release like the last
+                // one played of this title: the next episode's match, or the same file when resuming.
+                val first = sorted.firstOrNull { switched?.failed == false && streamKey(it) == switched.stream }
+                    ?: app.playback.likeRelease(reference, sorted)?.let { sorted[it] }
+                // The same release under several hashes is listed once: the liked one, else the best seeded.
+                first to (listOfNotNull(first) + sorted).distinctBy { SourceRules.releaseKey(it.name, it.size) }
+            }
+            liked = best
+            streams = list
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
