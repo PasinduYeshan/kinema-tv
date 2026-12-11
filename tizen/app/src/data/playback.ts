@@ -124,6 +124,11 @@ export class Playback {
     return this.infos.getOrPut(key, () => releaseInfo(s.name, s.filename ?? null))
   }
 
+  /** The stream's resolution: the indexer's, else what its name says. */
+  resolution(s: StreamCandidate): string | null {
+    return s.quality ?? this.info(s).resolution
+  }
+
   /** Index of a release like [reference], or null when none is strong enough to pick without asking. */
   likeRelease(reference: SavedRelease | undefined, streams: StreamCandidate[]): number | null {
     if (!reference || !streams.length) return null

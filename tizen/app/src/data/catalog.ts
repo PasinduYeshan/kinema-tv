@@ -1,10 +1,10 @@
 // Port of android/.../data/Catalog.kt: metadata from the ordered provider list.
 // Kotlin's Flow (detailUpdates) is a callback subscription here (onDetail), its
-// coroutine scope plain promises, and its Mutex a promise chain per title.
+// coroutine scope plain promises.
 import {
   CATEGORY_TILES,
   Genres,
-  episodeAfter,
+  categoryKey,
   genreFromName,
   imdbId,
   type CastMember,
@@ -69,11 +69,6 @@ interface Load {
   readonly promise: Promise<TitleDetail>
 }
 
-interface SeasonsLoaded {
-  detail: TitleDetail
-  seasons: ReadonlySet<number>
-}
-
 /** Rejects when [signal] aborts, without stopping [work], which others may share. */
 function waitFor<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work
@@ -104,16 +99,6 @@ async function quietly<T>(block: () => Promise<T>, signal?: AbortSignal): Promis
   }
 }
 
-const distinctEpisodes = (list: EpisodeInfo[]): EpisodeInfo[] => {
-  const seen = new Set<string>()
-  return list.filter((e) => {
-    const key = `${e.season}:${e.episode}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
-
 /**
  * Metadata from the ordered provider list: the first active provider is
  * primary (search and browse); the others only fill in what is missing.
@@ -135,8 +120,6 @@ export class Catalog {
   private readonly searches = new BoundedCache<string, [number, [TitleRef[], TitleRef[]]]>(SEARCHES_KEPT)
   /** One load per title at a time, shared by the page, the player and prefetching. */
   private readonly loads = new Map<string, Load>()
-  private readonly partial = new BoundedCache<string, SeasonsLoaded>(TITLES_KEPT)
-  private readonly partialGates = new BoundedCache<string, Promise<unknown>>(TITLES_KEPT)
   private readonly casts = new BoundedCache<string, CastMember[]>(TITLES_KEPT)
   private readonly similars = new BoundedCache<string, TitleRef[]>(TITLES_KEPT)
 
@@ -251,7 +234,7 @@ export class Catalog {
   }
 
   private pageKey(source: MetadataSource, category: Category, kind: Kind, sort: Sort, page: number): string {
-    return `${source.name}|${categoryKeyOf(category)}|${kind}|${sort}|${page}`
+    return `${source.name}|${categoryKey(category)}|${kind}|${sort}|${page}`
   }
 
   cachedPage(category: Category, kind: Kind, sort: Sort, page: number): Page | null {
@@ -392,66 +375,6 @@ export class Catalog {
     )
   }
 
-  /**
-   * A show as far as playing one episode needs: its details and the episode's season,
-   * plus the next season when the episode ends its season (for Next episode). Opening
-   * Continue watching or the player costs a request or two, not one per season. The
-   * full detail is used when it is already loaded.
-   */
-  async around(ref: TitleRef, season?: number | null, episode?: number | null, signal?: AbortSignal): Promise<TitleDetail> {
-    const done = this.details.get(ref.id)
-    if (done) return done
-    // A provider that sends every episode with the title (Cinemeta) makes the whole load cheap already.
-    if (ref.kind !== 'Series' || season == null || episode == null || this.ordered()[0]?.seasonsSeparately !== true) {
-      return this.detail(ref, signal)
-    }
-    return this.withGate(ref.id, async () => {
-      const full = this.details.get(ref.id)
-      if (full) return full
-      let part: SeasonsLoaded = this.partial.get(ref.id) ?? {
-        detail: await mergeDetail(this.orderedOrCinemeta(), ref, this.primaryName, { seasons: new Set([season]), signal }),
-        seasons: new Set([season]),
-      }
-      const add = async (s: number) => {
-        if (part.seasons.has(s)) return
-        const more = (await quietly(() => this.firstWithEpisodes(part.detail.ref, new Set([s]), signal), signal)) ?? []
-        part = {
-          detail: { ...part.detail, episodes: distinctEpisodes([...part.detail.episodes, ...more]) },
-          seasons: new Set([...part.seasons, s]),
-        }
-      }
-      await add(season)
-      if (season > 0 && episodeAfter(part.detail, season, episode) == null) await add(season + 1)
-      this.partial.set(ref.id, part)
-      return part.detail
-    })
-  }
-
-  /** Starts [around] in the background, as [prefetch] does for the whole title. */
-  prefetchAround(ref: TitleRef, season?: number | null, episode?: number | null, loaded?: (d: TitleDetail) => void): void {
-    if (this.details.has(ref.id)) return
-    this.around(ref, season, episode).then(
-      (d) => loaded?.(d),
-      () => undefined,
-    )
-  }
-
-  /** Runs [work] after the one before it for the same title, as Kotlin's Mutex does. */
-  private withGate<T>(id: string, work: () => Promise<T>): Promise<T> {
-    const before = this.partialGates.get(id) ?? Promise.resolve()
-    const run = before.then(work)
-    this.partialGates.set(id, run.catch(() => undefined))
-    return run
-  }
-
-  private async firstWithEpisodes(ref: TitleRef, seasons: ReadonlySet<number>, signal?: AbortSignal): Promise<EpisodeInfo[]> {
-    for (const p of this.orderedOrCinemeta()) {
-      const list = (await quietly(() => p.episodes(ref, seasons, signal), signal)) ?? []
-      if (list.length) return list
-    }
-    return []
-  }
-
   private load(ref: TitleRef): Load {
     const existing = this.loads.get(ref.id)
     if (existing) return existing
@@ -479,11 +402,6 @@ export class Catalog {
     return merged
   }
 
-  /** Checks the TMDB token authenticates. */
-  checkTmdb(signal?: AbortSignal): Promise<void> {
-    return this.tmdb.check(signal)
-  }
-
   /** Whether cast and More like this can be shown: they come from TMDB. */
   get extrasActive(): boolean {
     return this.tmdb.active
@@ -507,9 +425,6 @@ export class Catalog {
     return list
   }
 }
-
-const categoryKeyOf = (c: Category): string =>
-  c.type === 'OfGenre' ? `g:${c.genre.name}` : c.type === 'OfRegion' ? `r:${c.region.name}` : `p:${c.id}`
 
 export interface MergeOptions {
   /** Only these seasons' episodes, for a provider that loads them separately; null for all. */

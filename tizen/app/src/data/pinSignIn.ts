@@ -1,6 +1,7 @@
 // AllDebrid sign-in by PIN (Tizen only): get a code, show it, check every 5 s
 // until it is entered on alldebrid.com. Kept apart from the screen so it can be tested.
 import { pinGone, type AllDebridPin, type Pin } from '../providers/debrid'
+import { errorMessage } from './http'
 
 export const POLL_MS = 5_000
 
@@ -66,7 +67,7 @@ export function startPinSignIn(
       timer = setTimeout(poll, POLL_MS)
     })
     .catch((e: unknown) => {
-      if (!abort.signal.aborted) end({ step: 'error', message: e instanceof Error ? e.message : "Couldn't get a code." })
+      if (!abort.signal.aborted) end({ step: 'error', message: errorMessage(e, "Couldn't get a code.") })
     })
   return stop
 }

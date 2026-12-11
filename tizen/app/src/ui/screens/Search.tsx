@@ -2,9 +2,8 @@
 // it stay in view, with suggestions under it. Before typing, the categories to browse.
 // Voice search and the TV's own keyboard are not ported.
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { CategoryArt } from '../components/CategoryArt'
 import { doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation'
-import { CATEGORY_TILES, categoryKey, categoryLabel, type Category, type Kind, type TitleRef } from '../../model/models'
+import { categoryKey, type Category, type Kind, type TitleRef } from '../../model/models'
 import type { Person } from '../../data/catalog'
 import { mergeResults, suggestions, type Suggestion } from '../../data/suggest'
 import { Message, PosterCard, SkeletonGrid } from '../components'
@@ -15,6 +14,8 @@ import { recalledFocus } from '../memory'
 import { EntryContext, useNav } from '../nav'
 import { catalog, recentSearches, settings } from '../services'
 import { useStore } from '../store'
+import { CategoryTile, categoryTitle } from './Category'
+import { errorMessage } from '../../data/http'
 import '../search.css'
 
 const MAX_QUERY = 200
@@ -79,7 +80,7 @@ export function SearchScreen() {
           setResults(r)
           setError(null)
         })
-        .catch((e: unknown) => live() && setError(e instanceof Error && e.message ? e.message : 'Search failed.'))
+        .catch((e: unknown) => live() && setError(errorMessage(e, 'Search failed.')))
         .finally(() => live() && setBusy(false))
     }
     const timer = cached ? null : window.setTimeout(run, TYPING_PAUSE_MS)
@@ -201,7 +202,7 @@ export function SearchScreen() {
             {categories.length > 0 && (
               <Group focusKey="search-categories" className="category-grid">
                 {categories.map((c) => (
-                  <CategoryTile key={categoryKey(c)} category={c} onClick={() => openCategory(c, null)} />
+                  <CategoryTile key={categoryKey(c)} category={c} focusKey={`c:${categoryKey(c)}`} className="category-tile" onClick={() => openCategory(c, null)} />
                 ))}
               </Group>
             )}
@@ -286,11 +287,6 @@ function suggestionId(s: Suggestion): string {
   }
 }
 
-/** "Crime shows", "Keanu Reeves movies": what a page or suggestion of a category lists. */
-function categoryTitle(category: Category, kind: Kind): string {
-  return `${categoryLabel(category)} ${kind === 'Movie' ? 'movies' : 'shows'}`
-}
-
 /** A suggestion: its kind's icon, the words, and what it is. Null is "Clear recent searches". */
 function SuggestionRow({ s, focusKey, onClick }: { s: Suggestion | null; focusKey: string; onClick: () => void }) {
   const [icon, label, kind]: [string, string, string | null] =
@@ -308,24 +304,6 @@ function SuggestionRow({ s, focusKey, onClick }: { s: Suggestion | null; focusKe
       <Icon name={icon} size={32} />
       <span className="suggestion-label">{label}</span>
       {kind != null && <span className="suggestion-kind">{kind}</span>}
-    </Focusable>
-  )
-}
-
-/** Quiet tints, so a row of tiles reads as separate things without shouting. */
-const TILE_TINTS = ['#3b2a2a', '#2a3340', '#3a3526', '#263a33', '#33293d', '#2d3436', '#3d2b33', '#2a3a3d']
-
-function tint(category: Category): string {
-  const i = CATEGORY_TILES.findIndex((c) => categoryKey(c) === categoryKey(category))
-  return TILE_TINTS[Math.max(0, i) % TILE_TINTS.length]!
-}
-
-/** A category to open: its name over a picture from it, on a tinted tile. */
-function CategoryTile({ category, onClick }: { category: Category; onClick: () => void }) {
-  return (
-    <Focusable focusKey={`c:${categoryKey(category)}`} className="category-tile" style={{ background: tint(category) }} onClick={onClick}>
-      <CategoryArt category={category} />
-      <span>{categoryLabel(category)}</span>
     </Focusable>
   )
 }

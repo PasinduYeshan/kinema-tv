@@ -1,4 +1,5 @@
 // Port of android/.../model/Models.kt (the parts the Tizen app uses so far).
+import { isImdbId } from '../rules/sources'
 
 export type Kind = 'Movie' | 'Series'
 
@@ -89,19 +90,6 @@ export const CATEGORY_TILES: Category[] = [
   ...Object.values(Regions).map((region): Category => ({ type: 'OfRegion', region })),
 ]
 
-/** A genre or region from its key; a person's key needs its name, so it isn't parsed here. */
-export function parseCategory(key: string): Category | null {
-  if (key.startsWith('g:')) {
-    const g = Object.values(Genres).find((x) => x.name === key.slice(2))
-    return g ? { type: 'OfGenre', genre: g } : null
-  }
-  if (key.startsWith('r:')) {
-    const r = Object.values(Regions).find((x) => x.name === key.slice(2))
-    return r ? { type: 'OfRegion', region: r } : null
-  }
-  return null
-}
-
 /** How a category page is ordered. Popular always works; the others need TMDB. */
 export type Sort = 'Popular' | 'TopRated' | 'Newest'
 export const SORTS: Sort[] = ['Popular', 'TopRated', 'Newest']
@@ -115,7 +103,6 @@ export interface Page {
 
 /** A ready-made list some providers offer besides Popular. Never stood in for by another list. */
 export type Listing = 'Trending' | 'TopRated'
-export const LISTING_LABELS: Record<Listing, string> = { Trending: 'Trending', TopRated: 'Top rated' }
 
 /** Someone in a title's cast: their name, who they play, and a photo when there is one. */
 export interface CastMember {
@@ -124,7 +111,6 @@ export interface CastMember {
   photo?: string | null
 }
 
-const IMDB = /^tt\d{7,}$/
 
 /**
  * A title as shown on a card. `id` is the IMDb ID (`tt…`) whenever one is known;
@@ -143,7 +129,7 @@ export interface TitleRef {
   released?: string | null
 }
 
-export const imdbId = (t: TitleRef): string | null => (IMDB.test(t.id) ? t.id : null)
+export const imdbId = (t: TitleRef): string | null => (isImdbId(t.id) ? t.id : null)
 
 export interface EpisodeInfo {
   season: number
@@ -181,6 +167,10 @@ export const seasonsOf = (d: TitleDetail): number[] =>
 export const episodesIn = (d: TitleDetail, season: number): EpisodeInfo[] =>
   d.episodes.filter((e) => e.season === season).sort((a, b) => a.episode - b.episode)
 
+/** The regular episodes (no specials, season 0) in order. */
+export const regularEpisodes = (d: TitleDetail): EpisodeInfo[] =>
+  d.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode)
+
 /**
  * The regular episode listed after this one, from the real list, so seasons
  * numbered other than 1..N still work. Specials (season 0) have none.
@@ -188,10 +178,7 @@ export const episodesIn = (d: TitleDetail, season: number): EpisodeInfo[] =>
 export function episodeAfter(d: TitleDetail, season: number, episode: number): EpisodeInfo | null {
   if (season <= 0) return null
   return (
-    d.episodes
-      .filter((e) => e.season > 0)
-      .sort((a, b) => a.season - b.season || a.episode - b.episode)
-      .find((e) => e.season > season || (e.season === season && e.episode > episode)) ?? null
+    regularEpisodes(d).find((e) => e.season > season || (e.season === season && e.episode > episode)) ?? null
   )
 }
 
@@ -207,11 +194,6 @@ export interface PlayTarget {
   season?: number | null
   episode?: number | null
 }
-
-const pad2 = (n: number) => String(n).padStart(2, '0')
-
-export const targetLabel = (t: PlayTarget): string =>
-  t.season != null && t.episode != null ? `S${pad2(t.season)}E${pad2(t.episode)}` : t.title.name
 
 /** One stream from an indexer. Size, seeders and quality are unverified hints. */
 export interface StreamCandidate {

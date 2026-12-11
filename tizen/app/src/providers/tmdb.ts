@@ -2,6 +2,7 @@
 // Token. Without a token it is inactive.
 // "This product uses the TMDB API but is not endorsed or certified by TMDB."
 import { arr, bool, get, getJson, long, MB, ProviderError, str, text, type Json } from '../data/http'
+import { isImdbId } from '../rules/sources'
 import {
   imdbId,
   SORTS,
@@ -20,7 +21,6 @@ import {
 import { today } from '../model/release'
 import { BaseMetadataSource } from './metadataSource'
 
-const IMDB = /^tt\d{7,}$/
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
 const MIN_PERSON_POPULARITY = 2.0
 /** Pages of a category, at 20 titles each. */
@@ -98,10 +98,6 @@ export class Tmdb extends BaseMetadataSource {
 
   get active(): boolean {
     return !!this.token()?.trim()
-  }
-
-  override get seasonsSeparately(): boolean {
-    return true
   }
 
   private kindPath = (kind: Kind) => (kind === 'Movie' ? 'movie' : 'tv')
@@ -359,7 +355,7 @@ export class Tmdb extends BaseMetadataSource {
     const external = text(get(get(body, 'external_ids'), 'imdb_id'))
     if (top != null && external != null && top !== external) throw ProviderError.malformed(this.name)
     const found = top ?? external
-    const imdb = found != null && IMDB.test(found) ? found : null
+    const imdb = found != null && isImdbId(found) ? found : null
     // A title found by IMDb ID must map back to the same ID.
     const asked = imdbId(ref)
     if (asked != null && imdb != null && imdb !== asked) throw ProviderError.malformed(this.name)

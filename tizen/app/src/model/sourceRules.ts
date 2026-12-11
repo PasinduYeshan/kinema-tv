@@ -37,6 +37,9 @@ const RESOLUTION_RANK: Record<string, number> = { '2160p': 4, '1080p': 3, '720p'
 export const qualityRank = (resolution: string | null | undefined): number =>
   (resolution != null ? RESOLUTION_RANK[resolution] : undefined) ?? 0
 
+/** How a resolution is shown: 2160p reads as 4K. */
+export const qualityName = (resolution: string | null | undefined): string | null => (resolution === '2160p' ? '4K' : (resolution ?? null))
+
 /** True when [resolution] is within [max], or there is no limit. Unknown resolutions are within. */
 export const withinQuality = (resolution: string | null | undefined, max: string | null | undefined): boolean =>
   max == null || qualityRank(resolution) <= qualityRank(max)

@@ -192,11 +192,14 @@ export function Group({ focusKey, className, style, children, remember = true, b
   )
 }
 
-/** Puts focus on [key] once, after the first render that has it. */
-export function useInitialFocus(key: string | null, deps: unknown[] = []) {
+/** [setFocus] after [ms], once the render that draws [key] has happened. */
+export const setFocusLater = (key: string, ms = 30): number => window.setTimeout(() => setFocus(key), ms)
+
+/** Puts focus on [key] once, after the first render that has it, and again when [key] or [deps] change. */
+export function useInitialFocus(key: string | null, deps: unknown[] = [], ms = 30) {
   useEffect(() => {
     if (!key) return
-    const t = window.setTimeout(() => setFocus(key), 30)
+    const t = setFocusLater(key, ms)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ...deps])

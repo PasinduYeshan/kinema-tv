@@ -5,6 +5,7 @@
 // runs ahead of what has happened. A stall in the middle of playback shows the ring alone.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { StreamCandidate, TitleRef } from '../../model/models'
+import { qualityName } from '../../model/sourceRules'
 import { formatSize } from '../components'
 import { playback } from '../services'
 import '../loader.css'
@@ -78,8 +79,7 @@ export function Ring({ percent, size }: { percent: number; size: number }) {
 /** One line on the source being started: quality, HDR, audio, size and whether it is in the account. */
 export function sourceLine(s: StreamCandidate): string {
   const info = playback.info(s)
-  const q = s.quality ?? info.resolution
-  return [q === '2160p' ? '4K' : q, info.hdr[0] ?? null, info.audio, info.source, formatSize(s.size)].filter(Boolean).join('  ·  ')
+  return [qualityName(playback.resolution(s)), info.hdr[0] ?? null, info.audio, info.source, formatSize(s.size)].filter(Boolean).join('  ·  ')
 }
 
 const STAGE_TEXT = (stage: LoadStage, debrid: string) =>

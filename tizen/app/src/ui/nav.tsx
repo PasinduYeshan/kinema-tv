@@ -124,10 +124,6 @@ export function useBackKey(fallback: () => void) {
 export const EntryContext = createContext<number>(0)
 
 /**
- * Focus for a screen as it opens: where it was when another screen went over it,
- * else [start]. Call again with a new [start] (deps) once the content it names exists.
- */
-/**
  * False while a tab's screen comes up because focus moved along the top bar: the
  * screen must leave focus on the bar then. True when the top bar itself opens.
  */
@@ -139,6 +135,10 @@ export function useTabFocus(start: string | null, deps: unknown[] = []) {
   useScreenFocus(take ? start : null, deps)
 }
 
+/**
+ * Focus for a screen as it opens: where it was when another screen went over it,
+ * else [start]. Call again with a new [start] (deps) once the content it names exists.
+ */
 export function useScreenFocus(start: string | null, deps: unknown[] = []) {
   const entry = useContext(EntryContext)
   const done = useRef(false)

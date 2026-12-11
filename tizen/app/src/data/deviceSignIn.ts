@@ -1,7 +1,7 @@
 // Real-Debrid sign-in by device code (Tizen only): get a code, show it, check
 // every few seconds until it is approved on real-debrid.com, then get a token.
 // Kept apart from the screen so it can be tested. Mirrors pinSignIn.ts.
-import { ProviderError } from './http'
+import { ProviderError, errorMessage } from './http'
 import type { DeviceCode, RdClient, RdToken, RealDebridDevice } from '../providers/debrid'
 
 /** The shortest wait between checks; longer if the service asks for it. */
@@ -85,7 +85,7 @@ export function startDeviceSignIn(
       timer = setTimeout(poll, every)
     })
     .catch((e: unknown) => {
-      if (!abort.signal.aborted) end({ step: 'error', message: e instanceof Error ? e.message : "Couldn't get a code." })
+      if (!abort.signal.aborted) end({ step: 'error', message: errorMessage(e, "Couldn't get a code.") })
     })
   return stop
 }

@@ -11,17 +11,6 @@ export type Secret =
   | 'opensubtitles_user'
   | 'opensubtitles_password'
 
-export const SECRET_LABELS: Record<Secret, string> = {
-  tmdb: 'TMDB API Read Access Token',
-  real_debrid: 'Real-Debrid API token',
-  // Tizen only: the client id, client secret, refresh token and expiry of a device-code sign-in, as JSON.
-  real_debrid_oauth: 'Real-Debrid sign-in',
-  all_debrid: 'AllDebrid API key',
-  opensubtitles_key: 'OpenSubtitles API key',
-  opensubtitles_user: 'OpenSubtitles username',
-  opensubtitles_password: 'OpenSubtitles password',
-}
-
 export class Secrets {
   private readonly cache = new Map<Secret, string | null>()
   private readonly listeners = new Set<() => void>()

@@ -8,7 +8,7 @@
 // rejected are not sent again until they change.
 import { arr, bool, execute, get, long, MB, net, ProviderError, str, text, type Json } from '../data/http'
 import { APP_NAME, APP_VERSION } from '../app'
-import type { Subtitle } from '../rules/subtitles'
+import { MAX_SUBTITLE_BYTES, type Subtitle } from '../rules/subtitles'
 
 export type { Subtitle }
 
@@ -16,7 +16,6 @@ export const NAME = 'OpenSubtitles'
 export const API_HOST = 'api.opensubtitles.com'
 export const VIP_HOST = 'vip-api.opensubtitles.com'
 export const LINK_HOST = 'www.opensubtitles.com'
-export const MAX_SUBTITLE_BYTES = 64 * MB
 const MAX_ITEMS = 500
 const MAX_FILES_PER_ITEM = 32
 

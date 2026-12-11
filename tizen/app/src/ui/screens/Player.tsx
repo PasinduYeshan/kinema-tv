@@ -36,7 +36,7 @@ import { KEY } from '../../platform'
 import { clock } from '../components'
 import { Loader, Rebuffer } from '../components/Loader'
 import { dlog } from '../../debugLog'
-import { Focusable, Group, setFocus } from '../focus'
+import { Focusable, Group, setFocus, useInitialFocus } from '../focus'
 import { Icon } from '../icons'
 import { useBack, useNav } from '../nav'
 import { catalog, introDb, library, openSubtitles, playback, secrets, settings } from '../services'
@@ -46,6 +46,15 @@ import { episodeLine, PanelAction } from './Resume'
 import '../subtitleSearch.css'
 
 type Overlay = 'none' | 'controls' | 'info' | 'tracks' | 'search' | 'upnext' | 'skip' | 'skipped'
+/** Where focus goes as each overlay opens; the search panel focuses itself once its list is in. */
+const OVERLAY_FOCUS: Partial<Record<Overlay, string>> = {
+  controls: 'seek',
+  info: 'p-resume',
+  tracks: 'tracks-first',
+  upnext: 'un-next',
+  skip: 'skip-first',
+  skipped: 'skip-first',
+}
 
 const SEEK_STEP_MS = 10_000
 const CONTROLS_TIMEOUT_MS = 5_000
@@ -199,7 +208,7 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
     setStarts((n) => n + 1)
     const s = stream.current
     dlog('begin', { name: s.name.split('\n')[0], size: s.size, quality: s.quality, startAt: startAt.current, picked: request.picked })
-    const uhd = (s.quality ?? playback.info(s).resolution) === '2160p'
+    const uhd = playback.resolution(s) === '2160p'
     // The MKV header names the subtitles; read alongside, never holding up the picture.
     const header = fetchMkvTracks(link, abort.current.signal).then((t) => (mkv.current = t))
     await e.start(link, startAt.current, uhd)
@@ -207,11 +216,17 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
     if (!leaving.current) await applyStartTracks(e)
   }
 
-  /** Leaves for the list, marking the source as failed when it wouldn't start. */
-  function toSources(failedNow = false) {
-    if (leaving.current) return
+  /** Starts leaving the player, saving the place; false when it is already on its way out. */
+  function leave(): boolean {
+    if (leaving.current) return false
     leaving.current = true
     save()
+    return true
+  }
+
+  /** Leaves for the list, marking the source as failed when it wouldn't start. */
+  function toSources(failedNow = false) {
+    if (!leave()) return
     const key = streamKey(stream.current)
     const failedKeys = failedNow ? [...failed.current, key] : failed.current
     nav.replace({ name: 'sources', target, listOnly: true, switched: { stream: key, failed: failedKeys.includes(key), failedKeys } })
@@ -446,27 +461,8 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
   }
 
   // Focus as each overlay opens.
-  useEffect(() => {
-    const key = ended
-      ? 'end-first'
-      : overlay === 'controls'
-        ? 'seek'
-        : overlay === 'info'
-          ? 'p-resume'
-          : overlay === 'tracks'
-            ? 'tracks-first'
-            : overlay === 'upnext'
-              ? 'un-next'
-              : overlay === 'skip' || overlay === 'skipped'
-                ? 'skip-first'
-                : null
-    if (!key) return
-    const t = window.setTimeout(() => setFocus(key), 30)
-    return () => clearTimeout(t)
-  }, [overlay, ended])
-  useEffect(() => {
-    if (trying || slow) window.setTimeout(() => setFocus('pick-another'), 30)
-  }, [trying != null, slow]) // eslint-disable-line react-hooks/exhaustive-deps
+  useInitialFocus(ended ? 'end-first' : (OVERLAY_FOCUS[overlay] ?? null), [overlay, ended])
+  useInitialFocus(trying || slow ? 'pick-another' : null, [trying != null, slow])
   useEffect(() => {
     if (started || trying || starts === 0) return
     const t = window.setTimeout(() => (dlog('slow start shown'), setSlow(true)), SLOW_START_MS)
@@ -480,9 +476,7 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
     const t = window.setInterval(refreshTime, 1_000)
     return () => clearInterval(t)
   }, [waitingSlow]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (error) window.setTimeout(() => setFocus('error-sources'), 30)
-  }, [error])
+  useInitialFocus(error ? 'error-sources' : null, [error])
 
   const e = () => engine.current
   const showControls = () => {
@@ -502,8 +496,9 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
     const x = e()
     if (!x) return
     const end = x.duration() > 0 ? x.duration() : Number.MAX_SAFE_INTEGER
-    x.seekTo(Math.min(end, Math.max(0, x.position() + ms)))
-    setPosition(Math.min(end, Math.max(0, x.position() + ms)))
+    const to = Math.min(end, Math.max(0, x.position() + ms))
+    x.seekTo(to)
+    setPosition(to)
     setInteraction((i) => i + 1)
   }
   const openInfo = () => {
@@ -513,15 +508,10 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
     setOverlay('info')
   }
   const exit = () => {
-    if (leaving.current) return
-    leaving.current = true
-    save()
-    nav.pop()
+    if (leave()) nav.pop()
   }
   const toTitle = () => {
-    if (leaving.current) return
-    leaving.current = true
-    save()
+    if (!leave()) return
     const below = nav.stack[nav.stack.length - 2]?.route.name
     if (below === 'detail') nav.pop()
     else if (below === 'resume') {
@@ -531,10 +521,8 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
     } else nav.replace({ name: 'detail', title: target.title })
   }
   const goNext = (n: PlayTarget) => {
-    if (leaving.current) return
-    leaving.current = true
+    if (!leave()) return
     e()?.pause()
-    save()
     nav.replace({ name: 'sources', target: n, carried: allTracks })
   }
   const restart = () => {
@@ -555,12 +543,16 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
       /* stays on the current track */
     }
   }
+  /** Takes the drawn subtitle off the screen. */
+  const clearCue = () => {
+    if (subTimer.current != null) clearTimeout(subTimer.current)
+    setSubtitle('')
+  }
   /** Draws an added file in place of the file's own subtitles, which AVPlay stops sending. */
   const showExternal = (id: number) => {
     e()?.showSubtitles(false)
     selected.current = { ...selected.current, subtitle: null }
-    if (subTimer.current != null) clearTimeout(subTimer.current)
-    setSubtitle('')
+    clearCue()
     setTracks((ts) => ts.map((t) => (t.role === 'Subtitle' ? { ...t, selected: false } : t)))
     setExternalOn(id)
   }
@@ -572,8 +564,7 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
         e()?.select('TEXT', id)
       } else e()?.showSubtitles(false)
       selected.current = { ...selected.current, subtitle: id }
-      if (subTimer.current != null) clearTimeout(subTimer.current)
-      setSubtitle('')
+      clearCue()
       setExternalOn(null)
       setTracks((ts) => ts.map((t) => (t.role === 'Subtitle' ? { ...t, selected: t.id === id } : t)))
     } catch {
@@ -646,11 +637,7 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
 
   // The search panel's focus: on its first row or button as each state arrives, not while one downloads.
   const searchShown = search.kind === 'found' ? search.results : search.kind === 'failed' ? search : search.kind
-  useEffect(() => {
-    if (overlay !== 'search') return
-    const t = window.setTimeout(() => setFocus('ss-first'), 30)
-    return () => clearTimeout(t)
-  }, [overlay, searchShown])
+  useInitialFocus(overlay === 'search' ? 'ss-first' : null, [searchShown])
 
   // Back: one press opens the title panel, controls showing or not; Back there leaves.
   useBack(() => {
@@ -731,6 +718,9 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
   const subStyle = { fontSize: Math.round(54 * SUBTITLE_SIZES[prefs.subtitleSize].scale) }
   const subLifted = overlay === 'controls'
   const playingEpisode = detail?.episodes.find((x) => x.season === target.season && x.episode === target.episode) ?? null
+  const nextEpisode = next ? (detail?.episodes.find((x) => x.season === next.season && x.episode === next.episode) ?? null) : null
+  const story = target.episode != null ? playingEpisode?.overview : detail?.description
+  const played = duration > 0 ? Math.min(100, (position / duration) * 100) : 0
   const facts = [target.title.year, playingEpisode ? null : detail?.runtime, detail?.rating, detail?.genres.slice(0, 2).join(', ') || null].filter(Boolean)
 
   return (
@@ -811,8 +801,8 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
                 scroll="none"
               >
                 <span className="seek-track" />
-                <span className="seek-played" style={{ width: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%` }} />
-                <span className="seek-thumb" style={{ left: `${duration > 0 ? Math.min(100, (position / duration) * 100) : 0}%` }} />
+                <span className="seek-played" style={{ width: `${played}%` }} />
+                <span className="seek-thumb" style={{ left: `${played}%` }} />
               </Focusable>
               <span className="time muted">{duration > 0 ? `-${clock(duration - position)}` : '--:--'}</span>
             </div>
@@ -839,16 +829,16 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
             </h1>
             {facts.length > 0 && <p className="muted">{facts.join('  ·  ')}</p>}
             {line && <p style={{ fontSize: 30, fontWeight: 500 }}>{line}</p>}
-            {(detail?.ref && target.episode != null ? detail.episodes.find((x) => x.season === target.season && x.episode === target.episode)?.overview : detail?.description) && (
+            {story && (
               <p className="detail-story" style={{ maxWidth: '100%' }}>
-                {target.episode != null ? detail?.episodes.find((x) => x.season === target.season && x.episode === target.episode)?.overview : detail?.description}
+                {story}
               </p>
             )}
             <div style={{ height: 24 }} />
             {duration > 0 && (
               <div className="row" style={{ gap: 24, paddingLeft: 24 }}>
                 <span className="progress-line" style={{ width: 320 }}>
-                  <span style={{ width: `${Math.min(100, (position / duration) * 100)}%` }} />
+                  <span style={{ width: `${played}%` }} />
                 </span>
                 <span className="muted small">{timeLeft(Math.max(0, duration - position))}</span>
                 {endsAt && <span className="small">·  {endsAt}</span>}
@@ -875,7 +865,7 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
       {overlay === 'upnext' && next && !ended && (
         <UpNextCard
           label={episodeLabel(next.season, next.episode) ?? ''}
-          name={detail?.episodes.find((x) => x.season === next.season && x.episode === next.episode)?.title ?? null}
+          name={nextEpisode?.title ?? null}
           filled={1 - upNextLeft / UP_NEXT_SECONDS}
           onPlay={() => goNext(next)}
           onCredits={() => {
@@ -924,7 +914,7 @@ export function PlayerScreen({ request }: { request: PlayRequest }) {
           finished={episodeLabel(target.season, target.episode) ?? title}
           show={title}
           label={episodeLabel(next.season, next.episode) ?? ''}
-          episode={detail?.episodes.find((x) => x.season === next.season && x.episode === next.episode) ?? null}
+          episode={nextEpisode}
           onPlay={() => goNext(next)}
           onBack={exit}
         />

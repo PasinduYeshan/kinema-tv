@@ -4,7 +4,7 @@
 // and drawn by the player's own subtitle element.
 import { net } from '../data/http'
 import type { SubtitleQuery } from '../providers/openSubtitles'
-import { languageName } from '../rules/languages'
+import { displayName } from '../rules/languages'
 import { movieHashChunk, movieHashValue, subtitleRejection, subtitleTarget, type Subtitle } from '../rules/subtitles'
 import type { Track } from '../rules/tracks'
 import { parseSrt, decodeSubtitleBytes, type Cue } from './srt'
@@ -148,7 +148,7 @@ export function distinctFiles(results: Subtitle[]): Subtitle[] {
 
 /** A result's first line: language, then SDH, foreign parts and a hash match. */
 export function resultTitle(s: Subtitle): string {
-  const parts = [languageName(s.language) ?? s.language.toUpperCase()]
+  const parts = [displayName(s.language)]
   if (s.hearingImpaired) parts.push('SDH')
   if (s.foreignPartsOnly) parts.push('Foreign parts only')
   if (s.moviehashMatch) parts.push('Matches this file')

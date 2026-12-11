@@ -2,12 +2,12 @@
 // category, Trending, Because you watched, Popular, rows from the genres watched
 // most, Top rated, and where the catalog comes from.
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import type { Category, Genre, Kind, TitleRef } from '../../model/models'
+import type { Category, Kind, TitleRef } from '../../model/models'
 import { categoryKey } from '../../model/models'
 import { continueWatching } from '../../data/watchState'
 import { genreRowTitle, genreRows, historyTitles } from '../../data/taste'
 import { ConfirmDialog } from '../components'
-import { setFocus } from '../focus'
+import { setFocus, setFocusLater } from '../focus'
 import { useNav, useTabFocus } from '../nav'
 import { catalog, library, settings } from '../services'
 import { useStore } from '../store'
@@ -16,14 +16,6 @@ import { CategoryTile } from './Category'
 import { Billboard, alternate, billboardStart, featured } from './Billboard'
 import '../browse.css'
 import '../home.css'
-
-export { resumeInfo } from './Browse'
-
-/** What Home asks of the library beyond what every build has; missing ones are skipped. */
-interface LibraryExtras {
-  noteGenres?: (id: string, genres: Genre[]) => void
-}
-const extras = library as unknown as LibraryExtras
 
 const ids = (list: TitleRef[] | null | undefined): Set<string> => new Set((list ?? []).map((t) => t.id))
 
@@ -65,15 +57,13 @@ export function HomeScreen() {
   // Genres of titles played before they were kept: one light request each, once.
   const watchedIds = watched.map((t) => t.id).join(',')
   useEffect(() => {
-    const note = extras.noteGenres?.bind(library)
-    if (!note) return
     const abort = new AbortController()
     void (async () => {
       for (const ref of watched) {
         if (abort.signal.aborted) return
         if (library.state.genres[ref.id]) continue
         try {
-          note(ref.id, await catalog.genresOf(ref, abort.signal))
+          library.noteGenres(ref.id, await catalog.genresOf(ref, abort.signal))
         } catch {
           /* skipped; asked again next time */
         }
@@ -116,7 +106,7 @@ export function HomeScreen() {
   }
   const keep = (title: TitleRef) => {
     setRemoving(null)
-    window.setTimeout(() => setFocus(cardKey('home:continue', title.id)), 30)
+    setFocusLater(cardKey('home:continue', title.id))
   }
 
   const genreRow = (i: number) => {

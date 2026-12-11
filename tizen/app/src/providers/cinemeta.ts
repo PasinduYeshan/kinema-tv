@@ -1,12 +1,12 @@
 // Port of android/.../providers/Cinemeta.kt: public Stremio metadata, keyed by IMDb ID.
 import { arr, get, getJson, imageUrl, long, MB, ProviderError, str, strings, text, type Json } from '../data/http'
+import { isImdbId } from '../rules/sources'
 import { imdbId, type Category, type EpisodeInfo, type Genre, type Kind, type Page, type Sort, type TitleDetail, type TitleRef } from '../model/models'
 import { countryLanguage } from '../model/sourceRules'
 import { BaseMetadataSource } from './metadataSource'
 
 const CAP = 2 * MB
 const HOSTS = ['v3-cinemeta.strem.io', 'cinemeta-catalogs.strem.io']
-const IMDB = /^tt\d{7,}$/
 /** Titles in one page of a catalog. */
 const PAGE = 50
 const MAX_PAGES = 20
@@ -124,7 +124,7 @@ export class Cinemeta extends BaseMetadataSource {
     // A bad row is only left out: these are display-only cards.
     for (const m of metas.slice(0, 500)) {
       const id = str(get(m, 'id'))
-      if (!id || !IMDB.test(id) || str(get(m, 'type')) !== this.type(kind) || seen.has(id)) continue
+      if (!id || !isImdbId(id) || str(get(m, 'type')) !== this.type(kind) || seen.has(id)) continue
       const name = text(get(m, 'name'))?.slice(0, 500)
       if (!name) continue
       seen.add(id)

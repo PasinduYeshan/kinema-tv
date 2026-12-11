@@ -5,12 +5,13 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { doesFocusableExist } from '@noriginmedia/norigin-spatial-navigation'
 import { CATEGORY_TILES, SORT_LABELS, categoryKey, categoryLabel, type Category, type Kind, type Sort, type TitleRef } from '../../model/models'
 import { Message, PosterCard, SkeletonGrid } from '../components'
-import { Focusable, Group, setFocus } from '../focus'
+import { Focusable, Group, setFocus, useInitialFocus } from '../focus'
 import { EntryContext, useNav, useScreenFocus } from '../nav'
 import { catalog, library, settings } from '../services'
 import { useStore } from '../store'
 import { resumeInfo } from './Browse'
 import { CategoryArt } from '../components/CategoryArt'
+import { errorMessage } from '../../data/http'
 import '../browse.css'
 
 /** Quiet tints, so a row of tiles reads as separate things without shouting. */
@@ -26,6 +27,7 @@ export function CategoryTile({
   category,
   onClick,
   focusKey,
+  className = 'tile',
   onFocus,
   onArrow,
   scroll,
@@ -33,12 +35,13 @@ export function CategoryTile({
   category: Category
   onClick: () => void
   focusKey?: string
+  className?: string
   onFocus?: () => void
   onArrow?: (direction: string) => boolean
   scroll?: (node: HTMLElement) => void
 }) {
   return (
-    <Focusable focusKey={focusKey} className="tile" style={{ background: tint(category) }} onClick={onClick} onFocus={onFocus} onArrow={onArrow} scroll={scroll}>
+    <Focusable focusKey={focusKey} className={className} style={{ background: tint(category) }} onClick={onClick} onFocus={onFocus} onArrow={onArrow} scroll={scroll}>
       <CategoryArt category={category} />
       <span>{categoryLabel(category)}</span>
     </Focusable>
@@ -212,7 +215,7 @@ function CategoryGrid({
         })),
       )
       .catch((e: unknown) => {
-        if (!abort.signal.aborted) setError(e instanceof Error && e.message ? e.message : "Couldn't load this page.")
+        if (!abort.signal.aborted) setError(errorMessage(e, "Couldn't load this page."))
       })
     return () => abort.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -223,9 +226,7 @@ function CategoryGrid({
   useScreenFocus(first && list?.length ? posterKey(list[0]!.id) : null, [list?.length])
   // Nothing loaded and it failed: Try again takes focus.
   const failedEmpty = list == null && error != null
-  useEffect(() => {
-    if (failedEmpty) window.setTimeout(() => setFocus('category-retry'), 30)
-  }, [failedEmpty])
+  useInitialFocus(failedEmpty ? 'category-retry' : null)
 
   const nearEnd = (index: number) => {
     if (list && got.more && error == null && index >= list.length - COLUMNS * 2) setWanted((w) => Math.max(w, got.loaded + 1))

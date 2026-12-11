@@ -40,10 +40,6 @@ class Fake implements TmdbExtras {
     private readonly fails = false,
   ) {}
 
-  get seasonsSeparately(): boolean {
-    return this.splitEpisodes
-  }
-
   async popular(kind: Kind, page = 1): Promise<TitleRef[]> {
     this.calls.push(`popular(${kind},${page})`)
     return this.rows
@@ -291,8 +287,7 @@ describe('Catalog', () => {
     await t.catalog.cast(ref)
     await t.catalog.similar(ref)
     await t.catalog.similar(ref)
-    await t.catalog.checkTmdb()
-    expect(t.tmdb.calls).toEqual(['people(Nolan)', 'cast', 'similar', 'check'])
+    expect(t.tmdb.calls).toEqual(['people(Nolan)', 'cast', 'similar'])
   })
 
   it('one load per title, shared, with the primary answer known before the merge', async () => {
@@ -342,28 +337,6 @@ describe('Catalog', () => {
     t.catalog.onDetail(ref, (d) => updates.push(d), (e) => errors.push(e))
     await vi.waitFor(() => expect(errors).toHaveLength(1))
     expect(updates).toEqual([])
-  })
-
-  it('around loads one season, and the next when the episode ends its season', async () => {
-    const t = setup(['Tmdb', 'Cinemeta'], true)
-    const d = await t.catalog.around(ref, 1, 2)
-    expect(d.episodes).toEqual([ep(1, 1), ep(1, 2), ep(2, 1)])
-    expect(t.tmdb.calls).toEqual(['detail(episodes=false)', 'episodes([1])', 'episodes([2])'])
-    // Season 2 is in already; its last episode asks for season 3 only.
-    const more = await t.catalog.around(ref, 2, 1)
-    expect(more.episodes).toEqual([ep(1, 1), ep(1, 2), ep(2, 1), ep(3, 1)])
-    expect(t.tmdb.calls.slice(3)).toEqual(['episodes([3])'])
-    expect(t.catalog.hasDetail(ref)).toBe(false)
-  })
-
-  it('around loads the whole title from a provider that sends every episode', async () => {
-    const t = setup()
-    const d = await t.catalog.around(ref, 1, 1)
-    expect(d.episodes).toEqual([ep(1, 1)])
-    expect(t.catalog.hasDetail(ref)).toBe(true)
-    const done: TitleDetail[] = []
-    t.catalog.prefetchAround(ref, 1, 1, (x) => done.push(x))
-    expect(done).toEqual([])
   })
 
   it('genresOf keeps our genres of a title, from the loaded page when there is one', async () => {

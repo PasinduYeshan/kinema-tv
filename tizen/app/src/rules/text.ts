@@ -43,12 +43,6 @@ export function splitOnce(text: string, separator: string): [string, string] | n
   return at < 0 ? null : [text.slice(0, at), text.slice(at + separator.length)]
 }
 
-/** `str::rsplit_once` at the last `separator`. */
-export function rsplitOnce(text: string, separator: string): [string, string] | null {
-  const at = text.lastIndexOf(separator)
-  return at < 0 ? null : [text.slice(0, at), text.slice(at + separator.length)]
-}
-
 /** `path.rsplit(['/', '\\']).next()`: the part after the last slash of either kind. */
 export const basename = (path: string): string => path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
 

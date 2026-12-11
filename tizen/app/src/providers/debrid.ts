@@ -1,7 +1,8 @@
 // Port of android/.../providers/Debrid.kt (the Real-Debrid and AllDebrid clients
 // and the cache), plus sign-in on the TV itself (Tizen only: Android pastes the
 // key from a phone): AllDebrid by PIN, Real-Debrid by device code.
-import { arr, bool, checkStatus, execute, get, HASH, idString, long, obj, parseJson, ProviderError, str, text, type Json } from '../data/http'
+import { arr, bool, checkStatus, execute, get, idString, long, obj, parseJson, ProviderError, str, text, type Json } from '../data/http'
+import { infoHash } from '../rules/sources'
 
 /** One file in a debrid job. Identity across preparations is hash + path + size. */
 export interface DebridFile {
@@ -114,7 +115,8 @@ export class RealDebrid implements DebridClient {
     for (const r of rows.slice(0, ACCOUNT_ROWS)) {
       if (text(get(r, 'status')) !== 'downloaded') continue
       const h = str(get(r, 'hash'))
-      if (h && HASH.test(h)) out.add(h.toLowerCase())
+      const hash = h && infoHash(h)
+      if (hash) out.add(hash)
     }
     return out
   }
@@ -236,7 +238,8 @@ export class AllDebrid implements DebridClient {
     for (const r of rows.slice(0, ACCOUNT_ROWS)) {
       if (long(get(r, 'statusCode')) !== 4) continue
       const h = str(get(r, 'hash'))
-      if (h && HASH.test(h)) out.add(h.toLowerCase())
+      const hash = h && infoHash(h)
+      if (hash) out.add(hash)
     }
     return out
   }

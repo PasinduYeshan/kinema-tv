@@ -4,7 +4,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryData } from '../../data/library'
 import { episodeLabel, resumePoint } from '../../data/watchState'
-import { imdbId, type PlayTarget, type TitleDetail, type TitleRef } from '../../model/models'
+import { imdbId, regularEpisodes, type PlayTarget, type TitleDetail, type TitleRef } from '../../model/models'
 import { notOutYet, today } from '../../model/release'
 import { TitleLogo, screenArt } from '../components'
 import { FocusActive, Focusable, Group } from '../focus'
@@ -35,7 +35,7 @@ function primaryOf(lib: LibraryData, t: TitleRef, d: TitleDetail | undefined): {
   if (r) return { label: ['Resume', episodeLabel(r.season, r.episode)].filter(Boolean).join(' '), target: 'resume' }
   if (!imdbId(t)) return { label: 'Open', target: 'detail' }
   if (t.kind === 'Movie') return { label: 'Play', target: { title: t } }
-  const first = d?.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode)[0]
+  const first = d ? regularEpisodes(d)[0] : undefined
   return first ? { label: `Play ${episodeLabel(first.season, first.episode)}`, target: { title: t, season: first.season, episode: first.episode } } : { label: 'Play', target: 'detail' }
 }
 

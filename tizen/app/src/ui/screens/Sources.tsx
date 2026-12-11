@@ -3,29 +3,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { APP_NAME } from '../../app'
 import { ownLanguage, type PlayTarget, type StreamCandidate, type TitleDetail } from '../../model/models'
-import { audioChoices, audioGroup, audioLanguages, builtInAudio, fallbacks, pickBest, qualityRank, releaseKey, shortList, withinQuality, type PickTraits } from '../../model/sourceRules'
+import { audioChoices, audioGroup, audioLanguages, builtInAudio, fallbacks, pickBest, qualityName, qualityRank, releaseKey, shortList, withinQuality, type PickTraits } from '../../model/sourceRules'
 import { entry } from '../../data/library'
 import { episodeLabel } from '../../data/watchState'
 import { episodeLine } from './Resume'
 import { PLAY_MODES } from '../../data/settings'
 import { streamKey, type Switched } from '../../data/playback'
-import type { ReleaseInfo } from '../../rules/sources'
 import type { Track } from '../../rules/tracks'
 import { languageName } from '../../rules/languages'
 import { clock, formatSize, Message } from '../components'
 import { Loader } from '../components/Loader'
-import { Focusable, Group, setFocus } from '../focus'
+import { Focusable, Group, setFocus, setFocusLater } from '../focus'
 import { Icon } from '../icons'
 import { useBack, useNav, useScreenFocus } from '../nav'
 import { openTab } from '../App'
 import { catalog, library, playback, settings } from '../services'
 import { useStore } from '../store'
-
-/** The label in the quality column and on the filters: 2160p reads as 4K. */
-function qualityLabel(s: StreamCandidate, info: ReleaseInfo): string {
-  const q = s.quality ?? info.resolution
-  return q === '2160p' ? '4K' : (q ?? 'Other')
-}
+import { errorMessage } from '../../data/http'
 
 /** Filters offered on a TV: 4K, 1080p and 720p, with anything lower or unknown under Other. */
 const FILTERS = new Set(['4K', '1080p', '720p'])
@@ -109,7 +103,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
   }, preparing != null)
   useBack(() => {
     setFiltersOpen(false)
-    window.setTimeout(() => setFocus('filter'), 30)
+    setFocusLater('filter')
   }, filtersOpen && preparing == null)
 
   // The account's list is waited for at most this long before a best pick goes ahead without it.
@@ -141,7 +135,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
       if (detail) setDetail(detail)
       const kept = result.streams.filter((s) => !s.cinema)
       // Best quality first; within a quality the film's own audio, then yours, then seeders.
-      const rank = (s: StreamCandidate) => qualityRank(s.quality ?? playback.info(s).resolution)
+      const rank = (s: StreamCandidate) => qualityRank(playback.resolution(s))
       const sorted = kept
         .map((s, i) => ({ s, i, r: rank(s), a: audioGroup(playback.info(s).languages, ownLang, mine) }))
         .sort((x, y) => y.r - x.r || x.a - y.a || (y.s.seeders ?? -1) - (x.s.seeders ?? -1) || x.i - y.i)
@@ -163,7 +157,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
         }),
       )
     })().catch((e: unknown) => {
-      if (!abort.signal.aborted) setLoadError(e instanceof Error ? e.message : "Couldn't load sources.")
+      if (!abort.signal.aborted) setLoadError(errorMessage(e, "Couldn't load sources."))
     })
     return () => abort.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,7 +170,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
     fallbacks(
       streams ?? [],
       stream,
-      (it) => qualityRank(it.quality ?? playback.info(it).resolution),
+      (it) => qualityRank(playback.resolution(it)),
       plays,
       (it) => releaseKey(it.name, it.size),
       (it) => failed.includes(streamKey(it)),
@@ -208,7 +202,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
             const next = left.shift()
             if (!next) {
               setRetryNote(null)
-              setPlayError(tried > 0 ? 'None of these sources could be prepared. Pick another.' : e instanceof Error ? e.message : "Couldn't prepare this stream.")
+              setPlayError(tried > 0 ? 'None of these sources could be prepared. Pick another.' : errorMessage(e, "Couldn't prepare this stream."))
               return
             }
             tried++
@@ -243,12 +237,12 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
     const all = streams
     if (!all || autoStarted || accountMiss) return
     const cap = mode.maxResolution
-    const fits = (s: StreamCandidate) => withinQuality(s.quality ?? playback.info(s).resolution, cap)
+    const fits = (s: StreamCandidate) => withinQuality(playback.resolution(s), cap)
     const open = (s: StreamCandidate) => !failedKeys.includes(streamKey(s))
     const traits = (s: StreamCandidate): PickTraits => {
       const info = playback.info(s)
       return {
-        quality: qualityRank(s.quality ?? info.resolution),
+        quality: qualityRank(playback.resolution(s)),
         playable: plays(s),
         ready: ready?.has(s.infoHash) ?? false,
         audio: audioGroup(info.languages, own, settings.state.audioLanguage),
@@ -280,9 +274,8 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streams, ready, readyLate])
 
-  const list = streams
-  const labels = useMemo(() => new Map((list ?? []).map((s) => [s, qualityLabel(s, playback.info(s))])), [list])
-  const audios = useMemo(() => new Map((list ?? []).map((s) => [s, audioLanguages(playback.info(s).languages)])), [list])
+  const labels = useMemo(() => new Map((streams ?? []).map((s) => [s, qualityName(playback.resolution(s)) ?? 'Other'])), [streams])
+  const audios = useMemo(() => new Map((streams ?? []).map((s) => [s, audioLanguages(playback.info(s).languages)])), [streams])
   // Audio filters, only when there is a choice: the film's own language, then yours, then the most common.
   const audioOptions = useMemo(() => {
     const codes = audioChoices([...audios.values()], own, prefs.audioLanguage ?? 'en')
@@ -298,10 +291,11 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
   const hasQuality = (s: StreamCandidate, q: string | null) => q == null || filterOf(labels.get(s)) === q
   // Quality filters in the list's own order (best first), only when there is a choice.
   const qualities = useMemo(() => {
-    const q = [...new Set((list ?? []).map((s) => filterOf(labels.get(s))))]
+    const q = [...new Set((streams ?? []).map((s) => filterOf(labels.get(s))))]
     return q.length > 1 ? q : []
-  }, [list, labels])
-  const inFilter = list?.filter((s) => hasAudio(s, audio) && hasQuality(s, filter)) ?? null
+  }, [streams, labels])
+  const matching = (quality: string | null, lang: string | null) => (streams ?? []).filter((s) => hasAudio(s, lang) && hasQuality(s, quality))
+  const inFilter = streams ? matching(filter, audio) : null
   const canFilter = qualities.length > 0 || audioOptions.length > 0
   // The short list: the liked release, then the best few of each quality. The rest follow it
   // under Show all, so the rows already seen stay where they were.
@@ -310,7 +304,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
     const like = liked && inFilter.includes(liked) ? liked : null
     return [...(like ? [like] : []), ...shortList(inFilter.filter((s) => s !== like), (s) => filterOf(labels.get(s)), (s) => s.seeders)]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, audio, filter, liked])
+  }, [streams, audio, filter, liked])
   const rest = inFilter && short ? inFilter.filter((s) => !short.includes(s)) : []
   // Nothing healthy enough for the short list: everything is shown at once.
   const expanded = showAll || !short?.length
@@ -330,7 +324,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
     if (!was) return
     lastTried.current = null
     const back = shown.some((s) => streamKey(s) === was) && !failedKeys.includes(was) ? `src-${was}` : firstKey
-    if (back) window.setTimeout(() => setFocus(back), 30)
+    if (back) setFocusLater(back)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preparing == null, shown != null])
 
@@ -350,7 +344,6 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
     const p = entry(lib, target.title.id, target.season, target.episode)
     return p && !p.watched && p.positionMs > 5000 ? p.positionMs : null
   })()
-  const page = useRef<HTMLDivElement>(null)
 
   let body: React.ReactNode
   if (loadError != null) {
@@ -404,7 +397,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
               setShowAll(true)
               // Focus moves to the first row that was hidden.
               const first = rest[0]
-              if (first) window.setTimeout(() => setFocus(`src-${streamKey(first)}`), 50)
+              if (first) setFocusLater(`src-${streamKey(first)}`, 50)
             }}
           >
             <div style={{ fontWeight: 600 }}>Show all {inFilter?.length ?? 0} sources</div>
@@ -436,7 +429,7 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
 
   return (
     <div className="screen sources">
-      <div className="scroll" ref={page}>
+      <div className="scroll">
         <div className="sources-inner">
           <div className="sources-head">
             <div className="col" style={{ flex: 1, gap: 8 }}>
@@ -487,24 +480,24 @@ function SourceList({ target, autoPlay = false, listOnly = false, switched, from
           quality={filter}
           audios={audioOptions.map(([code, name]) => ({ key: code, label: name }))}
           audio={audio}
-          count={(q, a) => (list ?? []).filter((s) => hasAudio(s, a) && hasQuality(s, q)).length}
+          count={(q, a) => matching(q, a).length}
           matching={inFilter?.length ?? 0}
           onQuality={(q) => {
             setFilter(q)
             // A language with no source in this quality is let go.
-            if (!(list ?? []).some((s) => hasAudio(s, audio) && hasQuality(s, q))) setAudio(null)
+            if (!matching(q, audio).length) setAudio(null)
             setShowAll(false)
           }}
           onAudio={(a) => {
             setAudio(a)
-            if (!(list ?? []).some((s) => hasAudio(s, a) && hasQuality(s, filter))) setFilter(null)
+            if (!matching(filter, a).length) setFilter(null)
             setShowAll(false)
           }}
           onClear={() => {
             setFilter(null)
             setAudio(null)
             setShowAll(false)
-            window.setTimeout(() => setFocus(qualities.length ? 'fq-all' : 'fa-all'), 50)
+            setFocusLater(qualities.length ? 'fq-all' : 'fa-all', 50)
           }}
         />
       )}

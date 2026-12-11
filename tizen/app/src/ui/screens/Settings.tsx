@@ -24,12 +24,14 @@ import {
   type SubtitleSize,
   type SubtitleStyle,
 } from '../../data/settings'
-import { commonLanguages, languageName } from '../../rules/languages'
-import { Focusable, Group, setFocus } from '../focus'
+import { commonLanguages, displayName } from '../../rules/languages'
+import { Focusable, Group, setFocus, setFocusLater, useInitialFocus } from '../focus'
 import { Icon } from '../icons'
 import { useBack } from '../nav'
 import { openSubtitles, playback, secrets, settings } from '../services'
 import { useStore } from '../store'
+import { errorMessage } from '../../data/http'
+import { clock } from '../components'
 import '../settings.css'
 
 type SettingsGroup = 'debrid' | 'sources' | 'catalog' | 'playback' | 'subtitles'
@@ -53,7 +55,7 @@ const PICKER_ROWS: Record<Picker, string> = { play: 'play-mode', skip: 'skip-mod
 const INTRODB_NOTE =
   'Times come from IntroDB, a shared list kept by viewers, and also say when the credits start. It gets the IMDb ID, season and episode you play.'
 
-const later = (key: string) => window.setTimeout(() => setFocus(key), 50)
+const later = (key: string) => setFocusLater(key, 50)
 
 /**
  * Brings a focused control into the panel's view: with its whole account block, so
@@ -213,7 +215,7 @@ function useCheck<T>(saved: boolean, key: string, check: (attempt: number) => Pr
     setResult({ state: 'checking' })
     fn.current(attempt).then(
       (value) => live && setResult({ state: 'ok', value }),
-      (e: unknown) => live && setResult({ state: 'failed', message: e instanceof Error && e.message ? e.message : "The service didn't accept it." }),
+      (e: unknown) => live && setResult({ state: 'failed', message: errorMessage(e, "The service didn't accept it.") }),
     )
     return () => {
       live = false
@@ -540,11 +542,7 @@ function KeyEntry({
   const [show, setShow] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useBack(() => onCancel())
-  useEffect(() => {
-    const t = window.setTimeout(() => setFocus(`${id}-field`), 50)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useInitialFocus(`${id}-field`, [], 50)
   const submit = () => {
     const key = cleanKey(draft)
     if (!key) return setError(`Type the ${noun} first.`)
@@ -669,10 +667,7 @@ function CodeCard({
 }) {
   useBack(() => onCancel())
   const again = state.step === 'expired' || state.step === 'error'
-  useEffect(() => {
-    const t = window.setTimeout(() => setFocus(again ? 'code-again' : 'code-cancel'), 50)
-    return () => clearTimeout(t)
-  }, [again])
+  useInitialFocus(again ? 'code-again' : 'code-cancel', [], 50)
   return (
     <div className="pin-card">
       {(state.step === 'loading' || state.step === 'done') && <span className="muted">{state.step === 'done' ? saving : 'Getting a code…'}</span>}
@@ -685,7 +680,7 @@ function CodeCard({
             {code}
           </span>
           <span className="muted small">
-            Waiting for you to enter it · the code works for {Math.floor(state.left / 60)}:{String(state.left % 60).padStart(2, '0')} more
+            Waiting for you to enter it · the code works for {clock(state.left * 1000)} more
           </span>
         </>
       )}
@@ -886,7 +881,7 @@ function SubtitlesGroup() {
   const prefs = useStore(settings)
   useStore(secrets)
   const all = commonLanguages()
-  const name = (code: string) => all.find((l) => l.code === code)?.name ?? languageName(code) ?? code.toUpperCase()
+  const name = displayName
   const codes = prefs.subtitleLanguages
   // The language whose Move earlier / Remove buttons are showing.
   const [editing, setEditing] = useState<string | null>(null)
@@ -1182,10 +1177,7 @@ function LoginEntry({ onSave, onCancel }: { onSave: (user: string, password: str
   const [show, setShow] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useBack(() => onCancel())
-  useEffect(() => {
-    const t = window.setTimeout(() => setFocus('os-user'), 50)
-    return () => clearTimeout(t)
-  }, [])
+  useInitialFocus('os-user', [], 50)
   return (
     <div className="col" style={{ gap: 20 }}>
       <Label text="OpenSubtitles username" />

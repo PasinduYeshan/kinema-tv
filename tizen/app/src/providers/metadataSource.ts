@@ -6,8 +6,6 @@ import type { Category, EpisodeInfo, Genre, Kind, Listing, Page, Sort, TitleDeta
 export interface MetadataSource {
   readonly name: string
   readonly active: boolean
-  /** True when episodes cost a request per season, so loading fewer seasons is worth it. */
-  readonly seasonsSeparately: boolean
   popular(kind: Kind, page?: number, signal?: AbortSignal): Promise<TitleRef[]>
   /** Popular titles of one genre; empty when this provider has no such genre for [kind]. */
   genre(kind: Kind, genre: Genre, signal?: AbortSignal): Promise<TitleRef[]>
@@ -38,9 +36,6 @@ export interface MetadataSource {
 export abstract class BaseMetadataSource implements MetadataSource {
   abstract readonly name: string
   abstract readonly active: boolean
-  get seasonsSeparately(): boolean {
-    return false
-  }
   abstract popular(kind: Kind, page?: number, signal?: AbortSignal): Promise<TitleRef[]>
   abstract genre(kind: Kind, genre: Genre, signal?: AbortSignal): Promise<TitleRef[]>
   abstract search(kind: Kind, query: string, signal?: AbortSignal): Promise<TitleRef[]>

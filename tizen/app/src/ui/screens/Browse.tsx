@@ -12,6 +12,7 @@ import { useNav, useTabFocus } from '../nav'
 import { catalog, library, settings } from '../services'
 import { useStore } from '../store'
 import { Billboard, billboardStart, featured } from './Billboard'
+import { errorMessage } from '../../data/http'
 import '../browse.css'
 import '../home.css'
 
@@ -168,7 +169,7 @@ function LoadedShelf({ title, shelf, kind, genre = null, listing = null, open, e
         onLoaded?.(list)
       })
       .catch((e: unknown) => {
-        if (!abort.signal.aborted) setError(e instanceof Error && e.message ? e.message : "Couldn't load this row.")
+        if (!abort.signal.aborted) setError(errorMessage(e, "Couldn't load this row."))
       })
     return () => abort.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps

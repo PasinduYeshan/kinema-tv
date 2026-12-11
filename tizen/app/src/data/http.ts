@@ -192,3 +192,6 @@ export function imageUrl(value: string | null | undefined): string | null {
 }
 
 export const HASH = /^[0-9a-fA-F]{40}$/
+
+/** What went wrong, for the screen: the error's own message, else [fallback]. */
+export const errorMessage = (e: unknown, fallback: string): string => (e instanceof Error && e.message ? e.message : fallback)

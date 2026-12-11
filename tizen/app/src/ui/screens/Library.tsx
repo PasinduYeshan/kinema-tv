@@ -5,18 +5,12 @@ import type { Kind, TitleDetail, TitleRef } from '../../model/models'
 import type { HistoryEntry, LibraryData } from '../../data/library'
 import { episodeLabel, fraction, historyDay, historyStatus, lastPlayed, leftMs, releasedRecently, resumePoint, timeLeft } from '../../data/watchState'
 import { Button, ConfirmDialog, Message, PosterCard, posterSrc, type PosterInfo } from '../components'
-import { Focusable, Group, setFocus } from '../focus'
+import { Focusable, Group, setFocusLater } from '../focus'
 import { useNav, useTabFocus } from '../nav'
 import { catalog, library } from '../services'
 import { useStore } from '../store'
 import { continuePoint } from './Detail'
 import '../browse.css'
-
-/** What the Watchlist tab asks of the library beyond what every build has; missing ones are left out. */
-interface LibraryExtras {
-  clearHistory?: () => void
-}
-const extras = library as unknown as LibraryExtras
 
 /**
  * Where a saved title stands, for the Watchlist tab: the unfinished episode and
@@ -148,7 +142,7 @@ export function LibraryScreen({ onBrowse }: { onBrowse: () => void }) {
         ))}
       </Group>
       {view === 'History' ? (
-        <History lib={lib} now={now} open={open} onClear={extras.clearHistory ? () => setConfirmClear(true) : null} />
+        <History lib={lib} now={now} open={open} onClear={() => setConfirmClear(true)} />
       ) : (
         <>
           {shown.length === 0 && (
@@ -179,9 +173,9 @@ export function LibraryScreen({ onBrowse }: { onBrowse: () => void }) {
           second="Clear history"
           onSecond={() => {
             setConfirmClear(false)
-            extras.clearHistory?.call(library)
+            library.clearHistory()
             // The button is gone with the list: keep focus on the History chip.
-            window.setTimeout(() => setFocus(chipKey('History')), 30)
+            setFocusLater(chipKey('History'))
           }}
           onDismiss={() => setConfirmClear(false)}
         />
@@ -200,7 +194,7 @@ function ChipWithDivider({ divider, children }: { divider: boolean; children: Re
 }
 
 /** The watch history under its day headings, newest first, with Clear at the top. */
-function History({ lib, now, open, onClear }: { lib: LibraryData; now: number; open: (t: TitleRef) => void; onClear: (() => void) | null }) {
+function History({ lib, now, open, onClear }: { lib: LibraryData; now: number; open: (t: TitleRef) => void; onClear: () => void }) {
   const days = useMemo(() => {
     const out: [string, HistoryEntry[]][] = []
     for (const e of lib.history) {

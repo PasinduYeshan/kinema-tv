@@ -3,18 +3,19 @@
 // watched (films), About (when the story is cut short), seasons and episodes (hold
 // OK on one to mark it watched), then rows of titles like it and its cast.
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { episodeAfter, episodesIn, genreFromName, imdbId, seasonsOf, type CastMember, type EpisodeInfo, type PlayTarget, type TitleDetail, type TitleRef } from '../../model/models'
+import { episodeAfter, episodesIn, regularEpisodes, genreFromName, imdbId, seasonsOf, type CastMember, type EpisodeInfo, type PlayTarget, type TitleDetail, type TitleRef } from '../../model/models'
 import { fullDay, notOutYet, today } from '../../model/release'
 import { entry, type LibraryData } from '../../data/library'
 import { episodeLabel, resumable, timeLeft } from '../../data/watchState'
 import { continueEpisode, defaultSeason, type Episode } from '../../rules/progress'
 import { Loading, Message, SkeletonRow, TitleLogo, screenArt } from '../components'
-import { Focusable, Group, setFocus } from '../focus'
+import { Focusable, Group, setFocus, useInitialFocus, setFocusLater } from '../focus'
 import { Icon } from '../icons'
 import { EntryContext, useBack, useNav, useScreenFocus } from '../nav'
 import { catalog, library } from '../services'
 import { useStore } from '../store'
 import { TitleShelf, lastInRow, rowArrow, scrollPoster } from './Browse'
+import { errorMessage } from '../../data/http'
 import '../home.css'
 import '../detail.css'
 
@@ -85,7 +86,7 @@ export function DetailScreen({ title: ref }: { title: TitleRef }) {
         setDetail(d)
         if (catalog.hasDetail(ref)) setComplete(true)
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : "Couldn't load this title."),
+      (e: unknown) => setError(errorMessage(e, "Couldn't load this title.")),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref.id, attempt])
@@ -141,7 +142,7 @@ export function continuePoint(d: TitleDetail, lib: LibraryData): Episode | null 
   // one that doesn't exist: continue from the real list, after the latest watched episode.
   if (d.episodes.some((e) => e.season === point.season && e.episode === point.episode)) return point
   const watched = (e: EpisodeInfo) => entry(lib, title.id, e.season, e.episode)?.watched === true
-  const regular = d.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode)
+  const regular = regularEpisodes(d)
   const last = [...regular].reverse().find(watched)
   const next = last ? episodeAfter(d, last.season, last.episode) : (regular[0] ?? null)
   return next ? { season: next.season, episode: next.episode } : null
@@ -171,7 +172,7 @@ function DetailBody({ d, complete }: { d: TitleDetail; complete: boolean }) {
     const was = panel
     setPanel(null)
     // Focus returns to the button that opened it.
-    if (was) window.setTimeout(() => setFocus(`extra-${was}`), 30)
+    if (was) setFocusLater(`extra-${was}`)
   }
   useBack(closePanel, panel != null)
   // The trailer opens in the YouTube app; without one (or without the app) there is no button.
@@ -198,7 +199,7 @@ function DetailBody({ d, complete }: { d: TitleDetail; complete: boolean }) {
     if (title.kind === 'Movie') primary = { title }
     else if (continueAt) primary = { title, season: continueAt.season, episode: continueAt.episode }
     else {
-      const first = d.episodes.filter((e) => e.season > 0).sort((a, b) => a.season - b.season || a.episode - b.episode)[0]
+      const first = regularEpisodes(d)[0]
       if (first) primary = { title, season: first.season, episode: first.episode }
     }
   }
@@ -377,10 +378,7 @@ function DetailBody({ d, complete }: { d: TitleDetail; complete: boolean }) {
  * which has nothing to press; it never moves to the page underneath.
  */
 function ExtraPanel({ d, extra }: { d: TitleDetail; extra: Extra }) {
-  useEffect(() => {
-    const t = window.setTimeout(() => setFocus('extra-hold'), 30)
-    return () => clearTimeout(t)
-  }, [])
+  useInitialFocus('extra-hold')
   const facts = [d.ref.year, d.runtime, d.rating].filter(Boolean)
   return (
     <Group className="extra-panel" focusKey="extra-panel" boundary>

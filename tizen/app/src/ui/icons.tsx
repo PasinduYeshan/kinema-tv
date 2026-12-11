@@ -36,8 +36,6 @@ export const ICONS: Record<string, [string, 'f' | 's' | 'b'][]> = {
   watched: [["M2.06,12.35a1,1 0,0 1,0 -0.7a10.75,10.75 0,0 1,19.88 0a1,1 0,0 1,0 0.7a10.75,10.75 0,0 1,-19.88 0", "s"], ["M12,9a3,3 0,1 0,0 6a3,3 0,1 0,0 -6z", "s"]],
 }
 
-export type IconName = keyof typeof ICONS
-
 export function Icon({ name, size = 36 }: { name: string; size?: number }) {
   const paths = ICONS[name] ?? []
   return (
