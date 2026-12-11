@@ -62,7 +62,8 @@ data class PosterInfo(val progress: Float? = null, val badge: String? = null, va
 
 /**
  * A 2:3 poster card; the title shows when there is no poster. The line under
- * the name is [PosterInfo.caption] when there is one, else the year.
+ * the name is [PosterInfo.caption] when there is one, else the year and the
+ * score the list gave ("2019 · IMDb 8.5").
  */
 @Composable
 fun PosterCard(
@@ -146,7 +147,7 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            info.caption ?: outOn?.let { comingCaption(title, it) } ?: title.year.orEmpty(),
+            info.caption ?: outOn?.let { comingCaption(title, it) } ?: listOfNotNull(title.year, title.score?.label).joinToString(" · "),
             style = MaterialTheme.typography.labelSmall,
             color = Palette.muted,
             maxLines = 1,

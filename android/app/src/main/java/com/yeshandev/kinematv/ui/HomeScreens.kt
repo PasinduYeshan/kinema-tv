@@ -77,6 +77,8 @@ import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.data.genreRows
 import com.yeshandev.kinematv.data.historyTitles
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Sort
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.CancellationException
@@ -252,7 +254,7 @@ private fun SimilarShelf(app: KinemaApp, title: TitleRef, open: (TitleRef) -> Un
 
 /** Shows or Movies: popular, trending and top rated titles, then one row per genre. Rows load as they scroll into view. */
 @Composable
-fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState: LazyListState) {
+fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, find: (Filters, Kind, Sort?) -> Unit, listState: LazyListState) {
     val noun = if (kind == Kind.Movie) "movies" else "shows"
     val genres = remember(kind) { Genre.rows(kind) }
     // Genre rows leave out what the Popular row already shows, so rows don't repeat.
@@ -266,6 +268,16 @@ fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        // The filters, as on the Find page: a pick opens it with that set.
+        item(key = "filters") {
+            val sorts = remember(kind, prefs.providers) { app.catalog.findSorts(kind, Filters()) }
+            FilterBar(
+                app, kind, Filters(), sorts, sorts.firstOrNull(),
+                onFilters = { find(it, kind, null) },
+                onSort = { find(Filters(), kind, it) },
+                modifier = Modifier.padding(horizontal = 48.dp),
+            )
+        }
         item(key = "popular", contentType = SHELF) {
             CatalogShelf(app, "Popular $noun", kind, null, open, onLoaded = { list -> popularIds = list.map { it.id }.toSet() })
         }
@@ -411,6 +423,8 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
         }
     }
     val now = remember { System.currentTimeMillis() }
+    // Up to 300 entries, each a date sum: worked out once, not each time focus moves.
+    val days = remember(library.history, now) { library.history.groupBy { historyDay(it.at, now) }.toList() }
     val shown = saved.filter { view.kind == null || it.kind == view.kind }
     // History lines sit close together under their day; poster rows need the room.
     val gap = if (view == LibraryView.History) 2.dp else 20.dp
@@ -453,7 +467,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
             }
         }
         if (view == LibraryView.History) {
-            historyItems(library, now, open, onClear = { confirmClear = true })
+            historyItems(library, days, open, onClear = { confirmClear = true })
             return@LazyColumn
         }
         if (shown.isEmpty()) {
@@ -501,7 +515,7 @@ fun LibraryScreen(app: KinemaApp, open: (TitleRef) -> Unit, onBrowse: () -> Unit
 /** The watch history under its day headings, newest first, with Clear at the top. */
 private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
     library: LibraryData,
-    now: Long,
+    days: List<Pair<String, List<HistoryEntry>>>,
     open: (TitleRef) -> Unit,
     onClear: () -> Unit,
 ) {
@@ -519,7 +533,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.historyItems(
     item(key = "history-clear") {
         OutlinedButton(onClick = onClear, modifier = Modifier.padding(start = 48.dp, top = 18.dp)) { Text("Clear history") }
     }
-    library.history.groupBy { historyDay(it.at, now) }.forEach { (day, entries) ->
+    days.forEach { (day, entries) ->
         item(key = "day-$day", contentType = "day") {
             Text(day, style = MaterialTheme.typography.titleMedium, color = Palette.text, modifier = Modifier.padding(start = 48.dp, top = 24.dp, bottom = 6.dp))
         }

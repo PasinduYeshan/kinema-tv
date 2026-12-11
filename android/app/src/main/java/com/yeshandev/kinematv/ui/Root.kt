@@ -2,6 +2,9 @@ package com.yeshandev.kinematv.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -51,6 +54,7 @@ import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleRef
 import com.yeshandev.kinematv.data.ResumeLink
@@ -61,6 +65,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 private enum class TopTab(val label: String) { Home("Home"), Movies("Movies"), Shows("Shows"), Library("Watchlist"), Settings("Settings") }
 
 private val tabs = TopTab.entries
+
+private const val PAGE_FADE_MS = 150
 
 @Composable
 fun KinemaRoot(
@@ -82,6 +88,7 @@ fun KinemaRoot(
     val openResume: (TitleRef) -> Unit = { nav.navigate(Routes.resume(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
     val openCategory: (Category, Kind?) -> Unit = { c, kind -> nav.navigate(Routes.category(Handoff.category(c), kind)) }
+    val openFind: (Filters, Kind, Sort?) -> Unit = { f, kind, sort -> nav.navigate(Routes.find(f, kind, sort)) }
 
     // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
     val context = LocalContext.current
@@ -98,7 +105,16 @@ fun KinemaRoot(
     }
 
     CompositionLocalProvider(LocalPrefetch provides prefetch) {
-    NavHost(nav, startDestination = Routes.HOME) {
+    // The default is a 700 ms cross-fade, which draws both whole screens each frame and runs at
+    // about 18 fps on a TV. A short fade-in of the new screen alone keeps moving between them quick.
+    NavHost(
+        nav,
+        startDestination = Routes.HOME,
+        enterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        exitTransition = { ExitTransition.None },
+        popEnterTransition = { fadeIn(tween(PAGE_FADE_MS)) },
+        popExitTransition = { ExitTransition.None },
+    ) {
         composable(Routes.HOME) {
             var barFocused by remember { mutableStateOf(false) }
             var confirmExit by remember { mutableStateOf(false) }
@@ -162,8 +178,8 @@ fun KinemaRoot(
                     SideEffect { tabList = list }
                     when (tabs[tab]) {
                         TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list, focusContinue = continueFocus, onContinueFocused = { continueFocus = false })
-                        TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, list)
-                        TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, list)
+                        TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, openFind, list)
+                        TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, openFind, list)
                         TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)
                         TopTab.Settings -> SettingsScreen(app, list)
                     }
@@ -176,6 +192,12 @@ fun KinemaRoot(
             val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
             if (category == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else Filters.of(category)?.let { FindScreen(app, it, kind, openTitle) } ?: CategoryScreen(app, category, kind, openTitle)
+        }
+        composable(Routes.FIND) { entry ->
+            val filters = entry.arguments?.getString("filters")?.let(Filters::parse) ?: Filters()
+            val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
+            val sort = entry.arguments?.getString("sort")?.let { s -> Sort.entries.firstOrNull { it.name == s } }
+            FindScreen(app, filters, kind, openTitle, startSort = sort)
         }
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)

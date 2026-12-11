@@ -1,7 +1,9 @@
 package com.yeshandev.kinematv.ui
 
 import com.yeshandev.kinematv.model.Category
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.StreamCandidate
 import com.yeshandev.kinematv.model.TitleRef
@@ -83,6 +85,7 @@ object Routes {
     const val SOURCES = "sources/{key}"
     const val PLAYER = "player/{key}"
     const val CATEGORY = "category/{key}/{kind}"
+    const val FIND = "find/{filters}/{kind}/{sort}"
     fun detail(key: String) = "detail/${android.net.Uri.encode(key)}"
     fun resume(key: String) = "resume/${android.net.Uri.encode(key)}"
     fun sources(key: String) = "sources/$key"
@@ -90,4 +93,7 @@ object Routes {
 
     /** [kind] is the one to show first; null lets the page choose. */
     fun category(key: String, kind: Kind?) = "category/${android.net.Uri.encode(key)}/${kind?.name ?: "any"}"
+
+    /** The Find page with [filters] set, in [sort] (null for the default). */
+    fun find(filters: Filters, kind: Kind, sort: Sort?) = "find/${android.net.Uri.encode(filters.key)}/${kind.name}/${sort?.name ?: "any"}"
 }
