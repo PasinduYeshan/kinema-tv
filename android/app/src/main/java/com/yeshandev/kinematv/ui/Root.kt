@@ -51,6 +51,7 @@ import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleRef
 import com.yeshandev.kinematv.data.ResumeLink
@@ -82,6 +83,7 @@ fun KinemaRoot(
     val openResume: (TitleRef) -> Unit = { nav.navigate(Routes.resume(Handoff.title(it))) }
     val openSources: (PlayTarget) -> Unit = { nav.navigate(Routes.sources(Handoff.target(it))) }
     val openCategory: (Category, Kind?) -> Unit = { c, kind -> nav.navigate(Routes.category(Handoff.category(c), kind)) }
+    val openFind: (Filters, Kind, Sort?) -> Unit = { f, kind, sort -> nav.navigate(Routes.find(f, kind, sort)) }
 
     // A poster that keeps focus starts loading its title and backdrop, so opening it is quick.
     val context = LocalContext.current
@@ -162,8 +164,8 @@ fun KinemaRoot(
                     SideEffect { tabList = list }
                     when (tabs[tab]) {
                         TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list, focusContinue = continueFocus, onContinueFocused = { continueFocus = false })
-                        TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, list)
-                        TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, list)
+                        TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, openFind, list)
+                        TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, openFind, list)
                         TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)
                         TopTab.Settings -> SettingsScreen(app, list)
                     }
@@ -176,6 +178,12 @@ fun KinemaRoot(
             val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
             if (category == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
             else Filters.of(category)?.let { FindScreen(app, it, kind, openTitle) } ?: CategoryScreen(app, category, kind, openTitle)
+        }
+        composable(Routes.FIND) { entry ->
+            val filters = entry.arguments?.getString("filters")?.let(Filters::parse) ?: Filters()
+            val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
+            val sort = entry.arguments?.getString("sort")?.let { s -> Sort.entries.firstOrNull { it.name == s } }
+            FindScreen(app, filters, kind, openTitle, startSort = sort)
         }
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)

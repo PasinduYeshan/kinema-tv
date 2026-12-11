@@ -77,6 +77,8 @@ import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.data.genreRows
 import com.yeshandev.kinematv.data.historyTitles
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Sort
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Listing
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.CancellationException
@@ -252,7 +254,7 @@ private fun SimilarShelf(app: KinemaApp, title: TitleRef, open: (TitleRef) -> Un
 
 /** Shows or Movies: popular, trending and top rated titles, then one row per genre. Rows load as they scroll into view. */
 @Composable
-fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState: LazyListState) {
+fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, find: (Filters, Kind, Sort?) -> Unit, listState: LazyListState) {
     val noun = if (kind == Kind.Movie) "movies" else "shows"
     val genres = remember(kind) { Genre.rows(kind) }
     // Genre rows leave out what the Popular row already shows, so rows don't repeat.
@@ -266,6 +268,16 @@ fun BrowseScreen(app: KinemaApp, kind: Kind, open: (TitleRef) -> Unit, listState
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        // The filters, as on the Find page: a pick opens it with that set.
+        item(key = "filters") {
+            val sorts = remember(kind, prefs.providers) { app.catalog.findSorts(kind, Filters()) }
+            FilterBar(
+                app, kind, Filters(), sorts, sorts.firstOrNull(),
+                onFilters = { find(it, kind, null) },
+                onSort = { find(Filters(), kind, it) },
+                modifier = Modifier.padding(horizontal = 48.dp),
+            )
+        }
         item(key = "popular", contentType = SHELF) {
             CatalogShelf(app, "Popular $noun", kind, null, open, onLoaded = { list -> popularIds = list.map { it.id }.toSet() })
         }
