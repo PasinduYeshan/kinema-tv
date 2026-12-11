@@ -91,7 +91,8 @@ fun SearchScreen(app: KinemaApp, open: (TitleRef) -> Unit, openCategory: (Catego
     var filter by rememberSaveable { mutableStateOf<Kind?>(null) }
     val recent by app.recentSearches.state.collectAsState()
     val prefs by app.settings.state.collectAsState()
-    val categories = remember(prefs.providers) { app.catalog.categories() }
+    // "All genres" is a tile, not something to search for.
+    val categories = remember(prefs.providers) { app.catalog.categories().filter { it != Category.All } }
     val kinds = remember(categories) { categories.associateWith { app.catalog.kinds(it) } }
 
     // The TV's own keyboard, for letters this one doesn't have; only while it is open can the box take focus.

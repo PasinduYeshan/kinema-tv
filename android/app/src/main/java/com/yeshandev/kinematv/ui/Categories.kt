@@ -50,6 +50,7 @@ import androidx.tv.material3.Text
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.Kind
+import com.yeshandev.kinematv.model.Page
 import com.yeshandev.kinematv.model.Sort
 import com.yeshandev.kinematv.model.TitleRef
 import kotlinx.coroutines.CancellationException
@@ -155,40 +156,60 @@ fun CategoryScreen(app: KinemaApp, category: Category, firstKind: Kind?, open: (
         // Each kind and order keeps its own scroll position and pages.
         Box(Modifier.onFocusChanged { inGrid = it.hasFocus }) {
             key(k, sort) {
-                CategoryGrid(app, category, k, sort, openedId, onOpen = { openedId = it.id; open(it) }, info = { resumeInfo(library, it) })
+                TitleGrid(
+                    cached = { app.catalog.cachedPage(category, k, sort, it) },
+                    load = { app.catalog.browse(category, k, sort, it) },
+                    failed = "Couldn't load ${categoryTitle(category, k).lowercase()}",
+                    empty = "Try ${if (k == Kind.Movie) "Shows" else "Movies"} or another order.",
+                    openedId = openedId,
+                    onOpen = { openedId = it.id; open(it) },
+                    info = { resumeInfo(library, it) },
+                )
             }
         }
     }
 }
 
+/**
+ * Titles as a grid that loads the next page as you near the end. Focus goes to
+ * the title just come back from, else to the first one, unless [takeFocus] is
+ * false (a filter just changed: focus stays on it).
+ */
 @Composable
-private fun CategoryGrid(
-    app: KinemaApp,
-    category: Category,
-    kind: Kind,
-    sort: Sort,
+internal fun TitleGrid(
+    cached: (Int) -> Page?,
+    load: suspend (Int) -> Page,
+    failed: String,
+    empty: String,
     openedId: String?,
     onOpen: (TitleRef) -> Unit,
     info: (TitleRef) -> PosterInfo,
+    takeFocus: Boolean = true,
+    onFocused: () -> Unit = {},
+    onTotal: (Int?) -> Unit = {},
+    /** A button for the empty page, such as Clear filters. */
+    emptyAction: Pair<String, () -> Unit>? = null,
 ) {
     // Pages wanted so far; saved, so coming back loads them again (from the cache) and keeps the place.
     var wanted by rememberSaveable { mutableIntStateOf(1) }
-    var items by remember { mutableStateOf(app.catalog.cachedPage(category, kind, sort, 1)?.items) }
+    var items by remember { mutableStateOf(cached(1)?.items) }
     var loaded by remember { mutableIntStateOf(if (items != null) 1 else 0) }
-    var more by remember { mutableStateOf(app.catalog.cachedPage(category, kind, sort, 1)?.more ?: true) }
+    var more by remember { mutableStateOf(cached(1)?.more ?: true) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { cached(1)?.let { onTotal(it.total) } }
     LaunchedEffect(wanted, attempt) {
         error = null
         while (loaded < wanted && more) {
             val page = try {
-                app.catalog.browse(category, kind, sort, loaded + 1)
+                load(loaded + 1)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = e.message ?: "Couldn't load this page."
                 return@LaunchedEffect
             }
+            if (loaded == 0) onTotal(page.total)
             items = (items.orEmpty() + page.items).distinctBy { it.id }
             more = page.more && page.items.isNotEmpty()
             loaded++
@@ -208,7 +229,7 @@ private fun CategoryGrid(
         }
     }
     // Focus: the title just come back from, else the first one when the page opens.
-    var focused by rememberSaveable { mutableStateOf(false) }
+    var focused by rememberSaveable { mutableStateOf(!takeFocus) }
     LaunchedEffect(list != null) {
         if (list.isNullOrEmpty()) return@LaunchedEffect
         val id = openedId?.takeIf { o -> list.any { it.id == o } } ?: if (!focused) list.first().id else return@LaunchedEffect
@@ -218,12 +239,13 @@ private fun CategoryGrid(
         withFrameNanos { }
         runCatching { requesters.getOrPut(id) { FocusRequester() }.requestFocus() }
         focused = true
+        onFocused()
     }
 
     when {
-        list == null && error != null -> Message("Couldn't load ${categoryTitle(category, kind).lowercase()}", error, "Try again", { attempt++ }, takeFocus = true)
+        list == null && error != null -> Message(failed, error, "Try again", { attempt++ }, takeFocus = takeFocus)
         list == null -> Loading("Loading…")
-        list.isEmpty() -> Message("Nothing here yet", "Try ${if (kind == Kind.Movie) "Shows" else "Movies"} or another order.")
+        list.isEmpty() -> Message("Nothing here yet", empty, emptyAction?.first, emptyAction?.second, takeFocus = takeFocus)
         else -> LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
             state = grid,

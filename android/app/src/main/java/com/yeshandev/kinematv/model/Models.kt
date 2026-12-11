@@ -1,6 +1,7 @@
 package com.yeshandev.kinematv.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 enum class Kind { Movie, Series }
 
@@ -43,11 +44,11 @@ enum class Genre(val label: String, val cinemeta: String, val tmdbMovie: Int?, v
     }
 }
 
-/** Titles from one part of the world, on TMDB only. */
-enum class Region(val label: String, val language: String?, val country: String?, val genre: Genre?) {
-    Anime("Anime", "ja", null, Genre.Animation),
-    Korean("Korean", "ko", null, null),
-    Indian("Indian", null, "IN", null),
+/** Titles from one part of the world: a page that starts with a language or country set. TMDB only. */
+enum class Region(val label: String, val filters: Filters) {
+    Anime("Anime", Filters(genre = Genre.Animation, origin = Origin.Japanese)),
+    Korean("Korean", Filters(origin = Origin.Korean)),
+    Indian("Indian", Filters(origin = Origin.India)),
 }
 
 /** What a category page lists: a genre, a region's titles, or one person's. */
@@ -56,6 +57,12 @@ sealed class Category {
 
     /** Stands for this category in a route; [Person] also needs its name, kept by the caller. */
     abstract val key: String
+
+    /** Every title, to narrow down with the page's filters. */
+    data object All : Category() {
+        override val label get() = "All genres"
+        override val key get() = "all"
+    }
 
     data class OfGenre(val genre: Genre) : Category() {
         override val label get() = genre.label
@@ -75,13 +82,14 @@ sealed class Category {
     companion object {
         /** Every genre and region, in the order the tiles show them. */
         val tiles: List<Category> =
-            listOf(
+            listOf<Category>(All) + listOf(
                 Genre.Action, Genre.Comedy, Genre.Drama, Genre.Crime, Genre.Thriller, Genre.SciFi, Genre.Horror, Genre.Mystery,
                 Genre.Animation, Genre.Romance, Genre.Family, Genre.Documentary, Genre.Reality,
             ).map(::OfGenre) + Region.entries.map(::OfRegion)
 
         /** A genre or region from its [key]; a person's key needs its name, so it isn't parsed here. */
         fun parse(key: String): Category? = when {
+            key == All.key -> All
             key.startsWith("g:") -> Genre.entries.firstOrNull { it.name == key.removePrefix("g:") }?.let(::OfGenre)
             key.startsWith("r:") -> Region.entries.firstOrNull { it.name == key.removePrefix("r:") }?.let(::OfRegion)
             else -> null
@@ -93,7 +101,7 @@ sealed class Category {
 enum class Sort(val label: String) { Popular("Popular"), TopRated("Top rated"), Newest("Newest") }
 
 /** One page of a category: its titles, and whether there is another page. */
-data class Page(val items: List<TitleRef>, val more: Boolean)
+data class Page(val items: List<TitleRef>, val more: Boolean, /** How many titles match in all, when the provider says. */ val total: Int? = null)
 
 /** A ready-made list some providers offer besides Popular. Never stood in for by another list. */
 enum class Listing(val label: String) { Trending("Trending"), TopRated("Top rated") }
@@ -112,6 +120,8 @@ data class TitleRef(
     val year: String? = null,
     /** First release, as the provider gives it (see [Release]). */
     val released: String? = null,
+    /** The score out of 10 the list gave (IMDb from Cinemeta, TMDB's own from TMDB). Not saved. */
+    @Transient val score: Double? = null,
 ) {
     val imdbId: String? get() = id.takeIf { IMDB.matches(it) }
 

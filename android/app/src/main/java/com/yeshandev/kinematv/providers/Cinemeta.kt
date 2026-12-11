@@ -9,8 +9,8 @@ import com.yeshandev.kinematv.data.long
 import com.yeshandev.kinematv.data.str
 import com.yeshandev.kinematv.data.strings
 import com.yeshandev.kinematv.data.text
-import com.yeshandev.kinematv.model.Category
 import com.yeshandev.kinematv.model.EpisodeInfo
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Genre
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.Page
@@ -45,18 +45,15 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
         return parseMetas(body, kind)
     }
 
-    /** Genres only, by popularity: IMDb has no movie genre called Reality-TV. */
-    override fun sorts(category: Category, kind: Kind): List<Sort> = when {
-        category !is Category.OfGenre -> emptyList()
-        category.genre == Genre.Reality && kind == Kind.Movie -> emptyList()
-        else -> listOf(Sort.Popular)
-    }
+    /** By popularity, with a genre at most: IMDb has no movie genre called Reality-TV. */
+    override fun canFind(kind: Kind, filters: Filters, sort: Sort): Boolean =
+        sort == Sort.Popular && filters.genreOnly && !(filters.genre == Genre.Reality && kind == Kind.Movie)
 
-    override suspend fun browse(category: Category, kind: Kind, sort: Sort, page: Int): Page {
-        val genre = (category as? Category.OfGenre)?.genre ?: return Page(emptyList(), more = false)
+    override suspend fun find(kind: Kind, filters: Filters, sort: Sort, page: Int): Page {
         val skip = (page - 1) * PAGE
-        val extra = "genre=${strictEncode(genre.cinemeta)}" + if (skip > 0) "&skip=$skip" else ""
-        val items = parseMetas(Http.getJson(get("catalog", type(kind), "top", "$extra.json"), name, CAP, Http.catalog), kind)
+        val extra = listOfNotNull(filters.genre?.let { "genre=${strictEncode(it.cinemeta)}" }, if (skip > 0) "skip=$skip" else null).joinToString("&")
+        val request = if (extra.isEmpty()) get("catalog", type(kind), "top.json") else get("catalog", type(kind), "top", "$extra.json")
+        val items = parseMetas(Http.getJson(request, name, CAP, Http.catalog), kind)
         // A page a little short of 50 still has more after it; an empty one is the end.
         return Page(items, more = items.size >= PAGE / 2 && page < MAX_PAGES)
     }
@@ -120,6 +117,7 @@ class Cinemeta(private val base: HttpUrl = "https://v3-cinemeta.strem.io/".toHtt
                 poster = imageUrl(m["poster"].str()),
                 year = m["releaseInfo"].text(),
                 released = m["released"].text(),
+                score = m["imdbRating"].text()?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 },
             )
         }.distinctBy { it.id }
     }

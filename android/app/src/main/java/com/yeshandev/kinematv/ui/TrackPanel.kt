@@ -120,7 +120,7 @@ private fun Choice(row: TrackRow, modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PanelRow(icon: Int?, primary: String, detail: String?, modifier: Modifier, onClick: () -> Unit) {
+internal fun PanelRow(icon: Int?, primary: String, detail: String?, modifier: Modifier, onClick: () -> Unit) {
     DenseListItem(
         selected = false,
         onClick = onClick,

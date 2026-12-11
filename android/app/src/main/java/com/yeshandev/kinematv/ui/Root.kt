@@ -49,6 +49,7 @@ import coil3.request.ImageRequest
 import com.yeshandev.kinematv.KinemaApp
 import com.yeshandev.kinematv.R
 import com.yeshandev.kinematv.model.Category
+import com.yeshandev.kinematv.model.Filters
 import com.yeshandev.kinematv.model.Kind
 import com.yeshandev.kinematv.model.PlayTarget
 import com.yeshandev.kinematv.model.TitleRef
@@ -174,7 +175,7 @@ fun KinemaRoot(
             val category = entry.arguments?.getString("key")?.let(Handoff::category)
             val kind = entry.arguments?.getString("kind")?.let { k -> Kind.entries.firstOrNull { it.name == k } }
             if (category == null) Message("This page has expired.", action = "Back", onAction = { nav.popBackStack() }, takeFocus = true)
-            else CategoryScreen(app, category, kind, openTitle)
+            else Filters.of(category)?.let { FindScreen(app, it, kind, openTitle) } ?: CategoryScreen(app, category, kind, openTitle)
         }
         composable(Routes.DETAIL) { entry ->
             val ref = entry.arguments?.getString("key")?.let(Handoff::title)

@@ -105,4 +105,14 @@ class MergeDetailTest {
         } catch (e: ProviderException.Service) {
         }
     }
+
+    @Test
+    fun bothRatingsShowWithImdbFirstWhicheverProviderLeads() = runBlocking {
+        val tmdb = Fake("TMDB", TitleDetail(ref, rating = "TMDB 7.5", sources = listOf("TMDB")))
+        val cinemeta = Fake("Cinemeta", TitleDetail(ref, rating = "IMDb 7.8", sources = listOf("Cinemeta")))
+        assertEquals("IMDb 7.8 · TMDB 7.5", mergeDetail(listOf(tmdb, cinemeta), ref, "TMDB").rating)
+        assertEquals("IMDb 7.8 · TMDB 7.5", mergeDetail(listOf(cinemeta, tmdb), ref, "Cinemeta").rating)
+        assertEquals("IMDb 7.8", joinRatings(null, "IMDb 7.8", "IMDb 7.8"))
+        assertEquals(null, joinRatings(null, null))
+    }
 }
