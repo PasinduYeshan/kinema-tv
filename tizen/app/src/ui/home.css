@@ -1,4 +1,4 @@
-/* Home: the billboard at the top and rows of wide cards. Sizes as in app.css (1920 × 1080). */
+/* Home, Shows and Movies: the billboard at the top and rows of wide cards. Sizes as in app.css (1920 × 1080). */
 
 /* ---- Billboard ---- */
 /* The featured title's still fills the screen behind the top bar and the first rows; it
@@ -14,7 +14,7 @@
   content: ''; position: absolute; inset: 0;
   background:
     linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.7) 28%, rgba(0, 0, 0, 0.15) 60%, rgba(0, 0, 0, 0) 78%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 16%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.88) 68%, #000 82%);
+    linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.35) 12%, rgba(0, 0, 0, 0) 24%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.88) 68%, #000 82%);
 }
 /* Home's own layer: the backdrop (z-index -1) draws inside it, under the rows; the top bar (z-index 2 in app.css) stays over it. */
 .home-content { position: relative; z-index: 1; }

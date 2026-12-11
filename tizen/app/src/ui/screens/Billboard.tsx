@@ -1,13 +1,13 @@
-// The billboard at the top of Home: a featured title's still behind the top bar, its
-// logo, a line about it, its story and its buttons. It moves on to the next featured
-// title every few seconds while focus is elsewhere.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// The billboard at the top of Home, Shows and Movies: a featured title's still behind
+// the top bar, its logo, a line about it, its story and its buttons. It moves on to the
+// next featured title every few seconds while focus is elsewhere and its tab is shown.
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryData } from '../../data/library'
 import { episodeLabel, resumePoint } from '../../data/watchState'
 import { imdbId, type PlayTarget, type TitleDetail, type TitleRef } from '../../model/models'
 import { notOutYet, today } from '../../model/release'
 import { TitleLogo, screenArt } from '../components'
-import { Focusable, Group } from '../focus'
+import { FocusActive, Focusable, Group } from '../focus'
 import { Icon } from '../icons'
 import { useNav } from '../nav'
 import { catalog, library } from '../services'
@@ -20,8 +20,8 @@ const HERO_TURN_MS = 9000
 const FADE_OVER_PX = 640
 const TEXT_FADE_OVER_PX = 300
 
-export const HERO_SHELF = 'home:hero'
-export const HERO_START = 'hero-primary'
+/** The billboard's main button on the tab [tab]: where focus starts on that tab. */
+export const billboardStart = (tab: string) => `${tab}:hero-primary`
 
 /** Titles fit to feature: out already, with a wide still, at most [HERO_TITLES]. */
 export function featured(list: TitleRef[] | null | undefined): TitleRef[] {
@@ -39,8 +39,24 @@ function primaryOf(lib: LibraryData, t: TitleRef, d: TitleDetail | undefined): {
   return first ? { label: `Play ${episodeLabel(first.season, first.episode)}`, target: { title: t, season: first.season, episode: first.episode } } : { label: 'Play', target: 'detail' }
 }
 
-export function HomeHero({ titles, lib }: { titles: TitleRef[]; lib: LibraryData }) {
+/** Titles to feature from two lists, taking turns: a show, a movie, and so on. */
+export function alternate(a: TitleRef[], b: TitleRef[]): TitleRef[] {
+  const out: TitleRef[] = []
+  for (let i = 0; out.length < HERO_TITLES && (i < a.length || i < b.length); i++) {
+    if (a[i]) out.push(a[i]!)
+    if (b[i] && out.length < HERO_TITLES) out.push(b[i]!)
+  }
+  return out
+}
+
+/** One per tab: [tab] keeps its focus keys and row apart from the other tabs' billboards. */
+export function Billboard({ tab, titles, lib }: { tab: string; titles: TitleRef[]; lib: LibraryData }) {
   const nav = useNav()
+  const HERO_SHELF = `${tab}:hero`
+  const HERO_START = billboardStart(tab)
+  // False while its tab is hidden or a screen covers it: it doesn't take turns then.
+  const shown = useRef(true)
+  shown.current = useContext(FocusActive)
   const [index, setIndex] = useState(0)
   const [details, setDetails] = useState<Record<string, TitleDetail>>({})
   const inHero = useRef(false)
@@ -68,16 +84,17 @@ export function HomeHero({ titles, lib }: { titles: TitleRef[]; lib: LibraryData
   useEffect(() => {
     if (titles.length < 2) return
     const timer = window.setInterval(() => {
-      if (!inHero.current && !document.hidden) setIndex((i) => (i + 1) % titles.length)
+      if (!inHero.current && shown.current && !document.hidden) setIndex((i) => (i + 1) % titles.length)
     }, HERO_TURN_MS)
     return () => clearInterval(timer)
   }, [titles.length])
 
-  // The backdrop fades as Home scrolls down to the rows.
+  // The backdrop fades as the tab scrolls down to the rows (the tabs share one scroll area).
   useEffect(() => {
     const scroller = document.getElementById('tab-content')
     if (!scroller) return
     const fade = () => {
+      if (!shown.current) return
       const top = scroller.scrollTop
       if (backdrop.current) backdrop.current.style.opacity = String(Math.max(0, 1 - top / FADE_OVER_PX))
       if (body.current) body.current.style.opacity = String(Math.max(0, 1 - top / TEXT_FADE_OVER_PX))
@@ -130,16 +147,16 @@ export function HomeHero({ titles, lib }: { titles: TitleRef[]; lib: LibraryData
         </div>
       )}
       {d?.description && <p className="hero-story">{d.description}</p>}
-      <Group className="hero-buttons" focusKey="hero-buttons">
+      <Group className="hero-buttons" focusKey={`${tab}:hero-buttons`}>
         <Focusable focusKey={HERO_START} className="button primary" onClick={onPrimary} {...focus}>
           <Icon name="play" size={32} />
           <span>{primary.label}</span>
         </Focusable>
-        <Focusable focusKey="hero-watchlist" className="button" onClick={() => library.toggle(title)} {...focus}>
+        <Focusable focusKey={`${tab}:hero-watchlist`} className="button" onClick={() => library.toggle(title)} {...focus}>
           <Icon name={saved ? 'check' : 'add'} size={32} />
           <span>{saved ? 'In watchlist' : 'Watchlist'}</span>
         </Focusable>
-        <Focusable focusKey="hero-info" className="round" onClick={open} {...focus}>
+        <Focusable focusKey={`${tab}:hero-info`} className="round" onClick={open} {...focus}>
           <Icon name="info" size={36} />
         </Focusable>
       </Group>

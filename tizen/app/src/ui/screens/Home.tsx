@@ -13,7 +13,7 @@ import { catalog, library, settings } from '../services'
 import { useStore } from '../store'
 import { CatalogCredit, CatalogShelf, Card, Shelf, TitleShelf, cardKey, lastInRow, rowArrow, scrollPoster } from './Browse'
 import { CategoryTile } from './Category'
-import { HERO_START, HomeHero, featured } from './HomeHero'
+import { Billboard, alternate, billboardStart, featured } from './Billboard'
 import '../browse.css'
 import '../home.css'
 
@@ -60,14 +60,7 @@ export function HomeScreen() {
     return () => abort.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trending])
-  const hero = useMemo(() => {
-    const out: TitleRef[] = []
-    for (let i = 0; out.length < 5 && (i < heroShows.length || i < heroMovies.length); i++) {
-      if (heroShows[i]) out.push(heroShows[i]!)
-      if (heroMovies[i] && out.length < 5) out.push(heroMovies[i]!)
-    }
-    return out
-  }, [heroShows, heroMovies])
+  const hero = useMemo(() => alternate(heroShows, heroMovies), [heroShows, heroMovies])
 
   // Genres of titles played before they were kept: one light request each, once.
   const watchedIds = watched.map((t) => t.id).join(',')
@@ -106,7 +99,7 @@ export function HomeScreen() {
   }
 
   // Focus starts on the billboard's main button, else on the first item of the first row.
-  const start = hero.length ? HERO_START : continuing[0] ? cardKey('home:continue', continuing[0].id) : afterContinue()
+  const start = hero.length ? billboardStart('home') : continuing[0] ? cardKey('home:continue', continuing[0].id) : afterContinue()
   useTabFocus(start === 'tab-home' ? null : start, [start])
 
   const remove = (title: TitleRef) => {
@@ -145,7 +138,7 @@ export function HomeScreen() {
 
   return (
     <div className={hero.length ? 'scroll-inner home-content with-hero' : 'scroll-inner home-content'}>
-      {hero.length > 0 && <HomeHero titles={hero} lib={lib} />}
+      {hero.length > 0 && <Billboard tab="home" titles={hero} lib={lib} />}
       {continuing.length > 0 && (
         <Shelf title="Continue watching" shelf="home:continue" wide>
           {continuing.map((t) => (

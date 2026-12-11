@@ -11,7 +11,9 @@ import { Group, setFocus } from '../focus'
 import { useNav, useTabFocus } from '../nav'
 import { catalog, library, settings } from '../services'
 import { useStore } from '../store'
+import { Billboard, billboardStart, featured } from './Billboard'
 import '../browse.css'
+import '../home.css'
 
 /** A bar for how far, the episode, and the time left, for a title with an unfinished playback. */
 export function resumeInfo(d: LibraryData, title: TitleRef): PosterInfo {
@@ -204,9 +206,10 @@ const EAGER_GENRE_ROWS = 3
 const ids = (list: TitleRef[] | null | undefined): Set<string> => new Set((list ?? []).map((t) => t.id))
 
 /**
- * Shows or Movies: popular, trending and top rated titles, then one row per genre.
- * The rows of the first two screens load at once, even while the tab is drawn hidden
- * in the background, so opening it only has to show it; the rest load as they come near.
+ * Shows or Movies: a billboard of trending (else popular) titles, then popular, trending
+ * and top rated titles, then one row per genre, all as wide cards. The rows of the first
+ * two screens load at once, even while the tab is drawn hidden in the background, so
+ * opening it only has to show it; the rest load as they come near.
  */
 export function BrowseScreen({ kind }: { kind: Kind }) {
   const nav = useNav()
@@ -221,17 +224,30 @@ export function BrowseScreen({ kind }: { kind: Kind }) {
   const open = useCallback((t: TitleRef) => nav.push({ name: 'detail', title: t }), [nav])
   const onPopular = useCallback((l: TitleRef[]) => setPopular(ids(l)), [])
 
+  const lib = useStore(library)
+  const heroSource = () => (trending ? catalog.cachedListing(kind, 'Trending') : catalog.cachedRow(kind))
+  const [hero, setHero] = useState(() => featured(heroSource()))
+  useEffect(() => {
+    if (hero.length) return
+    const abort = new AbortController()
+    ;(trending ? catalog.listing(kind, 'Trending', abort.signal) : catalog.row(kind, null, abort.signal)).then((l) => setHero(featured(l))).catch(() => undefined)
+    return () => abort.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trending])
+
+  // Focus starts on the billboard's main button, else on the first popular title.
   const first = catalog.cachedRow(kind)?.[0]
-  const start = first ? cardKey(`${tab}:popular`, first.id) : null
+  const start = hero.length ? billboardStart(tab) : first ? cardKey(`${tab}:popular`, first.id) : null
   useTabFocus(start, [start])
 
   return (
-    <div className="scroll-inner">
-      <CatalogShelf title={`Popular ${noun}`} shelf={`${tab}:popular`} kind={kind} open={open} onLoaded={onPopular} lazy={false} />
-      {trending && <CatalogShelf title={`Trending ${noun}`} shelf={`${tab}:trending`} kind={kind} listing="Trending" open={open} lazy={false} />}
-      {topRated && <CatalogShelf title={`Top rated ${noun}`} shelf={`${tab}:top`} kind={kind} listing="TopRated" open={open} lazy={false} />}
+    <div className={hero.length ? 'scroll-inner home-content with-hero' : 'scroll-inner home-content'}>
+      {hero.length > 0 && <Billboard tab={tab} titles={hero} lib={lib} />}
+      <CatalogShelf title={`Popular ${noun}`} shelf={`${tab}:popular`} kind={kind} open={open} onLoaded={onPopular} lazy={false} wide />
+      {trending && <CatalogShelf title={`Trending ${noun}`} shelf={`${tab}:trending`} kind={kind} listing="Trending" open={open} lazy={false} wide />}
+      {topRated && <CatalogShelf title={`Top rated ${noun}`} shelf={`${tab}:top`} kind={kind} listing="TopRated" open={open} lazy={false} wide />}
       {genres.map((g, i) => (
-        <CatalogShelf key={g.name} title={g.label} shelf={`${tab}:${g.name}`} kind={kind} genre={g} open={open} exclude={popular} lazy={i >= EAGER_GENRE_ROWS} />
+        <CatalogShelf key={g.name} title={g.label} shelf={`${tab}:${g.name}`} kind={kind} genre={g} open={open} exclude={popular} lazy={i >= EAGER_GENRE_ROWS} wide />
       ))}
       <CatalogCredit />
     </div>
