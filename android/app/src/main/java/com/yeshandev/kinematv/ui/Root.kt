@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.launch
@@ -176,12 +177,21 @@ fun KinemaRoot(
                 tabState.SaveableStateProvider(tab) {
                     val list = rememberLazyListState()
                     SideEffect { tabList = list }
-                    when (tabs[tab]) {
-                        TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list, focusContinue = continueFocus, onContinueFocused = { continueFocus = false })
-                        TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, openFind, list)
-                        TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, openFind, list)
-                        TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)
-                        TopTab.Settings -> SettingsScreen(app, list)
+                    // The poster this tab opened last. Only the rows drawn on coming back look
+                    // for it, so a row scrolled to later never pulls focus.
+                    val back = rememberSaveable(saver = BackTarget.Saver) { BackTarget() }
+                    LaunchedEffect(back) {
+                        withFrameNanos { }
+                        back.clear()
+                    }
+                    CompositionLocalProvider(LocalBackTarget provides back) {
+                        when (tabs[tab]) {
+                            TopTab.Home -> HomeScreen(app, openTitle, openResume, prefetchResume, openCategory, list, focusContinue = continueFocus, onContinueFocused = { continueFocus = false })
+                            TopTab.Shows -> BrowseScreen(app, Kind.Series, openTitle, openFind, list)
+                            TopTab.Movies -> BrowseScreen(app, Kind.Movie, openTitle, openFind, list)
+                            TopTab.Library -> LibraryScreen(app, openTitle, onBrowse = { pendingTab = TopTab.Home.ordinal }, list)
+                            TopTab.Settings -> SettingsScreen(app, list)
+                        }
                     }
                 }
             }
